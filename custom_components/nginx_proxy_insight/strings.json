@@ -13,7 +13,7 @@
           "auto_cleanup": "Automatically remove confirmed deleted devices"
         },
         "data_description": {
-          "url": "Server origin only, e.g. https://npm.example.test:81, without a path.",
+          "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
           "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
@@ -39,7 +39,7 @@
           "auto_cleanup": "Automatically remove confirmed deleted devices"
         },
         "data_description": {
-          "url": "Server origin only, e.g. https://npm.example.test:81, without a path.",
+          "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
           "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."

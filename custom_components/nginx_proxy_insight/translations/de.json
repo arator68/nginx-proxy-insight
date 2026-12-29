@@ -13,7 +13,7 @@
           "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
         },
         "data_description": {
-          "url": "Nur die Serveradresse, z. B. https://npm.example.test:81, ohne Pfad.",
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
           "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
           "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
           "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
@@ -39,7 +39,7 @@
           "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
         },
         "data_description": {
-          "url": "Nur die Serveradresse, z. B. https://npm.example.test:81, ohne Pfad.",
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
           "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
           "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
           "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
