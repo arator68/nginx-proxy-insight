@@ -1,0 +1,14 @@
+# Development rules
+
+- No direct functional changes to `main` or `develop`. Work in `feature/*` or `fix/*` branches, then review and test a pull request.
+- Do not publish a stable release without explicit approval from the maintainer.
+- Use small, focused modules with clear responsibilities. Keep API access, inventory reconciliation, Home Assistant setup, entities and presentation separate.
+- Format with Black, lint with Ruff, run security checks and regression tests before merging.
+- Add Home Assistant-specific tests (config flow, entity creation, updates, reload, removal, migrations and translations), hassfest and HACS validation when the installable integration exists.
+- Preserve stable entity and device identities on updates and renames.
+- Never invent values or infer actual backend reachability from configuration state.
+- Reconcile deleted resources only after independently establishing a complete, authoritative inventory. Invalid, unauthorized, incomplete or failed responses must never trigger deletion. A healthy response from a restricted user may still contain only a subset. Disable automatic removal until this condition is implemented and tested.
+- Never log credentials, bearer tokens, raw responses, certificate keys or certificate metadata secrets.
+- Use synthetic fixtures; do not commit private network details or use live credentials in CI.
+- Add English and German native Home Assistant translations together with the corresponding UI and entity features. Keep stable internal state values language-independent.
+- Test on a real Home Assistant instance before preparing a candidate for release.
