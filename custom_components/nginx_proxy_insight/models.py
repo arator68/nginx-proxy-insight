@@ -180,3 +180,25 @@ def resource_identity(entry_id: str, resource_kind: str, resource_id: int) -> st
     if not entry_id or resource_kind not in ("proxy_host", "certificate"):
         raise ValueError("Invalid resource identity")
     return f"{entry_id}:{resource_kind}:{integer(resource_id, 1)}"
+
+
+@dataclass(frozen=True, slots=True)
+class AccountScope:
+    """Positive evidence of the account's inventory visibility, never credentials."""
+
+    user_id: int
+    all_proxy_hosts: bool
+    all_certificates: bool
+
+    @classmethod
+    def from_json(cls, value: object) -> "AccountScope":
+        data = object_value(value)
+        permissions = object_value(data.get("permissions"))
+        all_visible = permissions.get("visibility") == "all"
+        return cls(
+            user_id=integer(data.get("id"), 1),
+            all_proxy_hosts=all_visible
+            and permissions.get("proxy_hosts") in ("view", "manage"),
+            all_certificates=all_visible
+            and permissions.get("certificates") in ("view", "manage"),
+        )

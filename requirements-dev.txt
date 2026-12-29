@@ -2,3 +2,4 @@ aiohttp==3.14.5
 black==26.12.0
 ruff==0.17.8
 bandit==1.9.4
+pytest-homeassistant-custom-component==0.13.375

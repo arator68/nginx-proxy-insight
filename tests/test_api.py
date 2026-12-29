@@ -69,6 +69,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         app.router.add_get("/api/tokens", self._refresh)
         app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
         app.router.add_get("/api/nginx/certificates", self._certificates)
+        app.router.add_get("/api/users/me", self._account_scope)
         self.server = TestServer(app)
         await self.server.start_server()
         self.addAsyncCleanup(self.server.close)
@@ -146,6 +147,30 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         if self.certificate_status != 200:
             return web.Response(status=self.certificate_status)
         return web.json_response([{"id": 4, "meta": {"certificate_key": "secret"}}])
+
+    async def _account_scope(self, request):
+        self._record(request)
+        self.assertEqual(request.query.get("expand"), "permissions")
+        return web.json_response(
+            {
+                "id": 8,
+                "email": "private@example.test",
+                "permissions": {
+                    "visibility": "all",
+                    "proxy_hosts": "view",
+                    "certificates": "hidden",
+                    "meta": {"secret": "ignored"},
+                },
+            }
+        )
+
+    async def test_account_scope_uses_only_permission_flags(self):
+        scope = await self.client.account_scope()
+        self.assertEqual(scope.user_id, 8)
+        self.assertTrue(scope.all_proxy_hosts)
+        self.assertFalse(scope.all_certificates)
+        self.assertNotIn("private@example.test", repr(scope))
+        self.assertEqual(self.calls[-1], ("GET", "/api/users/me", "Bearer token-1"))
 
     async def test_health_without_credentials(self):
         result = await self.client.health()

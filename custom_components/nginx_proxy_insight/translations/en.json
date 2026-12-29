@@ -1,0 +1,126 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Nginx Proxy Insight",
+        "description": "Connect with an NPM account with read permission. The integration does not modify proxy configuration.",
+        "data": {
+          "url": "NPM server URL",
+          "username": "Username (email)",
+          "password": "Password",
+          "allow_http": "Explicitly allow unencrypted HTTP",
+          "monitor_certificates": "Monitor SSL certificates",
+          "auto_cleanup": "Automatically remove confirmed deleted devices"
+        },
+        "data_description": {
+          "url": "Server origin only, e.g. https://npm.example.test:81, without a path.",
+          "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
+          "monitor_certificates": "Requires certificate read permission in NPM.",
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate NPM",
+        "description": "Enter current credentials for the same NPM instance.",
+        "data": {
+          "username": "Username (email)",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure NPM",
+        "description": "Change the account or certificate monitoring. Add a new integration for a different server.",
+        "data": {
+          "url": "NPM server URL",
+          "username": "Username (email)",
+          "password": "Password",
+          "allow_http": "Explicitly allow unencrypted HTTP",
+          "monitor_certificates": "Monitor SSL certificates",
+          "auto_cleanup": "Automatically remove confirmed deleted devices"
+        },
+        "data_description": {
+          "url": "Server origin only, e.g. https://npm.example.test:81, without a path.",
+          "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
+          "monitor_certificates": "Requires certificate read permission in NPM.",
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Invalid server URL. Use HTTPS or explicitly allowed HTTP.",
+      "invalid_auth": "Invalid credentials.",
+      "insufficient_permissions": "Required read permissions are missing.",
+      "cannot_connect": "Cannot connect to NPM. Check the URL and TLS certificate.",
+      "invalid_response": "Unexpected API response or NPM is not ready.",
+      "two_factor_required": "This account requires two-factor authentication. The interactive sign-in flow is not yet supported.",
+      "different_server": "Add a different server as a new integration to preserve device identities."
+    },
+    "abort": {
+      "already_configured": "This NPM instance is already configured.",
+      "reauth_successful": "Reauthentication successful.",
+      "reconfigure_successful": "Configuration updated."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "API status",
+        "state": {
+          "ok": "OK",
+          "other": "Other status"
+        }
+      },
+      "version": {
+        "name": "Version"
+      },
+      "proxy_host_count": {
+        "name": "Visible proxy hosts"
+      },
+      "enabled_host_count": {
+        "name": "Enabled proxy hosts"
+      },
+      "disabled_host_count": {
+        "name": "Disabled proxy hosts"
+      },
+      "nginx_online_count": {
+        "name": "Proxy hosts reported online by NPM"
+      },
+      "certificate_count": {
+        "name": "Visible SSL certificates"
+      },
+      "primary_domain": {
+        "name": "Primary domain"
+      },
+      "forward_host": {
+        "name": "Forward host"
+      },
+      "forward_port": {
+        "name": "Forward port"
+      },
+      "forward_scheme": {
+        "name": "Forward scheme",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Certificate ID"
+      },
+      "provider": {
+        "name": "Certificate provider"
+      },
+      "expires_on": {
+        "name": "Certificate expiry"
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Enabled"
+      },
+      "nginx_online": {
+        "name": "NPM nginx configuration status"
+      }
+    }
+  }
+}

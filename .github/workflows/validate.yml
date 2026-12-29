@@ -15,16 +15,23 @@ concurrency:
 
 jobs:
   checks:
-    name: Python validation
+    name: Python and Home Assistant validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
         with:
-          python-version: "3.12"
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
           cache: pip
-      - name: Install development requirements
-        run: python -m pip install -r requirements-dev.txt
+      - name: Install development requirements and Home Assistant constraints
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-dev.txt
+          constraints="$(python -c 'from pathlib import Path; import homeassistant; print(Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          python -m pip install -c "$constraints" -r requirements-dev.txt
       - name: Compile
         run: python -m compileall -q custom_components tests
       - name: Formatting
@@ -34,4 +41,39 @@ jobs:
       - name: Security checks
         run: python -m bandit -r custom_components
       - name: Unit and mock HTTP tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          python -m unittest discover -s tests -p 'test_api.py' -v
+          python -m unittest discover -s tests -p 'test_models.py' -v
+      - name: Native Home Assistant tests
+        run: python -m pytest -q tests/test_ha_integration.py tests/test_translations.py
+      - name: Validate with hassfest
+        uses: home-assistant/actions/hassfest@master
+      - name: Build development test package
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path("custom_components/nginx_proxy_insight")
+          Path("dist").mkdir(exist_ok=True)
+          with ZipFile("dist/nginx_proxy_insight.zip", "w", ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file() and "__pycache__" not in path.parts:
+                      archive.write(path, path.relative_to(root))
+          PY
+      - name: Upload validated development test package (not a release)
+        uses: actions/upload-artifact@v7
+        with:
+          name: nginx-proxy-insight-development-test
+          path: dist/nginx_proxy_insight.zip
+          if-no-files-found: error
+          retention-days: 30
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS structure validation
+        uses: hacs/action@main
+        with:
+          category: integration
+          # Until the brand assets and repository metadata are prepared on main.
+          ignore: brands topics license

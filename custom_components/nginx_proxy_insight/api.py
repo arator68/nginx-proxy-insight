@@ -11,6 +11,7 @@ import aiohttp
 from yarl import URL
 
 from .models import (
+    AccountScope,
     Certificate,
     Health,
     InvalidResponse,
@@ -124,6 +125,14 @@ class NpmApi:
         data = await self._authenticated_get("/api/nginx/certificates")
         return parse_inventory(data, Certificate)
 
+    async def account_scope(self) -> AccountScope:
+        """Read only the authenticated user's inventory visibility flags."""
+        return AccountScope.from_json(
+            await self._authenticated_get(
+                "/api/users/me", query={"expand": "permissions"}
+            )
+        )
+
     async def _authenticate(self) -> _Token:
         try:
             data = await self._request(
@@ -153,17 +162,19 @@ class NpmApi:
                 self._token = await self._authenticate()
         return self._token
 
-    async def _authenticated_get(self, path: str) -> object:
+    async def _authenticated_get(
+        self, path: str, *, query: dict[str, str] | None = None
+    ) -> object:
         async with self._lock:
             token = await self._ensure_token()
             try:
-                return await self._request("GET", path, token=token)
+                return await self._request("GET", path, token=token, query=query)
             except AuthenticationFailed:
                 # A revoked or expired bearer token gets exactly one retry.
                 self._token = None
                 token = await self._ensure_token()
                 try:
-                    return await self._request("GET", path, token=token)
+                    return await self._request("GET", path, token=token, query=query)
                 except AuthenticationFailed:
                     self._token = None
                     raise
@@ -175,6 +186,7 @@ class NpmApi:
         *,
         body: dict[str, str] | None = None,
         token: _Token | None = None,
+        query: dict[str, str] | None = None,
     ) -> object:
         headers = {"Accept": "application/json"}
         if token is not None:
@@ -184,6 +196,7 @@ class NpmApi:
                 method,
                 self._base.with_path(path),
                 headers=headers,
+                params=query,
                 json=body,
                 timeout=self._timeout,
                 allow_redirects=False,
