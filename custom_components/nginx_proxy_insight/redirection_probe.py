@@ -1,7 +1,7 @@
 """Read-only bounded validation of NPM redirection hosts."""
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from time import monotonic
@@ -116,8 +116,13 @@ def current_redirection(
 class RedirectionRunner:
     """Separate bounded fair schedule for redirection checks."""
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        can_probe: Callable[[int, RedirectionTarget], bool] | None = None,
+    ) -> None:
         self.session = session
+        self.can_probe = can_probe
         self._offset = 0
 
     async def scan(
@@ -133,7 +138,8 @@ class RedirectionRunner:
 
         async def worker() -> None:
             for key, target in pending:
-                results[key] = await probe_redirection(self.session, target)
+                if self.can_probe is None or self.can_probe(key, target):
+                    results[key] = await probe_redirection(self.session, target)
 
         with suppress(TimeoutError):
             async with asyncio.timeout(ROUND_TIMEOUT):

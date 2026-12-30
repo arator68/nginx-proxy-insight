@@ -300,14 +300,16 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _redirection(host, openHosts) {
     const id = `redirect-${host.id}`;
-    const badge = host.enabled === false ? this._settingTag(false)
+    const paused = host.maintenance === true;
+    const badge = paused ? `<span class="tag idle">${this._t("host_maintenance")}</span>`
+      : host.enabled === false ? this._settingTag(false)
       : this._tag(host.matches, "redirection_matches", "redirection_mismatch", "not_checked");
     const code = Number.isFinite(host.http_status) ? ` · ${this._number(host.http_status)}` : "";
     const measuredTime = Number.isFinite(host.response_ms);
     const time = measuredTime ? this._number(host.response_ms, 1) + " ms" : this._t("unknown");
     const target = this._text(host.forward_domain_name);
     const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
-    const compactStatus = host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+    const compactStatus = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
       <summary class="host-summary">
         <span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
@@ -335,6 +337,7 @@ class NginxProxyInsightCard extends HTMLElement {
       this._tile("redirection_host_count", counts.redirection_host_count),
       this._tile("redirection_enabled_count", counts.redirection_enabled_count),
       this._tile("redirection_online_count", counts.redirection_online_count),
+      this._tile("redirection_maintenance_count", counts.redirection_maintenance_count),
       ...(view?.probes_enabled ? [
         this._tile("redirection_match_count", counts.redirection_match_count, "good"),
         this._tile("redirection_failed_count", counts.redirection_failed_count, counts.redirection_failed_count > 0 ? "bad" : ""),

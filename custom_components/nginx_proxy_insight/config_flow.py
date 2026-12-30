@@ -30,7 +30,7 @@ from .const import (
     MIN_PROBE_INTERVAL,
 )
 from .coordinator import make_api, validate_access
-from .entity import proxy_name
+from .entity import proxy_name, redirection_name
 from .models import InvalidResponse
 from .monitoring import (
     CONF_FAILURE_COUNT,
@@ -40,7 +40,9 @@ from .monitoring import (
     DEFAULT_FAILURE_COUNT,
     MAX_FAILURE_COUNT,
     MonitoringSettings,
+    RedirectionPolicy,
     with_host_options,
+    with_redirection_options,
 )
 
 
@@ -189,11 +191,12 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
     """Configure local monitoring, preserving NPM credentials and identities."""
 
     _host_id: int | None = None
+    _redirection_id: int | None = None
 
     async def async_step_init(self, user_input=None):
         """Keep global and per-host controls separate."""
         return self.async_show_menu(
-            step_id="init", menu_options=["global_settings", "select_host"]
+            step_id="init", menu_options=["global_settings", "select_host", "select_redirection_host"]
         )
 
     @staticmethod
@@ -212,7 +215,7 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         """Configure defaults without discarding existing host overrides."""
         if user_input is not None:
             coordinator = getattr(self.config_entry, "runtime_data", None)
-            if coordinator is not None and coordinator.maintenance.busy:
+            if coordinator is not None and coordinator.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             return self.async_create_entry(
                 title="",
@@ -318,7 +321,7 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         errors = {}
         if user_input is not None:
             controller = self.config_entry.runtime_data.maintenance
-            if controller.busy:
+            if self.config_entry.runtime_data.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             override = {
                 CONF_HOST_MONITORING: user_input[CONF_HOST_MONITORING],
@@ -366,4 +369,69 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     ): self._number(0, MAX_FAILURE_COUNT),
                 }
             ),
+        )
+
+
+    def _redirections(self):
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None or not coordinator.last_update_success:
+            return None
+        return coordinator.data.redirections
+
+    async def async_step_select_redirection_host(self, user_input=None):
+        """Select a redirection by its own stable resource ID."""
+        hosts = self._redirections()
+        if not hosts:
+            return self.async_abort(reason="no_current_redirections")
+        errors = {}
+        if user_input is not None:
+            selected = {str(host_id): host_id for host_id in hosts}.get(user_input["host_id"])
+            if selected is not None:
+                self._redirection_id = selected
+                return await self.async_step_redirection_host_settings()
+            errors["base"] = "redirection_host_unavailable"
+        choices = [
+            selector.SelectOptionDict(value=str(host.id), label=f"{redirection_name(host)} (#{host.id})")
+            for host in sorted(hosts.values(), key=lambda item: (redirection_name(item).casefold(), item.id))
+        ]
+        return self.async_show_form(
+            step_id="select_redirection_host",
+            data_schema=vol.Schema({
+                vol.Required("host_id"): selector.SelectSelector(selector.SelectSelectorConfig(
+                    options=choices, mode=selector.SelectSelectorMode.DROPDOWN
+                ))
+            }),
+            errors=errors,
+        )
+
+    async def async_step_redirection_host_settings(self, user_input=None):
+        """Saving options never writes to NPM; explicit switch controls coupling."""
+        hosts = self._redirections()
+        if hosts is None or self._redirection_id not in hosts:
+            return self.async_abort(reason="no_current_redirections")
+        host = hosts[self._redirection_id]
+        coordinator = self.config_entry.runtime_data
+        controller = coordinator.redirection_maintenance
+        options = self.config_entry.options
+        defaults = RedirectionPolicy.from_options(options, host.id)
+        errors = {}
+        if user_input is not None:
+            if coordinator.maintenance_busy:
+                return self.async_abort(reason="maintenance_busy")
+            policy = RedirectionPolicy(user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM])
+            journaled = host.id in controller.records
+            if (defaults.maintenance_npm or policy.maintenance_npm or journaled) and defaults.maintenance != policy.maintenance:
+                errors["base"] = "use_maintenance_switch"
+            elif (defaults.maintenance or journaled) and defaults.maintenance_npm != policy.maintenance_npm:
+                errors["base"] = "maintenance_coupling_locked"
+            else:
+                return self.async_create_entry(title="", data=with_redirection_options(options, host.id, policy))
+        return self.async_show_form(
+            step_id="redirection_host_settings",
+            description_placeholders={"host": redirection_name(host)},
+            errors=errors,
+            data_schema=vol.Schema({
+                vol.Required(CONF_MAINTENANCE, default=defaults.maintenance): selector.BooleanSelector(),
+                vol.Required(CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm): selector.BooleanSelector(),
+            }),
         )

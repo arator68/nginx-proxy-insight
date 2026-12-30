@@ -208,6 +208,9 @@
       },
       "redirection_response_time": {
         "name": "Redirection response time"
+      },
+      "redirection_maintenance_count": {
+        "name": "Redirection hosts in maintenance"
       }
     },
     "binary_sensor": {
@@ -248,7 +251,8 @@
         "title": "Monitoring settings",
         "menu_options": {
           "global_settings": "Global defaults",
-          "select_host": "Configure a proxy host"
+          "select_host": "Configure a proxy host",
+          "select_redirection_host": "Configure a redirection host"
         }
       },
       "global_settings": {
@@ -292,27 +296,47 @@
           "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks.",
           "maintenance_npm": "Only NPM 2.17.1 with proxy host manage permissions. Use the maintenance switch to change NPM activation. The previous activation state is restored when safe."
         }
+      },
+      "select_redirection_host": {
+        "title": "Select a redirection host",
+        "data": {
+          "host_id": "Redirection host"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Redirection host settings",
+        "description": "Maintenance settings for {host}. NPM activation control is optional.",
+        "data": {
+          "maintenance": "Maintenance mode",
+          "maintenance_npm": "Also disable redirection host in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
+          "maintenance_npm": "Requires NPM 2.17.1 with redirection-host manage permissions. Use the maintenance switch to control NPM. The previous activation state is restored when safe."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available.",
-      "maintenance_busy": "A maintenance action is in progress. Try again when it finishes."
+      "maintenance_busy": "A maintenance action is in progress. Try again when it finishes.",
+      "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available."
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available.",
       "use_maintenance_switch": "Use the device maintenance switch to change coupled maintenance.",
-      "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling."
+      "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling.",
+      "redirection_host_unavailable": "The selected redirection host is no longer available."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "The proxy host is currently unavailable."
+      "message": "The host is currently unavailable."
     },
     "maintenance_api": {
       "message": "NPM did not confirm the requested activation state. Check NPM and try again."
     },
     "maintenance_conflict": {
-      "message": "Maintenance restoration cannot be safely confirmed. Verify the proxy configuration in NPM manually before ending maintenance."
+      "message": "Restoration is not safe. Check the host configuration manually in NPM before ending maintenance."
     },
     "maintenance_storage": {
       "message": "Maintenance journal is unavailable. NPM controls are blocked."
@@ -321,7 +345,7 @@
       "message": "NPM 2.17.1 must be ready for coupled maintenance."
     },
     "maintenance_self_proxy": {
-      "message": "This proxy host provides the integration's NPM API address and cannot be disabled by this switch."
+      "message": "This host provides the integration API address and cannot be disabled using this switch."
     }
   }
 }

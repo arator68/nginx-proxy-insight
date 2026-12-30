@@ -33,30 +33,35 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             always_update=True,
         )
         self.inventory = inventory
-        self._epoch = 0
+        self._generations: dict[int, int] = {}
         self._targets = self._current_targets()
         self.runner = RedirectionRunner(
             async_create_clientsession(
                 inventory.hass, cookie_jar=DummyCookieJar(), trust_env=False
-            )
+            ),
+            can_probe=lambda key, target: self._targets.get(key) == target,
         )
-        entry.async_on_unload(inventory.async_add_listener(self._inventory_changed))
+        entry.async_on_unload(inventory.async_add_listener(self.async_inventory_changed))
 
     def _current_targets(self) -> dict[int, RedirectionTarget]:
         if not self.inventory.last_update_success:
             return {}
         hosts = self.inventory.data.redirections or {}
+        paused = self.inventory.redirection_maintenance_ids
         return {
             key: target
             for key, host in hosts.items()
-            if (target := RedirectionTarget.from_host(host)) is not None
+            if key not in paused
+            and (target := RedirectionTarget.from_host(host)) is not None
         }
 
     @callback
-    def _inventory_changed(self) -> None:
+    def async_inventory_changed(self) -> None:
         targets = self._current_targets()
         if targets != self._targets:
-            self._epoch += 1
+            for key in targets.keys() | self._targets.keys():
+                if targets.get(key) != self._targets.get(key):
+                    self._generations[key] = self._generations.get(key, 0) + 1
             self._targets = targets
             if self.data:
                 self.async_set_updated_data(
@@ -69,8 +74,14 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
                 )
 
     async def _async_update_data(self) -> dict[int, RedirectionObservation]:
-        epoch = self._epoch
-        results = await self.runner.scan(self._current_targets())
-        if epoch != self._epoch or not self.inventory.last_update_success:
+        targets = self._current_targets()
+        generations = dict(self._generations)
+        results = await self.runner.scan(targets)
+        if not self.inventory.last_update_success:
             return {}
-        return results
+        current = self._current_targets()
+        return {
+            key: result for key, result in results.items()
+            if key in targets and result.target == targets[key] == current.get(key)
+            and generations.get(key, 0) == self._generations.get(key, 0)
+        }

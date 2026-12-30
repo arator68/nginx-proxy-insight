@@ -208,6 +208,9 @@
       },
       "redirection_response_time": {
         "name": "Temps de réponse de redirection"
+      },
+      "redirection_maintenance_count": {
+        "name": "Hôtes de redirection en maintenance"
       }
     },
     "binary_sensor": {
@@ -248,7 +251,8 @@
         "title": "Paramètres de surveillance",
         "menu_options": {
           "global_settings": "Valeurs globales par défaut",
-          "select_host": "Configurer un hôte proxy"
+          "select_host": "Configurer un hôte proxy",
+          "select_redirection_host": "Configurer un hôte de redirection"
         }
       },
       "global_settings": {
@@ -292,27 +296,47 @@
           "failure_count": "Utilisez 0 pour le réglage global ou 1–10 échecs consécutifs.",
           "maintenance_npm": "NPM 2.17.1 uniquement, avec droits de gestion. Utilisez l’interrupteur de maintenance. L’état précédent est restauré si cela est sûr."
         }
+      },
+      "select_redirection_host": {
+        "title": "Sélectionner un hôte de redirection",
+        "data": {
+          "host_id": "Hôte de redirection"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Paramètres de l’hôte de redirection",
+        "description": "Paramètres de maintenance pour {host}. Le contrôle de l’activation dans NPM est facultatif.",
+        "data": {
+          "maintenance": "Mode maintenance",
+          "maintenance_npm": "Désactiver aussi l’hôte de redirection dans NPM pendant la maintenance"
+        },
+        "data_description": {
+          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
+          "maintenance_npm": "Nécessite NPM 2.17.1 avec les droits de gestion des hôtes de redirection. Utilisez l’interrupteur de maintenance pour contrôler NPM. L’état d’activation précédent est restauré lorsque cela est sûr."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Aucun hôte proxy actuel disponible. Réessayez lorsque l’inventaire NPM est disponible.",
-      "maintenance_busy": "Une action de maintenance est en cours. Réessayez ensuite."
+      "maintenance_busy": "Une action de maintenance est en cours. Réessayez ensuite.",
+      "no_current_redirections": "Aucun hôte de redirection disponible. Réessayez lorsque l’inventaire NPM est disponible."
     },
     "error": {
       "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible.",
       "use_maintenance_switch": "Utilisez l’interrupteur de maintenance de l’appareil.",
-      "maintenance_coupling_locked": "Terminez la maintenance avant de modifier le contrôle NPM."
+      "maintenance_coupling_locked": "Terminez la maintenance avant de modifier le contrôle NPM.",
+      "redirection_host_unavailable": "L’hôte de redirection sélectionné n’est plus disponible."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "L’hôte proxy est actuellement indisponible."
+      "message": "L’hôte est actuellement indisponible."
     },
     "maintenance_api": {
       "message": "NPM n’a pas confirmé l’état demandé. Vérifiez NPM et réessayez."
     },
     "maintenance_conflict": {
-      "message": "La restauration ne peut pas être garantie. Vérifiez manuellement la configuration dans NPM avant de terminer la maintenance."
+      "message": "La restauration n’est pas sûre. Vérifiez manuellement la configuration de l’hôte dans NPM avant de terminer la maintenance."
     },
     "maintenance_storage": {
       "message": "Le journal de maintenance est indisponible. Contrôle NPM bloqué."
@@ -321,7 +345,7 @@
       "message": "NPM 2.17.1 doit être prêt."
     },
     "maintenance_self_proxy": {
-      "message": "Ce proxy fournit l’adresse API NPM de l’intégration et ne peut pas être désactivé avec cet interrupteur."
+      "message": "Cet hôte fournit l’adresse API de l’intégration et ne peut pas être désactivé avec cet interrupteur."
     }
   }
 }

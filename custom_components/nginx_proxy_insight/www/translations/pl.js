@@ -130,6 +130,8 @@ export default {
   "health_count_maintenance": "w konserwacji",
   "host_threshold": "Próg czasu odpowiedzi",
   "host_failure_count": "Nieudane sprawdzenia do potwierdzenia",
+  "redirection_maintenance_count": "Hosty przekierowań w konserwacji",
+  "redirection_maintenance_count_short": "Konserwacja",
   "redirection_host_count": "Widoczne hosty przekierowań",
   "redirection_enabled_count": "Aktywne hosty przekierowań",
   "redirection_online_count": "Hosty przekierowań online w NPM",

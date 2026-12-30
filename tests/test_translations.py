@@ -93,6 +93,7 @@ def test_native_translation_key_parity():
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
             "select_host",
+            "select_redirection_host",
         }
         assert set(translated["options"]["step"]["global_settings"]["data"]) == {
             "active_probes",
@@ -107,4 +108,7 @@ def test_native_translation_key_parity():
             "host_monitoring",
             "maintenance",
             "maintenance_npm",
+        }
+        assert set(translated["options"]["step"]["redirection_host_settings"]["data"]) == {
+            "maintenance", "maintenance_npm",
         }

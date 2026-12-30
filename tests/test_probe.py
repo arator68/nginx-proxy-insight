@@ -23,6 +23,7 @@ from custom_components.nginx_proxy_insight.probe import (
 )
 from custom_components.nginx_proxy_insight.redirection_overview import (
     redirection_counts,
+    redirection_view,
 )
 from custom_components.nginx_proxy_insight.redirection_probe import (
     RedirectionObservation,
@@ -145,6 +146,21 @@ class TestTargets(unittest.TestCase):
         self.assertIsNone(
             redirection_counts({1: record}, None)["redirection_match_count"]
         )
+
+    def test_maintenance_excludes_paused_redirections_without_changing_inventory(self):
+        record = redirect_host()
+        observation = RedirectionObservation(RedirectionTarget.from_host(record), False, 502, 5.2)
+        view = redirection_view({1:record}, {1:observation}, probes_enabled=True, maintenance={1})
+        counts = view["counts"]
+        self.assertEqual(counts["redirection_enabled_count"], 1)
+        self.assertEqual(counts["redirection_online_count"], 1)
+        self.assertEqual(counts["redirection_maintenance_count"], 1)
+        self.assertEqual(counts["redirection_failed_count"], 0)
+        self.assertEqual(counts["redirection_unverified_count"], 0)
+        self.assertTrue(view["hosts"][0]["maintenance"])
+        self.assertIsNone(view["hosts"][0]["matches"])
+        self.assertIsNone(view["hosts"][0]["response_ms"])
+        self.assertEqual(redirection_counts({1:record}, None, {1})["redirection_maintenance_count"], 1)
 
     def test_stale_results_rejected_only_for_changed_targets(self):
         original = host()

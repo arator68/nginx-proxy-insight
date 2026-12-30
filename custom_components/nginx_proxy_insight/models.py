@@ -231,6 +231,56 @@ class ProxyHostControl:
 
 
 @dataclass(frozen=True, slots=True)
+class RedirectionHostControl:
+    """Fresh revision and identity evidence; no raw private configuration retained."""
+
+    host: RedirectionHost
+    identity: str
+    revision: str
+
+    @classmethod
+    def from_json(cls, value: object) -> "RedirectionHostControl":
+        data = object_value(value)
+        host = RedirectionHost.from_json(data)
+        if (
+            not host.domain_names
+            or host.enabled is None
+            or host.forward_domain_name is None
+            or host.forward_http_code is None
+            or host.forward_scheme is None
+            or host.preserve_path is None
+            or host.certificate_id is None
+        ):
+            raise InvalidResponse("Incomplete redirection configuration")
+
+        def revision_value(key):
+            try:
+                value = datetime.fromisoformat(string(data.get(key)))
+            except ValueError:
+                raise InvalidResponse("Invalid redirection revision") from None
+            if value.tzinfo is not None:
+                value = value.astimezone(UTC)
+            return value.isoformat()
+
+        flags = tuple(
+            optional_boolean(data.get(key))
+            for key in ("ssl_forced", "hsts_enabled", "hsts_subdomains", "http2_support", "block_exploits")
+        )
+        advanced = data.get("advanced_config")
+        if None in flags or not isinstance(advanced, str):
+            raise InvalidResponse("Incomplete redirection configuration")
+        identity = sha256(
+            repr((
+                "redirection_host", host.id, revision_value("created_on"),
+                integer(data.get("owner_user_id"), 1), host.domain_names,
+                host.forward_domain_name, host.forward_scheme, host.forward_http_code,
+                host.preserve_path, host.certificate_id, flags, advanced,
+            )).encode()
+        ).hexdigest()
+        return cls(host, identity, revision_value("modified_on"))
+
+
+@dataclass(frozen=True, slots=True)
 class Certificate:
     """Public certificate metadata only; never raw meta, key or credentials."""
 

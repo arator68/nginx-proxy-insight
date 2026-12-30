@@ -208,6 +208,9 @@
       },
       "redirection_response_time": {
         "name": "Czas odpowiedzi przekierowania"
+      },
+      "redirection_maintenance_count": {
+        "name": "Hosty przekierowań w konserwacji"
       }
     },
     "binary_sensor": {
@@ -248,7 +251,8 @@
         "title": "Ustawienia monitorowania",
         "menu_options": {
           "global_settings": "Globalne ustawienia domyślne",
-          "select_host": "Skonfiguruj host proxy"
+          "select_host": "Skonfiguruj host proxy",
+          "select_redirection_host": "Skonfiguruj host przekierowania"
         }
       },
       "global_settings": {
@@ -292,27 +296,47 @@
           "failure_count": "Użyj 0 dla ustawienia globalnego lub 1–10 kolejnych nieudanych sprawdzeń.",
           "maintenance_npm": "Tylko NPM 2.17.1 z uprawnieniami zarządzania. Użyj przełącznika konserwacji. Poprzedni stan jest przywracany, gdy jest to bezpieczne."
         }
+      },
+      "select_redirection_host": {
+        "title": "Wybierz host przekierowania",
+        "data": {
+          "host_id": "Host przekierowania"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Ustawienia hosta przekierowania",
+        "description": "Ustawienia konserwacji dla {host}. Sterowanie aktywacją w NPM jest opcjonalne.",
+        "data": {
+          "maintenance": "Tryb konserwacji",
+          "maintenance_npm": "Wyłącz także host przekierowania w NPM podczas konserwacji"
+        },
+        "data_description": {
+          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
+          "maintenance_npm": "Wymaga NPM 2.17.1 z uprawnieniami zarządzania hostami przekierowań. Do sterowania NPM użyj przełącznika konserwacji. Poprzedni stan aktywacji jest przywracany, gdy jest to bezpieczne."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Brak aktualnych hostów proxy. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny.",
-      "maintenance_busy": "Trwa operacja konserwacji. Spróbuj ponownie po jej zakończeniu."
+      "maintenance_busy": "Trwa operacja konserwacji. Spróbuj ponownie po jej zakończeniu.",
+      "no_current_redirections": "Brak dostępnych hostów przekierowań. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny."
     },
     "error": {
       "host_unavailable": "Wybrany host proxy nie jest już dostępny.",
       "use_maintenance_switch": "Użyj przełącznika konserwacji urządzenia.",
-      "maintenance_coupling_locked": "Zakończ konserwację przed zmianą sterowania NPM."
+      "maintenance_coupling_locked": "Zakończ konserwację przed zmianą sterowania NPM.",
+      "redirection_host_unavailable": "Wybrany host przekierowania nie jest już dostępny."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "Host proxy jest obecnie niedostępny."
+      "message": "Host jest obecnie niedostępny."
     },
     "maintenance_api": {
       "message": "NPM nie potwierdził żądanego stanu. Sprawdź NPM i spróbuj ponownie."
     },
     "maintenance_conflict": {
-      "message": "Bezpieczne przywrócenie nie jest potwierdzone. Sprawdź ręcznie konfigurację w NPM przed zakończeniem konserwacji."
+      "message": "Przywrócenie nie jest bezpieczne. Sprawdź ręcznie konfigurację hosta w NPM przed zakończeniem konserwacji."
     },
     "maintenance_storage": {
       "message": "Rejestr konserwacji jest niedostępny. Sterowanie NPM zablokowane."
@@ -321,7 +345,7 @@
       "message": "NPM 2.17.1 musi być gotowy."
     },
     "maintenance_self_proxy": {
-      "message": "Ten host proxy udostępnia adres API NPM integracji i nie może zostać wyłączony tym przełącznikiem."
+      "message": "Ten host udostępnia adres API integracji i nie można go wyłączyć za pomocą tego przełącznika."
     }
   }
 }

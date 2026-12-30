@@ -273,6 +273,7 @@ async def async_setup_entry(
             "redirection_host_count",
             "redirection_enabled_count",
             "redirection_online_count",
+            "redirection_maintenance_count",
         )
     )
 

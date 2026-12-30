@@ -505,3 +505,15 @@ redirectionHostToggle.checked = false;
 redirectionHostToggle.change();
 assert.deepEqual(editor.lastEvent.detail.config, {show_redirections:true,show_redirection_hosts:false});
 console.log("Separate redirection summary/list, legacy configuration, independent expansion and hidden updates passed.");
+
+// Maintenance takes precedence over disabled or stale observations and is counted by HA.
+const pausedRedirect = structuredClone(redirectExample);
+Object.assign(pausedRedirect.attributes.overview.redirections.hosts[0], {maintenance:true,enabled:false,matches:null,http_status:null,response_ms:null});
+Object.assign(pausedRedirect.attributes.overview.redirections.counts, {redirection_enabled_count:0,redirection_online_count:0,redirection_maintenance_count:1,redirection_match_count:0});
+redirectSummaryCard.hass = redirectListCard.hass = hass("de", {[example.entity_id]:pausedRedirect});
+assert.ok(redirectSummaryContent.innerHTML.includes(dictionaries.de.redirection_maintenance_count_short));
+assert.ok(redirectListContent.innerHTML.includes(dictionaries.de.host_maintenance));
+assert.match(redirectListContent.innerHTML, /<summary class="host-summary">[\s\S]*?Wartungsmodus[\s\S]*?<\/summary>/);
+assert.ok(!redirectListContent.innerHTML.includes(dictionaries.de.redirection_mismatch));
+assert.ok(!redirectListContent.innerHTML.includes("8,2 ms"));
+console.log("Redirection maintenance display and count passed.");

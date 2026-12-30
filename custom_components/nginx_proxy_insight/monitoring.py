@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 CONF_HOST_SETTINGS = "host_settings"
+CONF_REDIRECTION_SETTINGS = "redirection_host_settings"
 CONF_FAILURE_COUNT = "failure_count"
 CONF_HOST_MONITORING = "host_monitoring"
 CONF_MAINTENANCE = "maintenance"
@@ -121,3 +122,35 @@ def with_host_options(options: Mapping, host_id: int, override: dict) -> dict:
 def monitoring_signal(entry_id: str) -> str:
     """Notify only this entry's entities of a local policy change."""
     return f"nginx_proxy_insight_monitoring_{entry_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class RedirectionPolicy:
+    """Independent per-redirection maintenance and opt-in NPM coupling."""
+
+    maintenance: bool = False
+    maintenance_npm: bool = False
+
+    @classmethod
+    def from_options(cls, options: Mapping, host_id: int) -> "RedirectionPolicy":
+        overrides = options.get(CONF_REDIRECTION_SETTINGS)
+        raw = overrides.get(str(host_id)) if isinstance(overrides, Mapping) else None
+        raw = raw if isinstance(raw, Mapping) else {}
+        return cls(
+            raw.get(CONF_MAINTENANCE) is True,
+            raw.get(CONF_MAINTENANCE_NPM) is True,
+        )
+
+
+def with_redirection_options(options: Mapping, host_id: int, policy: RedirectionPolicy) -> dict:
+    """Replace only one redirection policy; never reuse proxy host IDs."""
+    raw = options.get(CONF_REDIRECTION_SETTINGS)
+    overrides = dict(raw) if isinstance(raw, Mapping) else {}
+    if policy == RedirectionPolicy():
+        overrides.pop(str(host_id), None)
+    else:
+        overrides[str(host_id)] = {
+            CONF_MAINTENANCE: policy.maintenance,
+            CONF_MAINTENANCE_NPM: policy.maintenance_npm,
+        }
+    return {**options, CONF_REDIRECTION_SETTINGS: overrides}

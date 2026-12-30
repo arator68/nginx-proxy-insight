@@ -130,6 +130,8 @@ export default {
   "health_count_maintenance": "in Wartung",
   "host_threshold": "Warnschwelle Antwortzeit",
   "host_failure_count": "Fehlprüfungen zur Bestätigung",
+  "redirection_maintenance_count": "Weiterleitungs-Hosts in Wartung",
+  "redirection_maintenance_count_short": "In Wartung",
   "redirection_host_count": "Sichtbare Weiterleitungs-Hosts",
   "redirection_enabled_count": "Aktive Weiterleitungs-Hosts",
   "redirection_online_count": "Weiterleitungs-Hosts in NPM online",

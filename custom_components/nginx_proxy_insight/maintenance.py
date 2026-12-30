@@ -11,8 +11,8 @@ from yarl import URL
 
 from .api import NpmError
 from .const import DOMAIN
-from .models import InvalidResponse, ProxyHostControl
-from .monitoring import MonitoringSettings
+from .models import InvalidResponse, ProxyHostControl, RedirectionHostControl
+from .monitoring import MonitoringSettings, RedirectionPolicy
 
 if TYPE_CHECKING:
     from .coordinator import NpmCoordinator
@@ -31,6 +31,11 @@ def maintenance_store(hass, entry_id):
     return Store(hass, 1, f"{DOMAIN}.maintenance.{entry_id}", atomic_writes=True)
 
 
+def redirection_maintenance_store(hass, entry_id):
+    """Separate transaction journal; existing proxy journal is unchanged."""
+    return Store(hass, 1, f"{DOMAIN}.redirection_maintenance.{entry_id}", atomic_writes=True)
+
+
 def _error(key):
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
 
@@ -47,15 +52,40 @@ class MaintenanceRecord:
 class MaintenanceController:
     """Coordinate local pause and optional NPM activation safely across reloads."""
 
-    def __init__(self, coordinator: "NpmCoordinator", entry):
+    def __init__(self, coordinator: "NpmCoordinator", entry, *, redirection=False):
         self.coordinator = coordinator
         self.entry = entry
-        self.store = maintenance_store(coordinator.hass, entry.entry_id)
+        self.redirection = redirection
+        store = redirection_maintenance_store if redirection else maintenance_store
+        self.store = store(coordinator.hass, entry.entry_id)
         self.records: dict[int, MaintenanceRecord] = {}
-        self.lock = asyncio.Lock()
+        self.lock = coordinator.maintenance.lock if redirection else asyncio.Lock()
         self.pending = 0
         self.storage_ok = True
         self.closing = False
+
+    @property
+    def hosts(self):
+        if self.redirection:
+            return self.coordinator.data.redirections or {}
+        return self.coordinator.data.hosts
+
+    def policy(self, host_id):
+        if self.redirection:
+            return RedirectionPolicy.from_options(self.entry.options, host_id)
+        return MonitoringSettings.from_options(self.entry.options).host(host_id)
+
+    def persist(self, host_id, enabled):
+        if self.redirection:
+            self.coordinator.persist_redirection_maintenance(host_id, enabled)
+        else:
+            self.coordinator.persist_local_maintenance(host_id, enabled)
+
+    def publish(self, host_id, observed):
+        if self.redirection:
+            self.coordinator.publish_redirection_maintenance(host_id, observed)
+        else:
+            self.coordinator.publish_maintenance(host_id, observed)
 
     @property
     def busy(self) -> bool:
@@ -97,11 +127,11 @@ class MaintenanceController:
             )
         # Never resume monitoring a transaction whose ownership is uncertain.
         for host_id in self.records:
-            self.coordinator.persist_local_maintenance(host_id, True)
+            self.persist(host_id, True)
         if not self.storage_ok:
-            for host_id in self.coordinator.data.hosts:
-                if self.coordinator.monitoring.host(host_id).maintenance_npm:
-                    self.coordinator.persist_local_maintenance(host_id, True)
+            for host_id in self.hosts:
+                if self.policy(host_id).maintenance_npm:
+                    self.persist(host_id, True)
 
     async def _save(self, host_id, record: MaintenanceRecord | None):
         records = dict(self.records)
@@ -118,26 +148,29 @@ class MaintenanceController:
             raise _error("maintenance_storage") from err
         self.records = records
 
-    async def _read(self, host_id) -> ProxyHostControl:
+    async def _read(self, host_id) -> ProxyHostControl | RedirectionHostControl:
         """Publish only actual API state, including unknown on failed readback."""
         coordinator = self.coordinator
         try:
-            state = await coordinator.api.proxy_host_control(host_id)
+            read = (coordinator.api.redirection_host_control if self.redirection else coordinator.api.proxy_host_control)
+            state = await read(host_id)
         except (NpmError, InvalidResponse) as err:
-            previous = coordinator.data.hosts.get(host_id)
+            previous = self.hosts.get(host_id)
             if previous is not None:
-                coordinator.publish_maintenance(
+                self.publish(
                     host_id, replace(previous, enabled=None, nginx_online=None)
                 )
             raise _error("maintenance_api") from err
-        coordinator.publish_maintenance(host_id, state.host)
+        self.publish(host_id, state.host)
         return state
 
-    async def _write(self, host_id, enabled, identity) -> ProxyHostControl:
+    async def _write(self, host_id, enabled, identity) -> ProxyHostControl | RedirectionHostControl:
         """Do not retry failed writes, even when the API outcome is ambiguous."""
         error = None
         try:
-            await self.coordinator.api.set_proxy_enabled(host_id, enabled)
+            api = self.coordinator.api
+            write = api.set_redirection_enabled if self.redirection else api.set_proxy_enabled
+            await write(host_id, enabled)
         except (NpmError, InvalidResponse) as err:
             error = err
         state = await self._read(host_id)
@@ -154,18 +187,20 @@ class MaintenanceController:
         self.pending += 1
         try:
             async with self.lock:
+                if self.closing:
+                    raise _error("host_unavailable")
                 await self._set(host_id, enabled)
         finally:
             self.pending -= 1
 
     async def _set(self, host_id, enabled):
         coordinator = self.coordinator
-        if not coordinator.last_update_success or host_id not in coordinator.data.hosts:
+        if not coordinator.last_update_success or host_id not in self.hosts:
             raise _error("host_unavailable")
-        policy = MonitoringSettings.from_options(self.entry.options).host(host_id)
+        policy = self.policy(host_id)
         record = self.records.get(host_id)
         if not policy.maintenance_npm and record is None:
-            coordinator.persist_local_maintenance(host_id, enabled)
+            self.persist(host_id, enabled)
             return
         if not self.storage_ok:
             raise _error("maintenance_storage")
@@ -175,7 +210,7 @@ class MaintenanceController:
             return
         if not enabled and record is None:
             # Local maintenance from earlier versions never confers ownership.
-            coordinator.persist_local_maintenance(host_id, False)
+            self.persist(host_id, False)
             return
         try:
             health = await coordinator.api.health()
@@ -196,7 +231,7 @@ class MaintenanceController:
             phase = "disable_pending" if state.host.enabled else "preexisting_disabled"
             record = MaintenanceRecord(phase, state.identity, state.revision)
             await self._save(host_id, record)
-            coordinator.persist_local_maintenance(host_id, True)
+            self.persist(host_id, True)
             if state.host.enabled:
                 observed = await self._write(host_id, False, state.identity)
                 await self._save(
@@ -217,4 +252,4 @@ class MaintenanceController:
                 await self._save(host_id, replace(record, phase="restore_pending"))
                 await self._write(host_id, True, record.identity)
             await self._save(host_id, None)
-            coordinator.persist_local_maintenance(host_id, False)
+            self.persist(host_id, False)

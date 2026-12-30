@@ -78,6 +78,15 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             "forward_scheme": "http",
             "certificate_id": 0,
         }
+        self.redirect_control_payload = {
+            "id": 4, "enabled": True,
+            "created_on": "2026-01-01 10:00:00", "modified_on": "2026-01-01 10:00:00",
+            "owner_user_id": 1, "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test", "forward_http_code": 301,
+            "forward_scheme": "http", "preserve_path": True, "certificate_id": 0,
+            "ssl_forced": False, "hsts_enabled": False, "hsts_subdomains": False,
+            "http2_support": False, "block_exploits": False, "advanced_config": "",
+        }
         app = web.Application()
         app.router.add_get("/api/", self._health)
         app.router.add_post("/api/tokens", self._login)
@@ -85,7 +94,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
         app.router.add_get("/api/nginx/redirection-hosts", self._redirections)
         app.router.add_get("/api/nginx/proxy-hosts/4", self._control_read)
+        app.router.add_get("/api/nginx/redirection-hosts/4", self._control_read)
         app.router.add_post("/api/nginx/proxy-hosts/4/{action}", self._control_write)
+        app.router.add_post("/api/nginx/redirection-hosts/4/{action}", self._control_write)
         app.router.add_get("/api/nginx/certificates", self._certificates)
         app.router.add_get("/api/users/me", self._account_scope)
         self.server = TestServer(app)
@@ -181,15 +192,44 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
 
     async def _control_read(self, request):
         self._record(request)
-        return web.json_response(self.control_payload)
+        payload = self.redirect_control_payload if "/redirection-hosts/" in request.path else self.control_payload
+        return web.json_response(payload)
 
     async def _control_write(self, request):
         self._record(request)
         self.assertEqual(await request.read(), b"")
         if self.control_status != 200:
             return web.Response(status=self.control_status)
-        self.control_payload["enabled"] = request.match_info["action"] == "enable"
+        payload = self.redirect_control_payload if "/redirection-hosts/" in request.path else self.control_payload
+        payload["enabled"] = request.match_info["action"] == "enable"
         return web.json_response(self.control_ack)
+
+    async def test_redirection_activation_endpoints_are_type_scoped(self):
+        before = await self.client.redirection_host_control(4)
+        await self.client.set_redirection_enabled(4, False)
+        disabled = await self.client.redirection_host_control(4)
+        self.assertFalse(disabled.host.enabled)
+        self.assertEqual(disabled.identity, before.identity)
+        self.assertTrue(self.control_payload["enabled"])
+        await self.client.set_redirection_enabled(4, True)
+        self.assertTrue((await self.client.redirection_host_control(4)).host.enabled)
+        self.assertEqual(
+            [path for method, path, _ in self.calls if method == "POST"],
+            ["/api/tokens", "/api/nginx/redirection-hosts/4/disable", "/api/nginx/redirection-hosts/4/enable"],
+        )
+
+    async def test_redirection_control_rejects_bad_ack_identity_and_auth(self):
+        self.redirect_control_payload["id"] = 5
+        with self.assertRaises(InvalidResponse):
+            await self.client.redirection_host_control(4)
+        self.redirect_control_payload["id"] = 4
+        self.control_ack = {"success": True}
+        with self.assertRaises(InvalidResponse):
+            await self.client.set_redirection_enabled(4, False)
+        self.control_status = 401
+        with self.assertRaises(AuthenticationFailed):
+            await self.client.set_redirection_enabled(4, True)
+        self.assertEqual(sum(path.endswith("/enable") for _, path, _ in self.calls), 1)
 
     async def test_native_activation_endpoints_and_readback(self):
         before = await self.client.proxy_host_control(4)

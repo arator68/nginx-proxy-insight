@@ -10,6 +10,7 @@ from custom_components.nginx_proxy_insight.models import (
     InvalidResponse,
     ProxyHost,
     RedirectionHost,
+    RedirectionHostControl,
     parse_inventory,
     resource_identity,
 )
@@ -117,6 +118,27 @@ class TestModels(unittest.TestCase):
                 RedirectionHost.from_json({**data, **fields})
         with self.assertRaises(InvalidResponse):
             parse_inventory([data, data], RedirectionHost)
+
+    def test_redirection_control_binds_creation_configuration_and_revision(self):
+        data = {
+            "id": 7, "enabled": True, "created_on": "2026-01-01 00:00:00",
+            "modified_on": "2026-01-01 00:00:00", "owner_user_id": 1,
+            "domain_names": ["redirect.example.test"], "forward_domain_name": "dest.example.test",
+            "forward_scheme": "auto", "forward_http_code": 302, "preserve_path": True,
+            "certificate_id": 0, "ssl_forced": False, "hsts_enabled": False,
+            "hsts_subdomains": False, "http2_support": False, "block_exploits": False,
+            "advanced_config": "synthetic private configuration",
+        }
+        before = RedirectionHostControl.from_json(data)
+        after = RedirectionHostControl.from_json({**data, "enabled": False, "modified_on": "2026-01-01 00:00:01"})
+        self.assertEqual(before.identity, after.identity)
+        self.assertNotEqual(before.revision, after.revision)
+        self.assertNotIn("synthetic private configuration", repr(before))
+        for fields in ({"forward_http_code": 301}, {"preserve_path": False}, {"owner_user_id": 2}, {"advanced_config": ""}, {"created_on": "2026-01-01 00:00:01"}):
+            self.assertNotEqual(before.identity, RedirectionHostControl.from_json({**data, **fields}).identity)
+        for key in ("created_on", "modified_on", "enabled", "forward_domain_name", "advanced_config", "block_exploits"):
+            with self.subTest(key=key), self.assertRaises(InvalidResponse):
+                RedirectionHostControl.from_json({**data, key: None})
 
     def test_inventory_is_atomic(self):
         with self.assertRaises(InvalidResponse):

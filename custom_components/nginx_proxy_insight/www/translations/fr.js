@@ -130,6 +130,8 @@ export default {
   "health_count_maintenance": "en maintenance",
   "host_threshold": "Seuil de réponse",
   "host_failure_count": "Échecs requis pour confirmer",
+  "redirection_maintenance_count": "Hôtes de redirection en maintenance",
+  "redirection_maintenance_count_short": "En maintenance",
   "redirection_host_count": "Hôtes de redirection visibles",
   "redirection_enabled_count": "Hôtes de redirection actifs",
   "redirection_online_count": "Hôtes de redirection en ligne dans NPM",

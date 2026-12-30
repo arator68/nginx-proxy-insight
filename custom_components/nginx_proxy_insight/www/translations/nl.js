@@ -130,6 +130,8 @@ export default {
   "health_count_maintenance": "in onderhoud",
   "host_threshold": "Responsdrempel",
   "host_failure_count": "Mislukte controles ter bevestiging",
+  "redirection_maintenance_count": "Omleidingshosts in onderhoud",
+  "redirection_maintenance_count_short": "In onderhoud",
   "redirection_host_count": "Zichtbare omleidingshosts",
   "redirection_enabled_count": "Actieve omleidingshosts",
   "redirection_online_count": "Omleidingshosts online in NPM",
