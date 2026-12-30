@@ -6,6 +6,9 @@ from pathlib import Path
 
 from custom_components.nginx_proxy_insight.health_sensor import HEALTH_DESCRIPTION
 from custom_components.nginx_proxy_insight.history_sensor import HISTORY_SENSORS
+from custom_components.nginx_proxy_insight.host_health_entity import (
+    HOST_HEALTH_DESCRIPTION,
+)
 from custom_components.nginx_proxy_insight.overview_sensor import OVERVIEW_DESCRIPTION
 from custom_components.nginx_proxy_insight.sensor import (
     CERTIFICATE_COUNT,
@@ -60,6 +63,7 @@ def test_native_translation_key_parity():
             *HISTORY_SENSORS,
             OVERVIEW_DESCRIPTION,
             HEALTH_DESCRIPTION,
+            HOST_HEALTH_DESCRIPTION,
         ):
             assert sensors[description.key]["name"]
             if description.options:
@@ -71,9 +75,22 @@ def test_native_translation_key_parity():
             "nginx_online",
             "proxy_http_reachable",
             "target_tcp_reachable",
+            "host_warning",
+            "host_problem",
         }
-        assert set(translated["options"]["step"]["init"]["data"]) == {
+        assert set(translated["options"]["step"]["init"]["menu_options"]) == {
+            "global_settings",
+            "select_host",
+        }
+        assert set(translated["options"]["step"]["global_settings"]["data"]) == {
             "active_probes",
             "probe_interval",
             "slow_response_ms",
+            "failure_count",
+        }
+        assert set(translated["options"]["step"]["host_settings"]["data"]) == {
+            "slow_response_ms",
+            "failure_count",
+            "host_monitoring",
+            "maintenance",
         }

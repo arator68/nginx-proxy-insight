@@ -9,6 +9,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import NpmConfigEntry
 from .entity import NpmEntity, track_resources
+from .host_health_entity import NpmHostAlarm
 from .models import ProxyHost
 from .probe_entity import NpmProbeEntity
 
@@ -59,6 +60,9 @@ async def async_setup_entry(
             NpmHostBinarySensor(entry, resource_id, key)
             for key in ("enabled", "nginx_online")
         ]
+        entities.extend(
+            NpmHostAlarm(entry, resource_id, alarm) for alarm in ("warning", "problem")
+        )
         if entry.runtime_data.probes is not None:
             entities.extend(
                 NpmProbeBinarySensor(entry, resource_id, key)

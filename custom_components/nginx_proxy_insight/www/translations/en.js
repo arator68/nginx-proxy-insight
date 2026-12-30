@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Not currently confirmed",
   "incident_since": "First observed",
   "incident_duration": "Estimated observed duration",
-  "health_threshold": "Slow response threshold",
+  "health_threshold": "Default response threshold",
   "health_no_incidents": "No recorded active incidents.",
   "health_recent": "Recent incidents (30 days, max. 50)",
   "health_duration_note": "Durations estimate intervals between valid checks; unobserved gaps are excluded.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Show incidents and history",
   "incidents_title": "Incidents",
   "no_sections": "Select at least one section in the card editor.",
-  "health_data_unavailable": "Health data unavailable."
+  "health_data_unavailable": "Health data unavailable.",
+  "health_failure_count": "checks to confirm",
+  "host_monitoring_disabled": "Monitoring off",
+  "host_maintenance": "Maintenance mode",
+  "health_count_monitoring_disabled": "not monitored",
+  "health_count_maintenance": "in maintenance",
+  "host_threshold": "Response threshold",
+  "host_failure_count": "Failed checks to confirm"
 };

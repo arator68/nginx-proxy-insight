@@ -42,6 +42,12 @@ from custom_components.nginx_proxy_insight.models import (
     InvalidResponse,
     ProxyHost,
 )
+from custom_components.nginx_proxy_insight.monitoring import (
+    CONF_FAILURE_COUNT,
+    CONF_HOST_MONITORING,
+    CONF_HOST_SETTINGS,
+    CONF_MAINTENANCE,
+)
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
     HttpResult,
@@ -500,6 +506,10 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
         return_value={3: observation},
     ) as scan:
         result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "global_settings"}
+        )
         assert result["type"] is FlowResultType.FORM
         result = await hass.config_entries.options.async_configure(
             result["flow_id"],
@@ -569,6 +579,9 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
 
         # Disabling probes via options keeps existing entities in the registry.
         result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "global_settings"}
+        )
         await hass.config_entries.options.async_configure(
             result["flow_id"],
             user_input={
@@ -862,3 +875,121 @@ async def test_health_invalidated_probe_is_not_reused(hass, entry, api):
         assert state.state == "unverified"
         assert not state.attributes["health"]["active"]
         assert state.attributes["health"]["recent"][0]["outcome"] == "monitoring_ended"
+
+
+@pytest.mark.asyncio
+async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api):
+    first, second = host(), host(4, "second.example.test")
+    api.proxy_hosts.return_value = (first, second)
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_ACTIVE_PROBES: True, CONF_FAILURE_COUNT: 2}
+    )
+
+    def observed(resource, ok=True, latency=20):
+        return HostObservation(
+            ProbeTarget.from_host(resource),
+            HttpResult(ok, 200 if ok else 502, latency),
+            ok,
+        )
+
+    async def host_options(monitor=True, maintenance=False, threshold=-1, failures=0):
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.MENU
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "select_host"}
+        )
+        assert result["step_id"] == "select_host"
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"host_id": "3"}
+        )
+        assert result["step_id"] == "host_settings"
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={
+                CONF_HOST_MONITORING: monitor,
+                CONF_MAINTENANCE: maintenance,
+                CONF_SLOW_RESPONSE_MS: threshold,
+                CONF_FAILURE_COUNT: failures,
+            },
+        )
+        await hass.async_block_till_done()
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    with patch(
+        "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+        new_callable=AsyncMock,
+        return_value={3: observed(first), 4: observed(second)},
+    ) as scan:
+        await setup_entry(hass, entry)
+        health = entity_id(hass, entry, "sensor", "proxy_host:3:host_health")
+        problem = entity_id(hass, entry, "binary_sensor", "proxy_host:3:host_problem")
+        warning = entity_id(hass, entry, "binary_sensor", "proxy_host:3:host_warning")
+        raw = entity_id(
+            hass, entry, "binary_sensor", "proxy_host:3:proxy_http_reachable"
+        )
+        central = entity_id(hass, entry, "sensor", "instance:network_health")
+        assert hass.states.get(health).state == "healthy"
+        assert hass.states.get(problem).state == "off"
+        assert hass.states.get(warning).state == "off"
+
+        await host_options(maintenance=True, threshold=50, failures=3)
+        assert set(scan.call_args.args[0]) == {4}
+        assert hass.states.get(health).state == "maintenance"
+        assert hass.states.get(problem).state == STATE_UNKNOWN
+        assert hass.states.get(raw).state == STATE_UNKNOWN
+        assert hass.states.get(central).attributes["maintenance_hosts"] == 1
+        assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_FAILURE_COUNT] == 3
+
+        # Global settings do not discard per-host overrides.
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": "global_settings"}
+        )
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={
+                CONF_ACTIVE_PROBES: True,
+                CONF_PROBE_INTERVAL: 45,
+                CONF_SLOW_RESPONSE_MS: 1000,
+                CONF_FAILURE_COUNT: 2,
+            },
+        )
+        await hass.async_block_till_done()
+        assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_MAINTENANCE]
+        assert set(scan.call_args.args[0]) == {4}
+
+        # Resume without reusing any old result or manufacturing a recovery.
+        await host_options(threshold=50, failures=3)
+        assert set(scan.call_args.args[0]) == {3, 4}
+        assert hass.states.get(health).state == "healthy"
+        scan.return_value = {3: observed(first, False), 4: observed(second)}
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(raw).state == "off"
+        assert hass.states.get(problem).state == STATE_UNKNOWN
+        assert hass.states.get(health).state == "unverified"
+        await refresh(hass, entry)
+        assert hass.states.get(problem).state == STATE_UNKNOWN
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(problem).state == STATE_UNKNOWN
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(problem).state == "on"
+        assert hass.states.get(warning).state == "on"
+        assert hass.states.get(central).state == "problem"
+
+        await host_options(monitor=False)
+        assert set(scan.call_args.args[0]) == {4}
+        assert hass.states.get(health).state == "monitoring_disabled"
+        assert hass.states.get(problem).state == STATE_UNKNOWN
+        assert hass.states.get(central).attributes["monitoring_disabled_hosts"] == 1
+        assert all(
+            item["outcome"] == "monitoring_ended"
+            for item in hass.states.get(central).attributes["health"]["recent"]
+        )
+        assert entity_id(hass, entry, "sensor", "proxy_host:3:host_health") == health
+        await host_options()
+        assert "3" not in entry.options[CONF_HOST_SETTINGS]
+        assert set(scan.call_args.args[0]) == {3, 4}
+        assert hass.states.get(problem).state == STATE_UNKNOWN

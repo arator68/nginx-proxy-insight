@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from .models import ProxyHost
+from .monitoring import MonitoringSettings
 from .probe import HostObservation, current_observation
 
 if TYPE_CHECKING:
@@ -72,6 +73,7 @@ def build_overview(
     probes_enabled: bool,
     certificates_enabled: bool,
     history_view: Callable[[ProxyHost], dict | None] | None = None,
+    settings: MonitoringSettings | None = None,
 ) -> dict:
     """Publish only allowlisted current fields, with unknown distinct from zero."""
     counts = {
@@ -86,7 +88,13 @@ def build_overview(
         "proxy_unreachable_count": None,
         "proxy_unverified_count": None,
     }
+    settings = settings or MonitoringSettings()
     if probes_enabled and observations is not None:
+        observations = {
+            key: value
+            for key, value in observations.items()
+            if settings.host(key).mode == "active"
+        }
         counts.update(probe_counts(snapshot.hosts, observations))
     hosts = []
     for host in sorted(snapshot.hosts.values(), key=lambda item: item.id):
@@ -95,6 +103,7 @@ def build_overview(
             if probes_enabled and observations is not None
             else None
         )
+        policy = settings.host(host.id)
         hosts.append(
             {
                 "id": host.id,
@@ -113,6 +122,15 @@ def build_overview(
                 "tcp_reachable": result.tcp_reachable if result else None,
                 "statistics": history_view(host) if history_view else None,
                 "failure_kind": observed_failure(result),
+                "monitoring_mode": policy.mode,
+                "threshold_override_ms": (
+                    policy.threshold if policy.threshold != settings.threshold else None
+                ),
+                "failure_count_override": (
+                    policy.failure_count
+                    if policy.failure_count != settings.failure_count
+                    else None
+                ),
             }
         )
     certificates = None

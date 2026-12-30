@@ -163,6 +163,18 @@
           "no_checks": "Geen actieve hosts",
           "inventory_unavailable": "Inventaris niet beschikbaar"
         }
+      },
+      "host_health": {
+        "name": "Hoststatus",
+        "state": {
+          "healthy": "In orde",
+          "warning": "Waarschuwing",
+          "problem": "Storing",
+          "unverified": "Niet volledig gecontroleerd",
+          "disabled": "Uitgeschakeld in NPM",
+          "monitoring_disabled": "Bewaking uitgeschakeld",
+          "maintenance": "Onderhoud"
+        }
       }
     },
     "binary_sensor": {
@@ -177,25 +189,68 @@
       },
       "target_tcp_reachable": {
         "name": "Doelpoort bereikbaar"
+      },
+      "host_warning": {
+        "name": "Bevestigde waarschuwing"
+      },
+      "host_problem": {
+        "name": "Bevestigde storing"
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Bewakingsinstellingen",
+        "menu_options": {
+          "global_settings": "Globale standaardwaarden",
+          "select_host": "Proxyhost configureren"
+        }
+      },
+      "global_settings": {
         "title": "Bereikbaarheidsbewaking",
         "description": "Actieve controles worden uitgevoerd vanuit Home Assistant. Schakel dit alleen in voor vertrouwde bestemmingen die je beheert.",
         "data": {
           "active_probes": "Actieve bereikbaarheidscontroles",
           "probe_interval": "Controle-interval",
-          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons"
+          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
+          "failure_count": "Opeenvolgende mislukte controles"
         },
         "data_description": {
           "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
           "probe_interval": "Seconden tussen controles (30–3600).",
-          "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit."
+          "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit.",
+          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar."
+        }
+      },
+      "select_host": {
+        "title": "Proxyhost selecteren",
+        "data": {
+          "host_id": "Proxyhost"
+        }
+      },
+      "host_settings": {
+        "title": "Proxyhostinstellingen",
+        "description": "Bewaking van {host}. Wijzigingen gelden alleen voor Home Assistant, niet voor Nginx Proxy Manager.",
+        "data": {
+          "host_monitoring": "Deze proxyhost bewaken",
+          "maintenance": "Onderhoudsmodus",
+          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
+          "failure_count": "Opeenvolgende mislukte controles"
+        },
+        "data_description": {
+          "host_monitoring": "Schakelt alleen actieve controles en alarmen voor deze host uit. Inventaris en historische statistieken blijven beschikbaar.",
+          "maintenance": "Pauzeert actieve controles en alarmen totdat onderhoud wordt uitgeschakeld. Tijdens de pauze telt geen bewakingstijd.",
+          "slow_response_ms": "Gebruik -1 voor de globale drempel, 0 om latentiewaarschuwingen uit te schakelen, of een waarde in milliseconden.",
+          "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles."
         }
       }
+    },
+    "abort": {
+      "no_current_hosts": "Geen actuele proxyhosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is."
+    },
+    "error": {
+      "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar."
     }
   }
 }

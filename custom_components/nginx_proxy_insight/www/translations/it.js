@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Non confermato al momento",
   "incident_since": "Prima osservazione",
   "incident_duration": "Durata osservata stimata",
-  "health_threshold": "Soglia di risposta lenta",
+  "health_threshold": "Soglia di risposta predefinita",
   "health_no_incidents": "Nessun incidente attivo registrato.",
   "health_recent": "Incidenti recenti (30 giorni, max 50)",
   "health_duration_note": "La durata è stimata tra verifiche valide; gli intervalli non osservati sono esclusi.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Mostra incidenti e cronologia",
   "incidents_title": "Incidenti",
   "no_sections": "Seleziona almeno una sezione nell'editor della scheda.",
-  "health_data_unavailable": "Dati sullo stato non disponibili."
+  "health_data_unavailable": "Dati sullo stato non disponibili.",
+  "health_failure_count": "controlli per confermare",
+  "host_monitoring_disabled": "Monitoraggio disattivato",
+  "host_maintenance": "Modalità manutenzione",
+  "health_count_monitoring_disabled": "non monitorati",
+  "health_count_maintenance": "in manutenzione",
+  "host_threshold": "Soglia di risposta",
+  "host_failure_count": "Controlli falliti per confermare"
 };

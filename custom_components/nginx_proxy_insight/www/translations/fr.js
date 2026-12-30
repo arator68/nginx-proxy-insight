@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Non confirmé actuellement",
   "incident_since": "Première observation",
   "incident_duration": "Durée observée estimée",
-  "health_threshold": "Seuil de réponse lente",
+  "health_threshold": "Seuil de réponse par défaut",
   "health_no_incidents": "Aucun incident actif enregistré.",
   "health_recent": "Incidents récents (30 jours, max. 50)",
   "health_duration_note": "La durée est estimée entre des vérifications valides ; les périodes non observées sont exclues.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Afficher les incidents et l’historique",
   "incidents_title": "Incidents",
   "no_sections": "Sélectionnez au moins une section dans l’éditeur de carte.",
-  "health_data_unavailable": "Données de santé indisponibles."
+  "health_data_unavailable": "Données de santé indisponibles.",
+  "health_failure_count": "contrôles pour confirmer",
+  "host_monitoring_disabled": "Surveillance arrêtée",
+  "host_maintenance": "Mode maintenance",
+  "health_count_monitoring_disabled": "non surveillés",
+  "health_count_maintenance": "en maintenance",
+  "host_threshold": "Seuil de réponse",
+  "host_failure_count": "Échecs requis pour confirmer"
 };

@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 from .models import ProxyHost
+from .monitoring import HostPolicy, MonitoringSettings
 from .probe import HostObservation, ProbeTarget, current_observation
 
 HEALTH_STATES = (
@@ -16,6 +17,15 @@ HEALTH_STATES = (
     "monitoring_disabled",
     "no_checks",
     "inventory_unavailable",
+)
+HOST_HEALTH_STATES = (
+    "healthy",
+    "warning",
+    "problem",
+    "unverified",
+    "disabled",
+    "monitoring_disabled",
+    "maintenance",
 )
 KINDS = ("http", "tcp", "slow", "api")
 RECENT_LIMIT = 50
@@ -48,11 +58,13 @@ def conditions(
     }
 
 
-def fingerprint(host: ProxyHost, kind: str, threshold: int) -> str:
+def fingerprint(host: ProxyHost, kind: str, policy: HostPolicy) -> str:
     """Do not attach an old incident to a changed measurement or criterion."""
-    return hashlib.sha256(
-        repr((ProbeTarget.from_host(host), threshold if kind == "slow" else 0)).encode()
-    ).hexdigest()
+    identity = (ProbeTarget.from_host(host), policy.threshold if kind == "slow" else 0)
+    # Preserve the identity of incidents created before confirmation settings.
+    if policy.failure_count != 1:
+        identity = (*identity, policy.failure_count)
+    return hashlib.sha256(repr(identity).encode()).hexdigest()
 
 
 @dataclass
@@ -137,12 +149,23 @@ class Incident:
         return item
 
 
+@dataclass(frozen=True, slots=True)
+class PendingIssue:
+    """An uninterrupted series of failed samples, not yet an alarm."""
+
+    identity: str
+    first_seen: int
+    last_seen: int
+    count: int
+
+
 class HealthMonitor:
     """Maintain distinct incident streams; calculate all health counts here."""
 
     def __init__(self) -> None:
         self.active: dict[tuple[int | None, str], Incident] = {}
         self.recent: list[Incident] = []
+        self.pending: dict[tuple[int, str], PendingIssue] = {}
         self.view: dict = {}
 
     def dump(self) -> dict:
@@ -187,6 +210,7 @@ class HealthMonitor:
         self.recent.append(item)
 
     def interrupt(self) -> None:
+        self.pending.clear()
         for item in self.active.values():
             item.confirmed = False
 
@@ -226,13 +250,82 @@ class HealthMonitor:
                 item.http_status = observation.http.status
                 item.response_ms = observation.http.response_ms
 
+    def _confirmed_check(
+        self,
+        host: ProxyHost,
+        kind: str,
+        issue: bool | None,
+        policy: HostPolicy,
+        *,
+        now: int,
+        max_gap: int,
+        probe_sample: bool,
+        observation: HostObservation | None,
+    ) -> bool | None:
+        """Confirm only consecutive fresh failures; unknowns break a streak."""
+        key = (host.id, kind)
+        identity = fingerprint(host, kind, policy)
+        active = self.active.get(key)
+        if issue is None:
+            self.pending.pop(key, None)
+            if active is not None:
+                active.confirmed = False
+            return None
+        if not probe_sample:
+            # API-only refreshes must never count as additional checks.
+            if issue:
+                return True if active and active.confirmed else None
+            return False
+
+        pending = None
+        if issue and active is None:
+            previous = self.pending.get(key)
+            if (
+                previous is not None
+                and previous.identity == identity
+                and 0 <= now - previous.last_seen <= max_gap
+            ):
+                pending = PendingIssue(
+                    identity, previous.first_seen, now, previous.count + 1
+                )
+            else:
+                pending = PendingIssue(identity, now, now, 1)
+            if pending.count < policy.failure_count:
+                self.pending[key] = pending
+                return None
+        self.pending.pop(key, None)
+        self._observe(
+            key,
+            issue,
+            now=now,
+            max_gap=max_gap,
+            identity=identity,
+            name=host.domain_names[0] if host.domain_names else None,
+            observation=observation,
+        )
+        if pending is not None:
+            incident = self.active[key]
+            incident.started = pending.first_seen
+            incident.seconds = now - pending.first_seen
+        return issue
+
+    @staticmethod
+    def _valid_check(host, kind, policy, probes_enabled) -> bool:
+        return bool(
+            probes_enabled
+            and host is not None
+            and host.enabled is not False
+            and policy.mode == "active"
+            and (kind != "slow" or policy.threshold)
+        )
+
     def update(
         self,
         hosts: Mapping[int, ProxyHost] | None,
         observations: Mapping[int, HostObservation],
         *,
         probes_enabled: bool,
-        threshold: int,
+        settings: MonitoringSettings,
         now: int,
         max_gap: int,
         inventory_sample: bool,
@@ -247,13 +340,13 @@ class HealthMonitor:
                 max_gap=90,
                 identity="api",
             )
-        counts = dict.fromkeys(
-            ("healthy", "warning", "problem", "unverified", "disabled")
-        )
+        counts = dict.fromkeys(HOST_HEALTH_STATES)
+        host_states = {}
         if hosts is None:
             for key, item in self.active.items():
                 if key[0] is not None:
                     item.confirmed = False
+            self.pending.clear()
             state = "inventory_unavailable"
         else:
             counts = dict.fromkeys(counts, 0)
@@ -262,56 +355,78 @@ class HealthMonitor:
                 if host_id is None:
                     continue
                 host = hosts.get(host_id)
+                policy = settings.host(host_id)
                 if (
-                    not probes_enabled
-                    or host is None
-                    or host.enabled is False
-                    or (kind == "slow" and not threshold)
+                    not self._valid_check(host, kind, policy, probes_enabled)
                     or (
                         host.enabled is True
-                        and item.fingerprint != fingerprint(host, kind, threshold)
+                        and item.fingerprint != fingerprint(host, kind, policy)
                     )
                 ):
                     self._end(key, now, "monitoring_ended")
+            for key, pending in list(self.pending.items()):
+                host_id, kind = key
+                host = hosts.get(host_id)
+                policy = settings.host(host_id)
+                if (
+                    not self._valid_check(host, kind, policy, probes_enabled)
+                    or host.enabled is not True
+                    or pending.identity != fingerprint(host, kind, policy)
+                ):
+                    self.pending.pop(key)
             for host in hosts.values():
+                policy = settings.host(host.id)
+                problem = warning = None
                 if host.enabled is False:
-                    counts["disabled"] += 1
-                    continue
-                observation = (
-                    current_observation(host, observations) if probes_enabled else None
-                )
-                checks = conditions(observation, threshold)
-                if host.enabled is not True:
-                    observation = None
-                    checks = conditions(None, threshold)
-                for kind, issue in checks.items():
-                    key = (host.id, kind)
-                    if probe_sample and host.enabled is True and probes_enabled:
-                        if kind == "slow" and not threshold:
-                            continue
-                        self._observe(
-                            key,
+                    category = "disabled"
+                elif policy.mode != "active":
+                    category = policy.mode
+                elif not probes_enabled:
+                    category = "monitoring_disabled"
+                else:
+                    observation = current_observation(host, observations)
+                    checks = conditions(observation, policy.threshold)
+                    confirmed = {
+                        kind: self._confirmed_check(
+                            host,
+                            kind,
                             issue,
+                            policy,
                             now=now,
                             max_gap=max_gap,
-                            identity=fingerprint(host, kind, threshold),
-                            name=host.domain_names[0] if host.domain_names else None,
+                            probe_sample=probe_sample,
                             observation=observation,
                         )
-                    elif issue is None and key in self.active:
-                        self.active[key].confirmed = False
-                relevant = [checks["http"], checks["tcp"]]
-                if threshold:
-                    relevant.append(checks["slow"])
-                if checks["http"] is True:
-                    category = "problem"
-                elif any(value is True for value in relevant):
-                    category = "warning"
-                elif any(value is None for value in relevant):
-                    category = "unverified"
-                else:
-                    category = "healthy"
+                        for kind, issue in checks.items()
+                        if kind != "slow" or policy.threshold
+                    }
+                    problem = confirmed["http"]
+                    warning_checks = [confirmed["tcp"]]
+                    if policy.threshold:
+                        warning_checks.append(confirmed["slow"])
+                    warning = (
+                        True
+                        if any(value is True for value in warning_checks)
+                        else None
+                        if any(value is None for value in warning_checks)
+                        else False
+                    )
+                    if problem is True:
+                        category = "problem"
+                    elif warning is True:
+                        category = "warning"
+                    elif problem is None or warning is None:
+                        category = "unverified"
+                    else:
+                        category = "healthy"
                 counts[category] += 1
+                host_states[str(host.id)] = {
+                    "state": category,
+                    "problem": problem,
+                    "warning": warning,
+                    "threshold_ms": policy.threshold,
+                    "failure_count": policy.failure_count,
+                }
             if not probes_enabled:
                 state = "monitoring_disabled"
             else:
@@ -327,7 +442,9 @@ class HealthMonitor:
         self.view = {
             "state": state,
             "counts": counts,
-            "threshold_ms": threshold,
+            "threshold_ms": settings.threshold,
+            "failure_count": settings.failure_count,
+            "hosts": host_states,
             "active": [
                 item.view()
                 for item in sorted(

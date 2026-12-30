@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Aktuell nicht bestätigt",
   "incident_since": "Erstmals beobachtet",
   "incident_duration": "Geschätzte beobachtete Dauer",
-  "health_threshold": "Warnschwelle Antwortzeit",
+  "health_threshold": "Standard-Warnschwelle Antwortzeit",
   "health_no_incidents": "Keine aufgezeichneten aktiven Störungen.",
   "health_recent": "Letzte Störungen (30 Tage, max. 50)",
   "health_duration_note": "Die Dauer wird zwischen gültigen Prüfungen geschätzt; Messlücken zählen nicht.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Störungen und Verlauf anzeigen",
   "incidents_title": "Störungen",
   "no_sections": "Wähle mindestens einen Bereich im Karteneditor aus.",
-  "health_data_unavailable": "Gesundheitsdaten nicht verfügbar."
+  "health_data_unavailable": "Gesundheitsdaten nicht verfügbar.",
+  "health_failure_count": "Fehlprüfungen zur Bestätigung",
+  "host_monitoring_disabled": "Überwachung aus",
+  "host_maintenance": "Wartungsmodus",
+  "health_count_monitoring_disabled": "nicht überwacht",
+  "health_count_maintenance": "in Wartung",
+  "host_threshold": "Warnschwelle Antwortzeit",
+  "host_failure_count": "Fehlprüfungen zur Bestätigung"
 };

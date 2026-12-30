@@ -163,6 +163,18 @@
           "no_checks": "Keine aktiven Hosts",
           "inventory_unavailable": "Inventar nicht verfügbar"
         }
+      },
+      "host_health": {
+        "name": "Host-Gesundheitsstatus",
+        "state": {
+          "healthy": "In Ordnung",
+          "warning": "Warnung",
+          "problem": "Störung",
+          "unverified": "Nicht vollständig geprüft",
+          "disabled": "In NPM deaktiviert",
+          "monitoring_disabled": "Überwachung deaktiviert",
+          "maintenance": "Wartung"
+        }
       }
     },
     "binary_sensor": {
@@ -177,25 +189,68 @@
       },
       "target_tcp_reachable": {
         "name": "Zielport erreichbar"
+      },
+      "host_warning": {
+        "name": "Bestätigte Warnung"
+      },
+      "host_problem": {
+        "name": "Bestätigter Ausfall"
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Überwachungseinstellungen",
+        "menu_options": {
+          "global_settings": "Globale Vorgaben",
+          "select_host": "Proxy-Host konfigurieren"
+        }
+      },
+      "global_settings": {
         "title": "Erreichbarkeitsüberwachung",
         "description": "Aktive Prüfungen erfolgen aus Sicht von Home Assistant. Aktiviere sie nur für vertrauenswürdige, von dir verwaltete Ziele.",
         "data": {
           "active_probes": "Aktive Erreichbarkeitsprüfung",
           "probe_interval": "Prüfintervall",
-          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten"
+          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
           "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
-          "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen."
+          "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen.",
+          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar."
+        }
+      },
+      "select_host": {
+        "title": "Proxy-Host auswählen",
+        "data": {
+          "host_id": "Proxy-Host"
+        }
+      },
+      "host_settings": {
+        "title": "Proxy-Host-Einstellungen",
+        "description": "Überwachung für {host}. Änderungen betreffen nur Home Assistant, nicht den Nginx Proxy Manager.",
+        "data": {
+          "host_monitoring": "Diesen Proxy-Host überwachen",
+          "maintenance": "Wartungsmodus",
+          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen"
+        },
+        "data_description": {
+          "host_monitoring": "Deaktiviert nur die aktiven Prüfungen und Alarme dieses Hosts. Inventar und bisherige Statistiken bleiben erhalten.",
+          "maintenance": "Pausiert aktive Prüfungen und Alarme, bis der Wartungsmodus ausgeschaltet wird. Während der Pause zählt keine Überwachungszeit.",
+          "slow_response_ms": "−1 übernimmt die globale Warnschwelle, 0 deaktiviert Antwortzeitwarnungen; sonst Millisekunden.",
+          "failure_count": "0 übernimmt die globale Vorgabe, 1–10 legt die Anzahl aufeinanderfolgender Fehlprüfungen fest."
         }
       }
+    },
+    "abort": {
+      "no_current_hosts": "Keine aktuellen Proxy-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist."
+    },
+    "error": {
+      "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar."
     }
   }
 }

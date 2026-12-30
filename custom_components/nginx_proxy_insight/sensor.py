@@ -19,6 +19,7 @@ from .coordinator import NpmConfigEntry, Snapshot
 from .entity import NpmEntity, track_resources
 from .health_sensor import NpmHealthSensor
 from .history_sensor import HISTORY_SENSORS, NpmHistorySensor
+from .host_health_entity import NpmHostHealthSensor
 from .models import Certificate, ProxyHost
 from .overview import enabled_count, nginx_count, probe_counts
 from .overview_sensor import NpmOverviewSensor
@@ -263,6 +264,8 @@ async def async_setup_entry(
             NpmResourceSensor(entry, kind, resource_id, description)
             for description in resource_descriptions
         ]
+        if kind == "proxy_host":
+            entities.append(NpmHostHealthSensor(entry, resource_id))
         if kind == "proxy_host" and entry.runtime_data.probes is not None:
             entities.extend(
                 NpmProbeHostSensor(entry, resource_id, description)

@@ -63,5 +63,6 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             probes_enabled=probes is not None,
             certificates_enabled=self.coordinator.monitor_certificates,
             history_view=probes.history.view if probes is not None else None,
+            settings=self.coordinator.monitoring,
         )
         return attrs

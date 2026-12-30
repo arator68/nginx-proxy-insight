@@ -36,7 +36,7 @@ See [API contract](docs/api-contract.md) and [development rules](CONTRIBUTING.md
 
 ### Optional active reachability monitoring
 
-Open the integration's options (Configure) to enable active checks and set their
+Open the integration's options (Configure → Global defaults) to enable active checks and set their
 interval (30–3600 seconds, default 60). They are off by default, including for
 existing entries. Enable only for trusted NPM instances and destinations that
 you manage; checks originate from the Home Assistant network.
@@ -180,10 +180,38 @@ Configure the slow-response threshold in the integration options (default
 the threshold count as slow; failed HTTP requests do not create latency
 warnings. No additional network probes are required.
 
+Use Configure → Global defaults to set the required number of consecutive failed
+checks (1–10, default 1 for compatibility). HTTP failures, TCP warnings and slow
+responses are confirmed independently; missing samples, long gaps, changed
+targets, and restarts reset unconfirmed streaks. Raw HTTP/TCP measurements,
+HTTP counts and observed HTTP statistics continue to show every measurement
+immediately. A confirmed problem/warning is not the same as a raw failed check.
+The incident starts at the first check of the confirming consecutive series.
+
+Use Configure → Configure a proxy host to choose a current proxy host by its
+stable NPM ID. Each host can override the default response threshold (-1 means
+inherit, 0 disables latency warnings) and number of failed checks (0 means
+inherit). Turning off local monitoring or enabling manual maintenance mode
+suspends HTTP/TCP probes and incident alerts without changing NPM configuration.
+Maintenance persists until explicitly turned off. Existing measurements remain
+historical; paused time is never counted as uptime or downtime, and ending
+monitoring does not mean recovery. Global probes must still be enabled for any
+per-host policy to take effect. Settings are saved per NPM instance, persist
+across reloads and renames, and can be reset by enabling monitoring, switching
+maintenance off and selecting both inherited values.
+
+Every proxy host exposes a native **Host health** enum and **Confirmed
+warning** / **Confirmed outage** binary sensors. They are intended for
+automations rather than the instantaneous raw connectivity sensors. Paused,
+disabled or unverified conditions are unknown, not a confirmed recovery.
+A TCP or latency warning can coexist with a confirmed HTTP outage. The
+card keeps its existing sections and compact layout.
+
 The state (`healthy`, `warning`, `problem`, `unverified`,
 `monitoring_disabled`, `no_checks`, or `inventory_unavailable`) and the
 numeric `problem_hosts`, `warning_hosts`, `healthy_hosts`,
-`unverified_hosts`, and `disabled_hosts` attributes can be used in Home
+`unverified_hosts`, `disabled_hosts`, `monitoring_disabled_hosts`, and
+`maintenance_hosts` attributes can be used in Home
 Assistant automations. Notifications are not sent automatically.
 
 HTTP failures, TCP warnings, slow responses and inventory failures have
@@ -192,7 +220,7 @@ being double counted in the health overview. The card displays current
 incidents, last measured evidence, estimated observed duration and recent
 incident history. A successful corresponding check confirms recovery; a
 missing check suspends confirmation. Disabling monitoring, losing visibility
-of a host, or changing the target or latency criterion ends its monitoring
+of a host, or changing the target, confirmation count or latency criterion ends its monitoring
 record without claiming recovery. Paused intervals, reloads and long
 measurement gaps do not count toward duration.
 

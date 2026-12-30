@@ -163,6 +163,18 @@
           "no_checks": "No active hosts",
           "inventory_unavailable": "Inventory unavailable"
         }
+      },
+      "host_health": {
+        "name": "Host health",
+        "state": {
+          "healthy": "Healthy",
+          "warning": "Warning",
+          "problem": "Problem",
+          "unverified": "Not fully checked",
+          "disabled": "Disabled in NPM",
+          "monitoring_disabled": "Monitoring disabled",
+          "maintenance": "Maintenance"
+        }
       }
     },
     "binary_sensor": {
@@ -177,25 +189,68 @@
       },
       "target_tcp_reachable": {
         "name": "Target port reachable"
+      },
+      "host_warning": {
+        "name": "Confirmed warning"
+      },
+      "host_problem": {
+        "name": "Confirmed outage"
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Monitoring settings",
+        "menu_options": {
+          "global_settings": "Global defaults",
+          "select_host": "Configure a proxy host"
+        }
+      },
+      "global_settings": {
         "title": "Reachability monitoring",
         "description": "Active checks run from Home Assistant. Enable only for trusted destinations you manage.",
         "data": {
           "active_probes": "Active reachability checks",
           "probe_interval": "Check interval",
-          "slow_response_ms": "Slow HTTP response threshold"
+          "slow_response_ms": "Slow HTTP response threshold",
+          "failure_count": "Consecutive failed checks"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
           "probe_interval": "Seconds between checks (30–3600).",
-          "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings."
+          "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings.",
+          "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate."
+        }
+      },
+      "select_host": {
+        "title": "Select proxy host",
+        "data": {
+          "host_id": "Proxy host"
+        }
+      },
+      "host_settings": {
+        "title": "Proxy host settings",
+        "description": "Monitoring settings for {host}. Changes affect only Home Assistant, not Nginx Proxy Manager.",
+        "data": {
+          "host_monitoring": "Monitor this proxy host",
+          "maintenance": "Maintenance mode",
+          "slow_response_ms": "Slow HTTP response threshold",
+          "failure_count": "Consecutive failed checks"
+        },
+        "data_description": {
+          "host_monitoring": "Disable only the active checks and alarms for this host. Inventory and past statistics remain available.",
+          "maintenance": "Pause active checks and alarms until maintenance is switched off. No monitoring time is counted while paused.",
+          "slow_response_ms": "Use -1 for the global threshold, 0 to disable latency warnings, or a value in milliseconds.",
+          "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks."
         }
       }
+    },
+    "abort": {
+      "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available."
+    },
+    "error": {
+      "host_unavailable": "The selected proxy host is no longer available."
     }
   }
 }

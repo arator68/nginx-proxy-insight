@@ -36,6 +36,7 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             always_update=True,
         )
         self.inventory = inventory
+        self.settings = inventory.monitoring
         self.history = ProbeHistory(inventory.hass, entry.entry_id)
         self._inventory_epoch = 0
         self.sample_generation = 0
@@ -55,9 +56,10 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
         )
 
     def _current_targets(self) -> dict[int, ProbeTarget]:
+        hosts = self.settings.monitored_hosts(self.inventory.data.hosts)
         return {
             host.id: target
-            for host in self.inventory.data.hosts.values()
+            for host in hosts.values()
             if (target := ProbeTarget.from_host(host)) is not None
         }
 
@@ -81,7 +83,8 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
                     valid = {
                         key: observation
                         for key, observation in self.data.items()
-                        if current_observation(hosts.get(key), self.data) is not None
+                        if key in targets
+                        and current_observation(hosts.get(key), self.data) is not None
                     }
                     if valid != self.data:
                         self.async_set_updated_data(valid)
@@ -92,13 +95,20 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             return {}
         epoch = self._inventory_epoch
         try:
-            observations = await self.runner.scan(self.inventory.data.hosts)
+            eligible = self.settings.monitored_hosts(self.inventory.data.hosts)
+            observations = await self.runner.scan(eligible)
         except Exception:
             self.history.interrupt()
             raise
         if not self.inventory.last_update_success or epoch != self._inventory_epoch:
             self.history.interrupt()
             return {}
+        observations = {
+            key: observation
+            for key, observation in observations.items()
+            if key in eligible
+            and current_observation(eligible[key], observations) is not None
+        }
         self.history.record(
             self.inventory.data.hosts, observations, self.max_history_gap
         )

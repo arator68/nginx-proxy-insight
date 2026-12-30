@@ -22,6 +22,7 @@ from .const import (
 )
 from .health_store import HealthTracker
 from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
+from .monitoring import MonitoringSettings
 from .probe_coordinator import ProbeCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -74,6 +75,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
+        self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
 

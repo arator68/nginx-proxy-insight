@@ -163,6 +163,18 @@
           "no_checks": "Nessun host attivo",
           "inventory_unavailable": "Inventario non disponibile"
         }
+      },
+      "host_health": {
+        "name": "Stato salute host",
+        "state": {
+          "healthy": "Regolare",
+          "warning": "Avviso",
+          "problem": "Problema",
+          "unverified": "Verifica incompleta",
+          "disabled": "Disabilitato in NPM",
+          "monitoring_disabled": "Monitoraggio disabilitato",
+          "maintenance": "Manutenzione"
+        }
       }
     },
     "binary_sensor": {
@@ -177,25 +189,68 @@
       },
       "target_tcp_reachable": {
         "name": "Porta di destinazione raggiungibile"
+      },
+      "host_warning": {
+        "name": "Avviso confermato"
+      },
+      "host_problem": {
+        "name": "Interruzione confermata"
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Impostazioni di monitoraggio",
+        "menu_options": {
+          "global_settings": "Valori predefiniti globali",
+          "select_host": "Configura un host proxy"
+        }
+      },
+      "global_settings": {
         "title": "Monitoraggio della raggiungibilità",
         "description": "I controlli attivi vengono eseguiti da Home Assistant. Abilitali solo per destinazioni attendibili che gestisci.",
         "data": {
           "active_probes": "Controlli attivi della raggiungibilità",
           "probe_interval": "Intervallo di controllo",
-          "slow_response_ms": "Soglia di avviso per risposte HTTP lente"
+          "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
+          "failure_count": "Controlli falliti consecutivi"
         },
         "data_description": {
           "active_probes": "Richiesta HTTP HEAD al dominio principale e connessione TCP alla porta di destinazione. Nessuna autenticazione o reindirizzamento. I certificati HTTPS vengono verificati.",
           "probe_interval": "Secondi tra i controlli (30–3600).",
-          "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza."
+          "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza.",
+          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate."
+        }
+      },
+      "select_host": {
+        "title": "Seleziona host proxy",
+        "data": {
+          "host_id": "Host proxy"
+        }
+      },
+      "host_settings": {
+        "title": "Impostazioni host proxy",
+        "description": "Monitoraggio di {host}. Le modifiche riguardano solo Home Assistant, non Nginx Proxy Manager.",
+        "data": {
+          "host_monitoring": "Monitora questo host proxy",
+          "maintenance": "Modalità manutenzione",
+          "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
+          "failure_count": "Controlli falliti consecutivi"
+        },
+        "data_description": {
+          "host_monitoring": "Disattiva solo i controlli attivi e gli allarmi di questo host. Inventario e statistiche precedenti restano disponibili.",
+          "maintenance": "Sospende controlli attivi e allarmi fino alla disattivazione della manutenzione. Il tempo di pausa non viene conteggiato.",
+          "slow_response_ms": "Usa -1 per la soglia globale, 0 per disattivare gli avvisi di latenza oppure un valore in millisecondi.",
+          "failure_count": "Usa 0 per il valore globale oppure 1–10 controlli falliti consecutivi."
         }
       }
+    },
+    "abort": {
+      "no_current_hosts": "Nessun host proxy attualmente disponibile. Riprova quando l’inventario NPM è disponibile."
+    },
+    "error": {
+      "host_unavailable": "L’host proxy selezionato non è più disponibile."
     }
   }
 }
