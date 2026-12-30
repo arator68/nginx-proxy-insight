@@ -561,7 +561,7 @@ streamExample.attributes.overview.streams = {
   probes_enabled:true,listener_host:"npm.example.test",
   counts:{stream_count:2,stream_enabled_count:2,stream_disabled_count:0,stream_online_count:2,stream_maintenance_count:0,stream_reachable_count:1,stream_failed_count:0,stream_unverified_count:1},
   hosts:[
-    {id:1,incoming_port:12345,forwarding_host:"<target>",forwarding_port:8080,tcp_forwarding:true,udp_forwarding:false,enabled:true,nginx_online:true,certificate_id:0,reachable:true,target_reachable:false,response_ms:8.2,statistics:historical.attributes.overview.hosts[0].statistics},
+    {id:1,incoming_port:19080,forwarding_host:"<target>",forwarding_port:5000,tcp_forwarding:true,udp_forwarding:false,enabled:true,nginx_online:true,certificate_id:0,reachable:true,target_reachable:false,response_ms:8.2,statistics:historical.attributes.overview.hosts[0].statistics},
     {id:2,incoming_port:5353,forwarding_host:"dns.test",forwarding_port:53,tcp_forwarding:false,udp_forwarding:true,enabled:true,nginx_online:true,certificate_id:0,reachable:null,target_reachable:null,response_ms:null}
   ],
 };
@@ -590,3 +590,35 @@ hiddenStream.attributes.overview.streams.hosts = null;
 card.hass=hass("de-DE",{[example.entity_id]:hiddenStream});
 assert.ok(content.innerHTML.includes(dictionaries.de.streams_unavailable));
 console.log("Streams: independent cards, TCP history, UDP unknown, maintenance and stale inventory passed.");
+
+// Ports are identifiers, not localized quantities; absent latency is omitted
+// from the collapsed stream row, but remains explicitly unknown in its details.
+const streamRow = (id) => content.innerHTML.match(
+  new RegExp(`<details class="panel host-panel" data-host-id="stream-${id}"[^>]*>([\\s\\S]*?)</details>`)
+)[1];
+const streamSummary = (id) => streamRow(id).split("</summary>")[0];
+for (const lang of expected) {
+  card.hass = hass(lang, {[example.entity_id]:streamExample});
+  assert.ok(streamSummary(1).includes(`${dictionaries[lang].stream_incoming_port} 19080</span>`));
+  assert.ok(streamRow(1).includes(`${dictionaries[lang].stream_forwarding_port}: 5000</div>`));
+  assert.match(streamSummary(1), /class="latency"/);
+  assert.doesNotMatch(streamSummary(2), /class="latency"|—/);
+}
+const failedStream = structuredClone(streamExample);
+Object.assign(failedStream.attributes.overview.streams.hosts[0], {
+  reachable:false, response_ms:null,
+});
+card.hass = hass("de-DE", {[example.entity_id]:failedStream});
+assert.ok(streamSummary(1).includes(dictionaries.de.unreachable));
+assert.doesNotMatch(streamSummary(1), /class="latency"|—/);
+assert.ok(streamRow(1).includes(`<div class="label">${dictionaries.de.stream_connection_time}</div><span class="value">${dictionaries.de.unknown}</span>`));
+card.hass = hass("de-DE", {[example.entity_id]:pausedStream});
+assert.doesNotMatch(streamSummary(1), /class="latency"|—/);
+const missingPorts = structuredClone(failedStream);
+Object.assign(missingPorts.attributes.overview.streams.hosts[0], {
+  incoming_port:null, forwarding_port:null,
+});
+card.hass = hass("de-DE", {[example.entity_id]:missingPorts});
+assert.ok(streamSummary(1).includes(`${dictionaries.de.stream_incoming_port} ${dictionaries.de.unknown}</span>`));
+assert.ok(streamRow(1).includes(`${dictionaries.de.stream_forwarding_port}: ${dictionaries.de.unknown}</div>`));
+console.log("Stream port formatting and optional compact latency passed in all locales.");

@@ -368,13 +368,13 @@ class NginxProxyInsightCard extends HTMLElement {
       `<span class="summary-http"><span class="label">TCP</span>${badge}</span>`;
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
       <summary class="host-summary">
-        <span class="domain host-name">${this._t("stream_incoming_port")} ${this._number(host.incoming_port)}</span>
-        <span class="host-metrics">${compact}<span class="latency" title="${this._t("stream_connection_time")}">${measured ? time : "—"}</span></span>
+        <span class="domain host-name">${this._t("stream_incoming_port")} ${this._text(host.incoming_port)}</span>
+        <span class="host-metrics">${compact}${measured ? `<span class="latency" title="${this._t("stream_connection_time")}">${time}</span>` : ""}</span>
         <span class="chevron" aria-hidden="true"></span>
       </summary>
       <div class="host-body">
         <div class="details redirection-details">
-          ${this._detail("target", `<span>${this._text(host.forwarding_host)}</span><div class="sub">${this._t("stream_forwarding_port")}: ${this._number(host.forwarding_port)}</div>`)}
+          ${this._detail("target", `<span>${this._text(host.forwarding_host)}</span><div class="sub">${this._t("stream_forwarding_port")}: ${this._text(host.forwarding_port)}</div>`)}
           ${this._detail("stream_listener_host", this._text(view.listener_host))}
           ${this._detail("enabled", this._settingTag(host.enabled))}
           ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
