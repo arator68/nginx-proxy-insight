@@ -80,6 +80,9 @@ With a single instance the card selects the dashboard overview sensor
 automatically. For multiple instances, select the desired sensor in the visual
 editor or set `entity` to its actual entity ID. Optional `title`,
 `show_hosts`, and `show_certificates` customize presentation.
+Proxy hosts are initially collapsed; the summary displays HTTP reachability,
+status code and response time. Open a host to inspect all details. Expansion
+state is retained during live data updates, separately for each NPM instance.
 The card follows the Home Assistant user interface language (de, en, nl, it,
 fr, pl, es; fallback English), with localized dates and numbers. It shows only
 the backend's latest inventory and observations; it makes no requests to NPM.

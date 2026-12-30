@@ -24,11 +24,29 @@ const script = readFileSync(new URL("../custom_components/nginx_proxy_insight/ww
 for (const match of script.matchAll(/(?:_t|_tile|_detail)\("([a-z_]+)"/g)) {
   assert.ok(keys.includes(match[1]), "Untranslated card key: "+match[1]);
 }
+for (const match of script.matchAll(/_tile\("([a-z_]+)"/g)) {
+  assert.ok(keys.includes(match[1] + "_short"), "Untranslated compact tile: " + match[1]);
+}
 const registry = new Map();
 const contents = [];
+// Model native <details> open state while keeping this test dependency-free.
+class Content {
+  constructor() { this._html = ""; this.rows = []; this.writes = 0; }
+  set innerHTML(value) {
+    this._html = value;
+    this.writes += 1;
+    this.rows = Array.from(value.matchAll(/<details class="panel host-panel" data-host-id="([^"]+)"( open)?>/g),
+      (match) => ({ dataset: { hostId: match[1] }, open: Boolean(match[2]) }));
+  }
+  get innerHTML() { return this._html; }
+  querySelectorAll(selector) {
+    assert.equal(selector, "details[data-host-id]");
+    return this.rows;
+  }
+}
 globalThis.HTMLElement = class {
   attachShadow() {
-    const content = {innerHTML:""};
+    const content = new Content();
     contents.push(content);
     this.shadowRoot = {innerHTML:"", querySelector:()=>content};
   }
@@ -63,17 +81,60 @@ assert.ok(content.innerHTML.includes("502"));
 assert.ok(content.innerHTML.includes("12,5 ms"));
 assert.ok(content.innerHTML.includes("&lt;img"));
 assert.ok(!content.innerHTML.includes("<img"));
+assert.ok(content.innerHTML.includes(dictionaries.de.proxy_host_count_short));
+assert.ok(content.innerHTML.includes(dictionaries.de.proxy_unreachable_count_short));
+assert.ok(content.innerHTML.includes(dictionaries.de.proxy_unreachable_count));
+assert.equal(content.rows.length, 1);
+assert.equal(content.rows[0].open, false, "host details start collapsed");
 const previous = content.innerHTML;
+const writes = content.writes;
+content.rows[0].open = true;
 card.hass = hass("de-DE", {[example.entity_id]:example,"sensor.unrelated":{state:"new",attributes:{}}});
 assert.equal(content.innerHTML, previous);
+assert.equal(content.writes, writes, "unrelated HA updates must not replace the card");
+assert.equal(content.rows[0].open, true);
+const updated = structuredClone(example);
+updated.attributes.overview.hosts[0].response_ms = 24.7;
+updated.attributes.overview.hosts.push({
+  ...updated.attributes.overview.hosts[0], id:2, domain_names:["second.example.test"],
+  enabled:false, http_reachable:null, http_status:null, response_ms:null,
+});
+card.hass = hass("de-DE", {[example.entity_id]:updated});
+assert.ok(content.innerHTML.includes("24,7 ms"));
+assert.deepEqual(content.rows.map((row) => row.open), [true, false],
+  "keep the open row; a new host starts collapsed");
+assert.match(content.innerHTML, /<summary class="host-summary">[\s\S]*?Deaktiviert[\s\S]*?<\/summary>/);
+content.rows[0].open = false;
+card.hass = hass("de-DE", {[example.entity_id]:example});
+assert.deepEqual(content.rows.map((row) => row.open), [false], "explicit close survives refresh");
+content.rows[0].open = true;
 card.hass = hass("fr", {[example.entity_id]:example});
 assert.ok(content.innerHTML.includes("Inaccessible"));
+assert.equal(content.rows[0].open, true, "language switching keeps disclosure state");
 const second = {...example,entity_id:"sensor.second_dashboard"};
 card.hass = hass("de", {[example.entity_id]:example,[second.entity_id]:second});
 assert.ok(content.innerHTML.includes(dictionaries.de.multiple_instances));
 card.setConfig({entity:example.entity_id});
 assert.ok(content.innerHTML.includes("502"));
+assert.equal(content.rows[0].open, true);
+card.setConfig({entity:second.entity_id});
+assert.equal(content.rows[0].open, false, "identical IDs on another NPM instance are independent");
+card.setConfig({entity:example.entity_id});
+assert.equal(content.rows[0].open, true);
+card.setConfig({entity:example.entity_id,show_hosts:false});
+assert.equal(content.rows.length, 0);
+card.setConfig({entity:example.entity_id});
+assert.equal(content.rows[0].open, true, "temporarily hidden host list preserves user state");
 card.hass = hass("en", {[example.entity_id]:{...example,state:"unavailable"}});
 assert.ok(content.innerHTML.includes(dictionaries.en.unavailable));
 assert.ok(!content.innerHTML.includes("502"));
+card.hass = hass("en", {[example.entity_id]:example});
+assert.equal(content.rows[0].open, true, "recovery restores disclosure state");
+const large = structuredClone(example);
+large.attributes.overview.hosts = Array.from({length:25}, (_,i) => ({
+  ...example.attributes.overview.hosts[0], id:i+1, domain_names:["host-"+(i+1)+".example.test"],
+}));
+card.hass = hass("en", {[example.entity_id]:large});
+assert.equal(content.rows.length, 25);
+assert.equal(content.rows.filter((row)=>row.open).length, 1);
 console.log("Seven complete card dictionaries and rendering regression checks passed.");

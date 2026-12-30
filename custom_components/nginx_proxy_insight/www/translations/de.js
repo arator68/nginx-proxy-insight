@@ -53,5 +53,13 @@ export default {
   "title": "Nginx Proxy Insight",
   "api_ok": "OK",
   "config_on": "Ein",
-  "config_off": "Aus"
+  "config_off": "Aus",
+  "proxy_host_count_short": "Proxy-Hosts",
+  "enabled_host_count_short": "Aktiv",
+  "disabled_host_count_short": "Deaktiviert",
+  "nginx_online_count_short": "NPM online",
+  "proxy_reachable_count_short": "HTTP erreichbar",
+  "proxy_unreachable_count_short": "HTTP-Ausfälle",
+  "proxy_unverified_count_short": "Nicht geprüft",
+  "certificate_count_short": "SSL-Zertifikate"
 };

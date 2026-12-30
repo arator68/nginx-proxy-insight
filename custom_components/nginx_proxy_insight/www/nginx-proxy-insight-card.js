@@ -16,26 +16,44 @@ const STYLES = `
   ha-card { background: linear-gradient(160deg, #132c3b, #071522);
     color: var(--npi-text); border: 1px solid var(--npi-border);
     border-radius: var(--ha-card-border-radius, 16px); overflow: hidden; }
-  .content { padding: 18px; container-type: inline-size; }
+  .content { padding: 14px; container-type: inline-size; }
   .heading { display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 12px; margin-bottom: 16px; }
+    gap: 12px; margin-bottom: 12px; }
   .heading h2 { font-size: 19px; line-height: 1.3; margin: 0; color: var(--npi-text); }
   .sub { font-size: 12px; line-height: 1.35; color: var(--npi-muted); overflow-wrap: anywhere; }
   .api { text-align: right; white-space: nowrap; }
   .api small { display: block; color: var(--npi-muted); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .tile, .panel { background: var(--npi-panel); border: 1px solid var(--npi-border); border-radius: 9px; }
-  .tile { padding: 10px 12px; min-width: 0; }
+  .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; padding: 8px 9px; min-width: 0; }
   .label { font-size: 11px; font-weight: 500; color: var(--npi-muted); line-height: 1.35; overflow-wrap: anywhere; }
-  .number { font-size: 24px; font-weight: 650; color: var(--npi-accent); margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .number { font-size: 22px; font-weight: 650; color: var(--npi-accent); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .number.unknown { font-size: 15px; color: var(--npi-muted); }
   .number.good { color: var(--npi-ok); } .number.bad { color: var(--npi-error); }
-  .section { margin-top: 18px; }
+  .section { margin-top: 14px; }
   h3 { margin: 0 0 9px; font-size: 15px; color: var(--npi-accent); }
   .panel { padding: 12px; margin-top: 7px; }
-  .row-head { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .host-panel { padding: 0; overflow: hidden; }
+  .host-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 10px;
+    grid-template-areas: "name metrics arrow"; align-items: center; gap: 8px;
+    padding: 10px 12px; cursor: pointer; list-style: none; user-select: none; }
+  .host-summary::-webkit-details-marker { display: none; }
+  .host-summary:focus-visible { outline: 2px solid var(--npi-accent); outline-offset: -3px; border-radius: 9px; }
+  .host-summary:hover { background: rgba(20, 200, 231, .06); }
+  .host-name { grid-area: name; }
+  .host-metrics { grid-area: metrics; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px 8px; min-width: 0; }
+  .summary-http { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .http-code, .latency { font-size: 12px; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .latency { color: var(--npi-muted); }
+  .chevron { grid-area: arrow; justify-self: center; width: 7px; height: 7px;
+    border-right: 2px solid var(--npi-muted); border-bottom: 2px solid var(--npi-muted);
+    transform: rotate(-45deg); }
+  .host-panel[open] .chevron { transform: rotate(45deg); }
+  .host-panel[open] .host-summary { border-bottom: 1px solid var(--npi-border); }
+  .host-body { padding: 0 12px 12px; }
+  .host-body > .sub { margin-top: 10px; }
+
   .domain { font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
-  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
   .tag { display: inline-flex; gap: 5px; align-items: center; border: 1px solid currentColor;
     border-radius: 5px; padding: 3px 6px; font-size: 11px; line-height: 1.2; white-space: normal; }
   .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
@@ -45,7 +63,13 @@ const STYLES = `
   .value { display: block; font-size: 13px; font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: 12px; line-height: 1.45; }
   .empty { color: var(--npi-muted); font-size: 13px; padding: 16px 0; }
-  @container (max-width: 420px) { .heading { flex-wrap: wrap; } .api { text-align: left; } }
+  @container (max-width: 410px) {
+    .heading { flex-wrap: wrap; }
+    .api { text-align: left; }
+    .host-summary { grid-template-columns: minmax(0, 1fr) 10px; grid-template-areas: "name arrow" "metrics metrics"; gap: 5px 8px; }
+    .host-metrics { justify-content: flex-start; }
+  }
+  @container (max-width: 360px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 `;
 
 class NginxProxyInsightCard extends HTMLElement {
@@ -55,6 +79,8 @@ class NginxProxyInsightCard extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>${STYLES}</style><ha-card><div class="content"></div></ha-card>`;
     this._content = this.shadowRoot.querySelector(".content");
     this._config = {};
+    this._openHosts = new Map();
+    this._renderedEntity = null;
   }
   static getConfigElement() { return document.createElement(EDITOR); }
   static getStubConfig() { return { show_hosts: true, show_certificates: true }; }
@@ -90,9 +116,18 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _detail(key, value) { return `<div class="detail"><div class="label">${this._t(key)}</div><span class="value">${value}</span></div>`; }
   _tile(key, count, tone = "") {
-    return `<div class="tile"><div class="label">${this._t(key)}</div><div class="number ${count === null || count === undefined ? "unknown" : tone}">${this._number(count)}</div></div>`;
+    return `<div class="tile" title="${this._t(key)}"><div class="label">${this._t(key + "_short")}</div><div class="number ${count === null || count === undefined ? "unknown" : tone}">${this._number(count)}</div></div>`;
   }
-  _host(host) {
+  _rememberOpenHosts() {
+    if (!this._renderedEntity) return;
+    const rows = [...this._content.querySelectorAll("details[data-host-id]")];
+    if (rows.length) {
+      this._openHosts.set(this._renderedEntity, new Set(
+        rows.filter((row) => row.open).map((row) => row.dataset.hostId)
+      ));
+    }
+  }
+  _host(host, openHosts) {
     const name = host.domain_names?.[0] ?? null;
     const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
     const target = host.forward_host === null || host.forward_host === undefined
@@ -101,19 +136,34 @@ class NginxProxyInsightCard extends HTMLElement {
     const http = this._tag(host.http_reachable, "reachable", "unreachable", "not_checked");
     const tcp = this._tag(host.tcp_reachable, "reachable", "unreachable", "not_checked");
     const code = host.http_status === null || host.http_status === undefined ? "" : ` · ${this._number(host.http_status)}`;
-    const time = typeof host.response_ms === "number" ? `${this._number(host.response_ms, 1)} ms` : this._t("unknown");
+    const measuredTime = typeof host.response_ms === "number" && Number.isFinite(host.response_ms);
+    const time = measuredTime ? `${this._number(host.response_ms, 1)} ms` : this._t("unknown");
     const certificate = host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id);
-    return `<article class="panel">
-      <div class="row-head"><div class="domain">${this._text(name)}${aliases ? `<div class="sub">${aliases}</div>` : ""}</div>
-        <div class="tags">${this._settingTag(host.enabled)}</div></div>
-      <div class="details">
-        ${this._detail("target", `<span>${target}</span><div class="sub">${this._text(host.forward_scheme?.toUpperCase())} · ${this._text(host.forward_port)}</div>`)}
-        ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
-        ${this._detail("http", http + code)}
-        ${this._detail("tcp", tcp)}
-        ${this._detail("proxy_response_time", time)}
-        ${this._detail("certificate", certificate)}
-      </div></article>`;
+    const id = String(host.id);
+    const isOpen = openHosts.has(id);
+    const compactStatus = host.enabled === false
+      ? this._settingTag(host.enabled)
+      : `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+    const latency = measuredTime ? time : "—";
+    return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${isOpen ? " open" : ""}>
+      <summary class="host-summary">
+        <span class="domain host-name">${this._text(name)}</span>
+        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._t("proxy_response_time")}">${latency}</span></span>
+        <span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="host-body">
+        ${aliases ? `<div class="sub">${aliases}</div>` : ""}
+        <div class="details">
+          ${this._detail("target", `<span>${target}</span><div class="sub">${this._text(host.forward_scheme?.toUpperCase())} · ${this._text(host.forward_port)}</div>`)}
+          ${this._detail("enabled", this._settingTag(host.enabled))}
+          ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
+          ${this._detail("http", http + code)}
+          ${this._detail("tcp", tcp)}
+          ${this._detail("proxy_response_time", time)}
+          ${this._detail("certificate", certificate)}
+        </div>
+      </div>
+    </details>`;
   }
   _certificate(cert) {
     const names = Array.isArray(cert.domain_names) ? cert.domain_names.map(escapeHtml).join(", ") : "";
@@ -137,6 +187,15 @@ class NginxProxyInsightCard extends HTMLElement {
       attributes?.nginx_proxy_insight_dashboard, view]);
     if (signature === this._signature) return;
     this._signature = signature;
+    // Capture the browser's native disclosure state before replacing any markup.
+    // Key by instance as NPM resource IDs can overlap across instances.
+    this._rememberOpenHosts();
+    const focused = this.shadowRoot.activeElement;
+    const focusedId = focused?.matches("summary.host-summary")
+      ? focused.parentElement.dataset.hostId : null;
+    const restoreFocus = this._renderedEntity === entity?.entity_id;
+    this._renderedEntity = entity?.entity_id ?? null;
+    const openHosts = this._openHosts.get(this._renderedEntity) ?? new Set();
     const title = this._config.title?.trim() ? escapeHtml(this._config.title) : this._t("title");
     const header = (extra = "") => `<div class="heading"><div><h2>${title}</h2>
       ${attributes?.instance_name ? `<div class="sub">${escapeHtml(attributes.instance_name)}</div>` : ""}</div>${extra}</div>`;
@@ -157,20 +216,25 @@ class NginxProxyInsightCard extends HTMLElement {
     const tiles = [
       this._tile("proxy_host_count", counts.proxy_host_count),
       this._tile("enabled_host_count", counts.enabled_host_count),
-      this._tile("nginx_online_count", counts.nginx_online_count),
       this._tile("disabled_host_count", counts.disabled_host_count),
+      this._tile("nginx_online_count", counts.nginx_online_count),
       this._tile("proxy_reachable_count", counts.proxy_reachable_count, "good"),
       this._tile("proxy_unreachable_count", counts.proxy_unreachable_count, counts.proxy_unreachable_count > 0 ? "bad" : ""),
       this._tile("proxy_unverified_count", counts.proxy_unverified_count),
       this._tile("certificate_count", counts.certificate_count),
     ].join("");
-    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host)).join("") : "";
+    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts)).join("") : "";
     const certificates = Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
     this._content.innerHTML = header(api) + `<div class="grid">${tiles}</div>
       <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div>
       ${this._config.show_hosts !== false ? `<section class="section"><h3>${this._t("proxy_hosts")}</h3>${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
       ${this._config.show_certificates !== false ? `<section class="section"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
+    if (restoreFocus && focusedId !== null) {
+      const row = [...this._content.querySelectorAll("details[data-host-id]")]
+        .find((item) => item.dataset.hostId === focusedId);
+      row?.querySelector("summary")?.focus({ preventScroll: true });
+    }
   }
 }
 
