@@ -293,3 +293,96 @@ for (const lang of expected) {
   }
 }
 console.log("Health rendering, API gaps, incident recovery and instance isolation passed.");
+
+// Each block can be selected independently, including health without incidents
+// and incidents without health counters. Missing options preserve the old card.
+const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates"];
+const sectionConfig = (...enabled) => Object.fromEntries(sectionOptions.map((key) => [key, enabled.includes(key)]));
+const bothHealth = structuredClone(health);
+bothHealth.attributes.health.recent = resolved.attributes.health.recent;
+const modularStates = {[monitored.entity_id]:monitored, [bothHealth.entity_id]:bothHealth};
+card.hass = hass("de", modularStates);
+card.setConfig({});
+assert.equal(content.rows.length, 1);
+assert.ok(content.innerHTML.includes(dictionaries.de.health_title));
+assert.ok(content.innerHTML.includes(dictionaries.de.health_recent));
+assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions));
+for (let mask = 0; mask < 64; mask++) {
+  const enabled = sectionOptions.filter((_,index) => mask & (1 << index));
+  const config = sectionConfig(...enabled);
+  card.setConfig(config);
+  const html = content.innerHTML;
+  assert.equal(html.includes('class="heading"'), config.show_header, "header " + mask);
+  assert.equal(html.includes('data-section="summary"'), config.show_summary, "summary " + mask);
+  assert.equal(html.includes('class="health-counts"'), config.show_health, "health " + mask);
+  assert.equal(html.includes(dictionaries.de.incident_http), config.show_incidents, "incidents " + mask);
+  assert.equal(html.includes(dictionaries.de.health_recent), config.show_incidents, "recent " + mask);
+  assert.equal(html.includes('data-section="hosts"'), config.show_hosts, "hosts " + mask);
+  assert.equal(html.includes('data-section="certificates"'), config.show_certificates, "certificates " + mask);
+  assert.equal(html.includes(dictionaries.de.no_sections), mask === 0, "empty configuration " + mask);
+}
+const healthCard = new (registry.get("nginx-proxy-insight-card"))();
+const healthContent = contents.at(-1);
+const hostsCard = new (registry.get("nginx-proxy-insight-card"))();
+const hostsContent = contents.at(-1);
+healthCard.setConfig(sectionConfig("show_health"));
+hostsCard.setConfig(sectionConfig("show_hosts"));
+healthCard.hass = hass("de", modularStates);
+hostsCard.hass = hass("de", modularStates);
+assert.equal(healthContent.rows.length, 0);
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_title));
+assert.ok(!healthContent.innerHTML.includes(dictionaries.de.incident_http));
+assert.equal(hostsContent.rows.length, 1);
+assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.health_title));
+assert.ok(healthCard.getCardSize() < card.getCardSize());
+hostsContent.rows[0].open = true;
+const healthWrites = healthContent.writes;
+const hostWrites = hostsContent.writes;
+const changedHost = structuredClone(monitored);
+changedHost.attributes.overview.hosts[0].response_ms = 31.7;
+const changedStates = {...modularStates, [monitored.entity_id]:changedHost};
+healthCard.hass = hass("de", changedStates);
+hostsCard.hass = hass("de", changedStates);
+assert.equal(healthContent.writes, healthWrites, "health-only card ignores hidden host updates");
+assert.ok(hostsContent.writes > hostWrites);
+assert.equal(hostsContent.rows[0].open, true);
+const updatedHealth = structuredClone(bothHealth);
+updatedHealth.attributes.health.active[0].seconds = 180;
+const unchangedHealthWrites = healthContent.writes;
+const unchangedHostWrites = hostsContent.writes;
+const updatedStates = {...changedStates,[bothHealth.entity_id]:updatedHealth};
+healthCard.hass = hass("de", updatedStates);
+hostsCard.hass = hass("de", updatedStates);
+assert.equal(healthContent.writes, unchangedHealthWrites, "hidden incidents do not re-render health counters");
+assert.equal(hostsContent.writes, unchangedHostWrites, "host-only card ignores health changes");
+healthCard.setConfig(sectionConfig("show_incidents"));
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.incidents_title));
+assert.ok(healthContent.innerHTML.includes("3 min"));
+assert.ok(!healthContent.innerHTML.includes('class="health-counts"'));
+healthCard.hass = hass("de", {[inventoryLost.entity_id]:inventoryLost, [health.entity_id]:apiFailure});
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.incident_api));
+hostsCard.hass = hass("de", {[inventoryLost.entity_id]:inventoryLost, [health.entity_id]:apiFailure});
+assert.equal(hostsContent.rows.length, 0);
+assert.ok(hostsContent.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.incident_api));
+healthCard.hass = hass("de", {[monitored.entity_id]:monitored});
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_data_unavailable));
+
+for (const lang of expected) {
+  editor.hass = hass(lang, modularStates);
+  editor.setConfig(sectionConfig("show_health"));
+  assert.ok(editor.shadowRoot.innerHTML.includes(dictionaries[lang].visible_sections));
+  for (const key of sectionOptions) {
+    assert.ok(editor.shadowRoot.innerHTML.includes(dictionaries[lang][key]));
+    assert.match(editor.shadowRoot.innerHTML, new RegExp('id="' + key + '" type="checkbox" ' + (key === "show_health" ? "checked" : "") + ">"));
+  }
+}
+editor.setConfig({});
+const summaryToggle = editor.shadowRoot.getElementById("show_summary");
+summaryToggle.type = "checkbox";
+summaryToggle.checked = false;
+summaryToggle.change();
+assert.deepEqual(editor.lastEvent.detail.config, {show_summary:false});
+assert.equal(editor.lastEvent.type, "config-changed");
+console.log("All 64 section combinations, independent card instances, hidden updates and localized editor toggles passed.");

@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Soglia di risposta lenta",
   "health_no_incidents": "Nessun incidente attivo registrato.",
   "health_recent": "Incidenti recenti (30 giorni, max 50)",
-  "health_duration_note": "La durata è stimata tra verifiche valide; gli intervalli non osservati sono esclusi."
+  "health_duration_note": "La durata è stimata tra verifiche valide; gli intervalli non osservati sono esclusi.",
+  "visible_sections": "Sezioni visibili",
+  "show_header": "Mostra titolo e stato API",
+  "show_summary": "Mostra i contatori di riepilogo",
+  "show_health": "Mostra il riepilogo dello stato",
+  "show_incidents": "Mostra incidenti e cronologia",
+  "incidents_title": "Incidenti",
+  "no_sections": "Seleziona almeno una sezione nell'editor della scheda.",
+  "health_data_unavailable": "Dati sullo stato non disponibili."
 };

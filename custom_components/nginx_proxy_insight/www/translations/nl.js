@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Waarschuwingsdrempel responstijd",
   "health_no_incidents": "Geen actieve incidenten geregistreerd.",
   "health_recent": "Recente incidenten (30 dagen, max. 50)",
-  "health_duration_note": "De duur wordt geschat tussen geldige controles; meetgaten tellen niet mee."
+  "health_duration_note": "De duur wordt geschat tussen geldige controles; meetgaten tellen niet mee.",
+  "visible_sections": "Zichtbare onderdelen",
+  "show_header": "Titel en API-status tonen",
+  "show_summary": "Overzichtstellers tonen",
+  "show_health": "Gezondheidsoverzicht tonen",
+  "show_incidents": "Incidenten en geschiedenis tonen",
+  "incidents_title": "Incidenten",
+  "no_sections": "Selecteer minstens één onderdeel in de kaarteditor.",
+  "health_data_unavailable": "Gezondheidsgegevens niet beschikbaar."
 };

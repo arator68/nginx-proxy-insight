@@ -3,6 +3,8 @@ import { language, locale, localize } from "./localize.js";
 
 const TAG = "nginx-proxy-insight-card";
 const EDITOR = TAG + "-editor";
+const SECTIONS = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates"];
+const isShown = (config, key) => config[key] !== false;
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const candidates = (hass) => Object.values(hass?.states ?? {})
@@ -75,6 +77,8 @@ const STYLES = `
   .number.unknown { font-size: var(--npi-body-size); color: var(--npi-muted); }
   .number.good { color: var(--npi-ok); } .number.bad { color: var(--npi-error); }
   .section { margin-top: 14px; }
+  .content > .section:first-child { margin-top: 0; }
+  .content > .heading:last-child { margin-bottom: 0; }
   h3 { margin: 0 0 9px; font-size: var(--npi-section-size); color: var(--npi-section); }
   .panel { padding: 12px; margin-top: 7px; }
   .host-panel { padding: 0; overflow: hidden; }
@@ -152,14 +156,18 @@ class NginxProxyInsightCard extends HTMLElement {
     this._renderedEntity = null;
   }
   static getConfigElement() { return document.createElement(EDITOR); }
-  static getStubConfig() { return { show_hosts: true, show_certificates: true }; }
+  static getStubConfig() { return Object.fromEntries(SECTIONS.map((key) => [key, true])); }
   setConfig(config) {
     this._config = { ...config };
     this._card.classList.toggle("insight", config.appearance === "insight");
     this._render();
   }
   set hass(hass) { this._hass = hass; this._render(); }
-  getCardSize() { return 5; }
+  getCardSize() {
+    // A presentation-only estimate for masonry layouts, not monitoring data.
+    const sizes = [1, 3, 2, 1, 3, 2];
+    return Math.max(1, SECTIONS.reduce((total, key, index) => total + (isShown(this._config, key) ? sizes[index] : 0), 0));
+  }
   _t(key) { return escapeHtml(localize(this._hass, key)); }
   _text(value) { return value === null || value === undefined || value === "" ? this._t("unknown") : escapeHtml(value); }
   _number(value, decimals = 0) {
@@ -294,29 +302,32 @@ class NginxProxyInsightCard extends HTMLElement {
       <div class="sub">${this._t("incident_since")}: ${this._date(item.started)}${item.ended ? " · " + this._date(item.ended) : ""}</div>
       <div class="sub">${this._t("incident_duration")}: ${this._duration(item.seconds)}</div></div>`;
   }
-  _health(view, isOpen) {
-    if (!view) return "";
+  _health(view, isOpen, showHealth, showIncidents) {
+    if (!showHealth && !showIncidents) return "";
+    const title = this._t(showHealth ? "health_title" : "incidents_title");
+    if (!view) return `<section class="section panel"><h3>${title}</h3><div class="hint" role="status">${this._t("health_data_unavailable")}</div></section>`;
     const tone = {healthy:"good", warning:"warning", problem:"bad", inventory_unavailable:"bad"}[view.state] ?? "idle";
     const counts = view.counts ?? {};
     const labels = {healthy:"good", warning:"warning", problem:"bad", unverified:"idle", disabled:"idle"};
-    const active = Array.isArray(view.active) ? view.active.map((item) => this._incident(item)).join("") : "";
-    const recent = Array.isArray(view.recent) ? view.recent.map((item) => this._incident(item)).join("") : "";
-    return `<section class="section panel"><div class="health-head"><h3>${this._t("health_title")}</h3>
-      <span class="tag ${tone}">${this._t(`health_${view.state}`)}</span></div>
-      <div class="health-counts">${Object.entries(labels).map(([key, color]) => `<span class="${color}"><strong>${this._number(counts[key])}</strong> ${this._t(`health_count_${key}`)}</span>`).join("")}</div>
-      <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}</div>
-      ${active || `<div class="hint">${this._t("health_no_incidents")}</div>`}
+    const active = showIncidents && Array.isArray(view.active) ? view.active.map((item) => this._incident(item)).join("") : "";
+    const recent = showIncidents && Array.isArray(view.recent) ? view.recent.map((item) => this._incident(item)).join("") : "";
+    return `<section class="section panel" data-section="health"><div class="health-head"><h3>${title}</h3>
+      ${showHealth ? `<span class="tag ${tone}">${this._t(`health_${view.state}`)}</span>` : ""}</div>
+      ${showHealth ? `<div class="health-counts">${Object.entries(labels).map(([key, color]) => `<span class="${color}"><strong>${this._number(counts[key])}</strong> ${this._t(`health_count_${key}`)}</span>`).join("")}</div>
+      <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}</div>` : ""}
+      ${showIncidents ? `${active || `<div class="hint">${this._t("health_no_incidents")}</div>`}
       ${recent ? `<details class="health-recent"${isOpen ? " open" : ""}><summary>${this._t("health_recent")}</summary>${recent}</details>` : ""}
-      ${active || recent ? `<div class="hint">${this._t("health_duration_note")}</div>` : ""}</section>`;
+      ${active || recent ? `<div class="hint">${this._t("health_duration_note")}</div>` : ""}` : ""}</section>`;
   }
   _render() {
     if (!this._hass) return;
+    const [showHeader, showSummary, showHealth, showIncidents, showHosts, showCertificates] = SECTIONS.map((key) => isShown(this._config, key));
     const all = this._config.entity ? [] : candidates(this._hass);
     const entity = this._config.entity ? this._hass.states?.[this._config.entity] : (all.length === 1 ? all[0] : null);
     const attributes = entity?.attributes;
     const view = attributes?.overview;
     const instance = attributes?.nginx_proxy_insight_instance;
-    const healthEntity = instance ? Object.values(this._hass.states ?? {}).find(
+    const healthEntity = instance && (showHealth || showIncidents) ? Object.values(this._hass.states ?? {}).find(
       (state) => state.attributes?.nginx_proxy_insight_health === instance
     ) : null;
     const health = healthEntity?.attributes?.health;
@@ -326,8 +337,17 @@ class NginxProxyInsightCard extends HTMLElement {
     this._previousHealth = healthEntity;
     this._previousEntity = entity;
     this._previousMetadata = metadata;
-    const signature = JSON.stringify([metadata, entity?.entity_id, entity?.state, attributes?.instance_name,
-      attributes?.nginx_proxy_insight_dashboard, view, health]);
+    // Ignore changes to hidden sections: independent cards should not rebuild
+    // their markup when unrelated latency samples or incident history change.
+    const signature = JSON.stringify([metadata, entity?.entity_id, entity?.state,
+      attributes?.nginx_proxy_insight_dashboard, Boolean(view), view?.schema_version,
+      showHeader ? [attributes?.instance_name, view?.api_status, view?.version] : null,
+      showSummary ? [view?.counts, view?.probes_enabled] : null,
+      showHosts ? [view?.hosts, view?.probes_enabled] : null,
+      showCertificates ? [view?.certificates, view?.certificates_enabled] : null,
+      health?.state,
+      showHealth ? [health?.counts, health?.threshold_ms] : null,
+      showIncidents ? [health?.active, health?.recent] : null]);
     if (signature === this._signature) return;
     this._signature = signature;
     // Capture the browser's native disclosure state before replacing any markup.
@@ -342,8 +362,12 @@ class NginxProxyInsightCard extends HTMLElement {
     this._renderedEntity = entity?.entity_id ?? null;
     const openHosts = this._openHosts.get(this._renderedEntity) ?? new Set();
     const title = this._config.title?.trim() ? escapeHtml(this._config.title) : this._t("title");
-    const header = (extra = "") => `<div class="heading"><div><h2>${title}</h2>
-      ${attributes?.instance_name ? `<div class="sub">${escapeHtml(attributes.instance_name)}</div>` : ""}</div>${extra}</div>`;
+    const header = (extra = "") => showHeader ? `<div class="heading"><div><h2>${title}</h2>
+      ${attributes?.instance_name ? `<div class="sub">${escapeHtml(attributes.instance_name)}</div>` : ""}</div>${extra}</div>` : "";
+    if (!SECTIONS.some((key) => isShown(this._config, key))) {
+      this._content.innerHTML = `<div class="empty" role="status">${this._t("no_sections")}</div>`;
+      return;
+    }
     let error = null;
     if (!entity || (this._config.entity && attributes?.nginx_proxy_insight_dashboard !== true)) {
       error = this._config.entity ? "missing_instance" : all.length > 1 ? "multiple_instances" : "no_instance";
@@ -353,14 +377,14 @@ class NginxProxyInsightCard extends HTMLElement {
       error = "unsupported_schema";
     }
     const matchingHealth = health && (error === "inventory_unavailable") === (health.state === "inventory_unavailable");
-    const healthPanel = this._health(matchingHealth ? health : null, this._openHealth.get(this._renderedEntity));
+    const healthPanel = () => this._health(matchingHealth ? health : null, this._openHealth.get(this._renderedEntity), showHealth, showIncidents);
     if (error) {
-      this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>` + (error === "inventory_unavailable" ? healthPanel : "");
+      this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>` + (error === "inventory_unavailable" && matchingHealth ? healthPanel() : "");
       return;
     }
     const counts = view.counts ?? {};
     const api = `<div class="api"><small>${this._t("api_status")}</small>${this._tag(view.api_status === "ok" ? true : view.api_status === "other" ? false : null, "api_ok", "other")}<small>${this._t("version")}: ${this._text(view.version)}</small></div>`;
-    const tiles = [
+    const tiles = showSummary ? [
       this._tile("proxy_host_count", counts.proxy_host_count),
       this._tile("enabled_host_count", counts.enabled_host_count),
       this._tile("disabled_host_count", counts.disabled_host_count),
@@ -369,15 +393,16 @@ class NginxProxyInsightCard extends HTMLElement {
       this._tile("proxy_unreachable_count", counts.proxy_unreachable_count, counts.proxy_unreachable_count > 0 ? "bad" : ""),
       this._tile("proxy_unverified_count", counts.proxy_unverified_count),
       this._tile("certificate_count", counts.certificate_count),
-    ].join("");
-    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts, view.probes_enabled)).join("") : "";
-    const certificates = Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
+    ].join("") : "";
+    const hosts = showHosts && Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts, view.probes_enabled)).join("") : "";
+    const certificates = showCertificates && Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
-    this._content.innerHTML = header(api) + `<div class="grid">${tiles}</div>
-      <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div>
-      ${healthPanel}
-      ${this._config.show_hosts !== false ? `<section class="section"><h3>${this._t("proxy_hosts")}</h3>${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
-      ${this._config.show_certificates !== false ? `<section class="section"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
+    this._content.innerHTML = header(api) + `
+      ${showSummary ? `<div data-section="summary"><div class="grid">${tiles}</div>
+      <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div></div>` : ""}
+      ${healthPanel()}
+      ${showHosts ? `<section class="section" data-section="hosts"><h3>${this._t("proxy_hosts")}</h3>${!showSummary && !view.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
+      ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
     if (restoreFocus && focusedId !== null) {
       const row = [...this._content.querySelectorAll("details[data-host-id]")]
         .find((item) => item.dataset.hostId === focusedId);
@@ -411,16 +436,16 @@ class NginxProxyInsightCardEditor extends HTMLElement {
     const selected = this._config.entity ?? "";
     const options = all.map((item) => `<option value="${escapeHtml(item.entity_id)}"${selected === item.entity_id ? " selected" : ""}>${escapeHtml(item.attributes.instance_name || item.entity_id)}</option>`).join("");
     const missing = selected && !all.some((item) => item.entity_id === selected) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>` : "";
-    this.shadowRoot.innerHTML = `<style>:host{display:block;color:var(--primary-text-color);font:inherit} label{display:block;margin:10px 0} label span{display:block;margin-bottom:5px;font-size:13px} select,input[type=text]{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color)} input[type=checkbox]{margin-right:8px;accent-color:var(--primary-color)}</style>
+    this.shadowRoot.innerHTML = `<style>:host{display:block;color:var(--primary-text-color);font:inherit} label{display:block;margin:10px 0} label span{display:block;margin-bottom:5px;font-size:13px} select,input[type=text]{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color)} input[type=checkbox]{margin-right:8px;accent-color:var(--primary-color)} fieldset{margin:12px 0 0;padding:4px 10px;border:1px solid var(--divider-color);border-radius:8px} legend{font-size:13px;font-weight:600;color:var(--secondary-text-color);padding:0 4px}</style>
       <label><span>${this._t("instance")}</span><select id="entity"><option value="">${this._t("automatic")}</option>${options}${missing}</select></label>
       <label><span>${this._t("title_label")}</span><input id="title" type="text" value="${escapeHtml(this._config.title ?? "")}"></label>
       <label><span>${this._t("appearance")}</span><select id="appearance">
         <option value="home_assistant"${this._config.appearance !== "insight" ? " selected" : ""}>${this._t("appearance_home_assistant")}</option>
         <option value="insight"${this._config.appearance === "insight" ? " selected" : ""}>${this._t("appearance_insight")}</option>
       </select></label>
-      <label><input id="show_hosts" type="checkbox" ${this._config.show_hosts !== false ? "checked" : ""}>${this._t("show_hosts")}</label>
-      <label><input id="show_certificates" type="checkbox" ${this._config.show_certificates !== false ? "checked" : ""}>${this._t("show_certificates")}</label>`;
-    for (const id of ["entity", "title", "appearance", "show_hosts", "show_certificates"]) {
+      <fieldset><legend>${this._t("visible_sections")}</legend>
+      ${SECTIONS.map((key) => `<label><input id="${key}" type="checkbox" ${isShown(this._config, key) ? "checked" : ""}>${this._t(key)}</label>`).join("")}</fieldset>`;
+    for (const id of ["entity", "title", "appearance", ...SECTIONS]) {
       const field = this.shadowRoot.getElementById(id);
       field.addEventListener("change", () => this._change(id, field.type === "checkbox" ? field.checked : field.value));
     }

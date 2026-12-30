@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Umbral de respuesta lenta",
   "health_no_incidents": "No hay incidencias activas registradas.",
   "health_recent": "Incidencias recientes (30 días, máx. 50)",
-  "health_duration_note": "La duración se estima entre comprobaciones válidas; se excluyen los intervalos sin observación."
+  "health_duration_note": "La duración se estima entre comprobaciones válidas; se excluyen los intervalos sin observación.",
+  "visible_sections": "Secciones visibles",
+  "show_header": "Mostrar título y estado de la API",
+  "show_summary": "Mostrar contadores de resumen",
+  "show_health": "Mostrar resumen de salud",
+  "show_incidents": "Mostrar incidencias e historial",
+  "incidents_title": "Incidencias",
+  "no_sections": "Selecciona al menos una sección en el editor de tarjetas.",
+  "health_data_unavailable": "Datos de salud no disponibles."
 };

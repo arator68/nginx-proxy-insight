@@ -72,15 +72,43 @@ in the dashboard card picker, or use:
 
 ```yaml
 type: custom:nginx-proxy-insight-card
+appearance: home_assistant
+show_header: true
+show_summary: true
+show_health: true
+show_incidents: true
 show_hosts: true
 show_certificates: true
-appearance: home_assistant
 ```
 
 With a single instance the card selects the dashboard overview sensor
 automatically. For multiple instances, select the desired sensor in the visual
-editor or set `entity` to its actual entity ID. Optional `title`,
-`show_hosts`, `show_certificates`, and `appearance` customize presentation.
+editor or set `entity` to its actual entity ID. Optional `title` and `appearance` customize presentation. Under **Visible
+sections** in the visual editor, the header (title/API status/version),
+summary counters, health summary, incidents and their history, proxy hosts,
+and SSL certificates can be independently switched on or off. All six
+sections default to on, preserving existing card configurations. You can
+place several cards for the same NPM instance on a dashboard, each with its
+own section selection, title, appearance and expanded details. For example,
+use a dedicated proxy host list:
+
+```yaml
+type: custom:nginx-proxy-insight-card
+show_header: false
+show_summary: false
+show_health: false
+show_incidents: false
+show_hosts: true
+show_certificates: false
+```
+
+Show the health summary without incident details with only `show_health`
+enabled, or the incident list alone with only `show_incidents` enabled.
+If both are shown, they share the same health panel. If no sections are
+enabled, the card asks you to select at least one. Unavailable inventory still
+shows an explicit status instead of stale results. These settings affect only
+the individual dashboard card, not monitoring, incident collection or HA
+entities. Changes in hidden data do not rebuild unrelated visible sections.
 By default (`appearance: home_assistant` or omitted), the card inherits the
 active Home Assistant theme, including light/dark mode, card surface, border,
 typography, and semantic status colors. Theme changes apply via CSS without

@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Seuil de réponse lente",
   "health_no_incidents": "Aucun incident actif enregistré.",
   "health_recent": "Incidents récents (30 jours, max. 50)",
-  "health_duration_note": "La durée est estimée entre des vérifications valides ; les périodes non observées sont exclues."
+  "health_duration_note": "La durée est estimée entre des vérifications valides ; les périodes non observées sont exclues.",
+  "visible_sections": "Sections visibles",
+  "show_header": "Afficher le titre et l’état de l’API",
+  "show_summary": "Afficher les compteurs récapitulatifs",
+  "show_health": "Afficher l’état de santé",
+  "show_incidents": "Afficher les incidents et l’historique",
+  "incidents_title": "Incidents",
+  "no_sections": "Sélectionnez au moins une section dans l’éditeur de carte.",
+  "health_data_unavailable": "Données de santé indisponibles."
 };
