@@ -356,12 +356,9 @@ class HealthMonitor:
                     continue
                 host = hosts.get(host_id)
                 policy = settings.host(host_id)
-                if (
-                    not self._valid_check(host, kind, policy, probes_enabled)
-                    or (
-                        host.enabled is True
-                        and item.fingerprint != fingerprint(host, kind, policy)
-                    )
+                if not self._valid_check(host, kind, policy, probes_enabled) or (
+                    host.enabled is True
+                    and item.fingerprint != fingerprint(host, kind, policy)
                 ):
                     self._end(key, now, "monitoring_ended")
             for key, pending in list(self.pending.items()):
@@ -407,9 +404,11 @@ class HealthMonitor:
                     warning = (
                         True
                         if any(value is True for value in warning_checks)
-                        else None
-                        if any(value is None for value in warning_checks)
-                        else False
+                        else (
+                            None
+                            if any(value is None for value in warning_checks)
+                            else False
+                        )
                     )
                     if problem is True:
                         category = "problem"
