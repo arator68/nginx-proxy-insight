@@ -299,11 +299,14 @@ async def test_nginx_online_count_requires_enabled_and_positive_status(
         view = hass.states.get(overview).attributes["overview"]
         assert view["counts"]["nginx_online_count"] == total
         assert view["hosts"][0]["nginx_online"] is online
-        assert hass.states.get(raw).state == {
-            True: STATE_ON,
-            False: STATE_OFF,
-            None: STATE_UNKNOWN,
-        }[online]
+        assert (
+            hass.states.get(raw).state
+            == {
+                True: STATE_ON,
+                False: STATE_OFF,
+                None: STATE_UNKNOWN,
+            }[online]
+        )
 
 
 @pytest.mark.asyncio
