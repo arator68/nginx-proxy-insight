@@ -4,11 +4,9 @@ from datetime import timedelta
 
 from homeassistant.const import Platform
 
-from .monitoring import (
-    CONF_SLOW_RESPONSE_MS as CONF_SLOW_RESPONSE_MS,
-    DEFAULT_SLOW_RESPONSE_MS as DEFAULT_SLOW_RESPONSE_MS,
-    MAX_SLOW_RESPONSE_MS as MAX_SLOW_RESPONSE_MS,
-)
+from .monitoring import CONF_SLOW_RESPONSE_MS as CONF_SLOW_RESPONSE_MS
+from .monitoring import DEFAULT_SLOW_RESPONSE_MS as DEFAULT_SLOW_RESPONSE_MS
+from .monitoring import MAX_SLOW_RESPONSE_MS as MAX_SLOW_RESPONSE_MS
 
 DOMAIN = "nginx_proxy_insight"
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR)
