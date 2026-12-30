@@ -74,12 +74,19 @@ in the dashboard card picker, or use:
 type: custom:nginx-proxy-insight-card
 show_hosts: true
 show_certificates: true
+appearance: home_assistant
 ```
 
 With a single instance the card selects the dashboard overview sensor
 automatically. For multiple instances, select the desired sensor in the visual
 editor or set `entity` to its actual entity ID. Optional `title`,
-`show_hosts`, and `show_certificates` customize presentation.
+`show_hosts`, `show_certificates`, and `appearance` customize presentation.
+By default (`appearance: home_assistant` or omitted), the card inherits the
+active Home Assistant theme, including light/dark mode, card surface, border,
+typography, and semantic status colors. Theme changes apply via CSS without
+reloading or recalculating monitoring data. Select **Insight** in the visual
+editor (or set `appearance: insight`) to retain the original blue/turquoise
+gradient. The compact layout and host details are the same in both styles.
 Proxy hosts are initially collapsed; the summary displays HTTP reachability,
 status code and response time. Open a host to inspect all details. Expansion
 state is retained during live data updates, separately for each NPM instance.

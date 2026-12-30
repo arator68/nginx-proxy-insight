@@ -10,40 +10,83 @@ const candidates = (hass) => Object.values(hass?.states ?? {})
   .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
 
 const STYLES = `
-  :host { --npi-bg: #0c202e; --npi-panel: #112b3b; --npi-border: #254759;
+  /* The default delegates the outer surface, outline and shadow to ha-card.
+     Theme variables update through CSS inheritance, without re-rendering data. */
+  :host { display: block; }
+  ha-card {
+    --npi-text: var(--primary-text-color, #212121);
+    --npi-muted: var(--secondary-text-color, #666);
+    --npi-accent: var(--primary-color, #009ac7);
+    --npi-number: var(--npi-text);
+    --npi-section: var(--npi-text);
+    --npi-panel: var(--secondary-background-color, #f5f5f5);
+    --npi-border: var(--divider-color, rgba(0, 0, 0, .12));
+    --npi-ok: var(--success-color, #43a047);
+    --npi-error: var(--error-color, #db4437);
+    --npi-idle: var(--npi-muted);
+    --npi-hover: var(--divider-color, rgba(0, 0, 0, .08));
+    --npi-radius: var(--ha-border-radius-md, 8px);
+    --npi-heading-size: var(--ha-font-size-xl, 20px);
+    --npi-section-size: var(--ha-font-size-l, 16px);
+    --npi-number-size: var(--ha-font-size-2xl, 24px);
+    --npi-label-size: var(--ha-font-size-s, 12px);
+    --npi-small-size: var(--ha-font-size-s, 12px);
+    --npi-body-size: var(--ha-font-size-m, 14px);
+    --npi-padding: var(--ha-space-4, 16px);
+    font-family: var(--ha-font-family-body, inherit);
+    color: var(--npi-text);
+    overflow: hidden;
+  }
+  @supports (color: color-mix(in srgb, black, transparent)) {
+    ha-card {
+      --npi-panel: color-mix(in srgb, var(--npi-text) 4%, transparent);
+      --npi-hover: color-mix(in srgb, var(--npi-text) 8%, transparent);
+      --npi-ok: color-mix(in srgb, var(--success-color, #43a047) 70%, var(--npi-text));
+      --npi-error: color-mix(in srgb, var(--error-color, #db4437) 75%, var(--npi-text));
+    }
+  }
+  /* Explicit opt-in to the original Insight appearance. */
+  ha-card.insight {
+    --npi-panel: #112b3b; --npi-border: #254759;
     --npi-text: #e2eff7; --npi-muted: #a4bdcc; --npi-accent: #14c8e7;
-    --npi-ok: #5be3a5; --npi-error: #ff8a87; --npi-idle: #b6c8d2; }
-  ha-card { background: linear-gradient(160deg, #132c3b, #071522);
-    color: var(--npi-text); border: 1px solid var(--npi-border);
-    border-radius: var(--ha-card-border-radius, 16px); overflow: hidden; }
-  .content { padding: 14px; container-type: inline-size; }
+    --npi-number: var(--npi-accent); --npi-section: var(--npi-accent);
+    --npi-ok: #5be3a5; --npi-error: #ff8a87; --npi-idle: #b6c8d2;
+    --npi-hover: rgba(20, 200, 231, .06); --npi-radius: 9px;
+    --npi-heading-size: 19px; --npi-section-size: 15px; --npi-number-size: 22px;
+    --npi-label-size: 11px; --npi-small-size: 12px; --npi-body-size: 14px;
+    --npi-padding: 14px;
+    background: linear-gradient(160deg, #132c3b, #071522);
+    border: 1px solid var(--npi-border);
+    border-radius: var(--ha-card-border-radius, 16px);
+  }
+  .content { padding: var(--npi-padding); container-type: inline-size; }
   .heading { display: flex; align-items: flex-start; justify-content: space-between;
     gap: 12px; margin-bottom: 12px; }
-  .heading h2 { font-size: 19px; line-height: 1.3; margin: 0; color: var(--npi-text); }
-  .sub { font-size: 12px; line-height: 1.35; color: var(--npi-muted); overflow-wrap: anywhere; }
+  .heading h2 { font-size: var(--npi-heading-size); line-height: 1.3; margin: 0; color: var(--npi-text); }
+  .sub { font-size: var(--npi-small-size); line-height: 1.35; color: var(--npi-muted); overflow-wrap: anywhere; }
   .api { text-align: right; white-space: nowrap; }
   .api small { display: block; color: var(--npi-muted); }
   .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .tile, .panel { background: var(--npi-panel); border: 1px solid var(--npi-border); border-radius: 9px; }
+  .tile, .panel { background: var(--npi-panel); border: 1px solid var(--npi-border); border-radius: var(--npi-radius); }
   .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; padding: 8px 9px; min-width: 0; }
-  .label { font-size: 11px; font-weight: 500; color: var(--npi-muted); line-height: 1.35; overflow-wrap: anywhere; }
-  .number { font-size: 22px; font-weight: 650; color: var(--npi-accent); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .number.unknown { font-size: 15px; color: var(--npi-muted); }
+  .label { font-size: var(--npi-label-size); font-weight: 500; color: var(--npi-muted); line-height: 1.35; overflow-wrap: anywhere; }
+  .number { font-size: var(--npi-number-size); font-weight: 650; color: var(--npi-number); line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .number.unknown { font-size: var(--npi-body-size); color: var(--npi-muted); }
   .number.good { color: var(--npi-ok); } .number.bad { color: var(--npi-error); }
   .section { margin-top: 14px; }
-  h3 { margin: 0 0 9px; font-size: 15px; color: var(--npi-accent); }
+  h3 { margin: 0 0 9px; font-size: var(--npi-section-size); color: var(--npi-section); }
   .panel { padding: 12px; margin-top: 7px; }
   .host-panel { padding: 0; overflow: hidden; }
   .host-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto 10px;
     grid-template-areas: "name metrics arrow"; align-items: center; gap: 8px;
     padding: 10px 12px; cursor: pointer; list-style: none; user-select: none; }
   .host-summary::-webkit-details-marker { display: none; }
-  .host-summary:focus-visible { outline: 2px solid var(--npi-accent); outline-offset: -3px; border-radius: 9px; }
-  .host-summary:hover { background: rgba(20, 200, 231, .06); }
+  .host-summary:focus-visible { outline: 2px solid var(--npi-accent); outline-offset: -3px; border-radius: var(--npi-radius); }
+  .host-summary:hover { background: var(--npi-hover); }
   .host-name { grid-area: name; }
   .host-metrics { grid-area: metrics; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 5px 8px; min-width: 0; }
   .summary-http { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .http-code, .latency { font-size: 12px; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .http-code, .latency { font-size: var(--npi-small-size); font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .latency { color: var(--npi-muted); }
   .chevron { grid-area: arrow; justify-self: center; width: 7px; height: 7px;
     border-right: 2px solid var(--npi-muted); border-bottom: 2px solid var(--npi-muted);
@@ -53,16 +96,16 @@ const STYLES = `
   .host-body { padding: 0 12px 12px; }
   .host-body > .sub { margin-top: 10px; }
 
-  .domain { font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+  .domain { font-size: var(--npi-body-size); font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
   .tag { display: inline-flex; gap: 5px; align-items: center; border: 1px solid currentColor;
-    border-radius: 5px; padding: 3px 6px; font-size: 11px; line-height: 1.2; white-space: normal; }
+    border-radius: 5px; padding: 3px 6px; font-size: var(--npi-label-size); line-height: 1.2; white-space: normal; }
   .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
   .good { color: var(--npi-ok); } .bad { color: var(--npi-error); } .idle { color: var(--npi-idle); }
   .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
   .detail { min-width: 0; }
-  .value { display: block; font-size: 13px; font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-  .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: 12px; line-height: 1.45; }
-  .empty { color: var(--npi-muted); font-size: 13px; padding: 16px 0; }
+  .value { display: block; font-size: var(--npi-body-size); font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: var(--npi-small-size); line-height: 1.45; }
+  .empty { color: var(--npi-muted); font-size: var(--npi-body-size); padding: 16px 0; }
   @container (max-width: 410px) {
     .heading { flex-wrap: wrap; }
     .api { text-align: left; }
@@ -77,6 +120,7 @@ class NginxProxyInsightCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `<style>${STYLES}</style><ha-card><div class="content"></div></ha-card>`;
+    this._card = this.shadowRoot.querySelector("ha-card");
     this._content = this.shadowRoot.querySelector(".content");
     this._config = {};
     this._openHosts = new Map();
@@ -84,7 +128,11 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   static getConfigElement() { return document.createElement(EDITOR); }
   static getStubConfig() { return { show_hosts: true, show_certificates: true }; }
-  setConfig(config) { this._config = { ...config }; this._render(); }
+  setConfig(config) {
+    this._config = { ...config };
+    this._card.classList.toggle("insight", config.appearance === "insight");
+    this._render();
+  }
   set hass(hass) { this._hass = hass; this._render(); }
   getCardSize() { return 5; }
   _t(key) { return escapeHtml(localize(this._hass, key)); }
@@ -266,9 +314,13 @@ class NginxProxyInsightCardEditor extends HTMLElement {
     this.shadowRoot.innerHTML = `<style>:host{display:block;color:var(--primary-text-color);font:inherit} label{display:block;margin:10px 0} label span{display:block;margin-bottom:5px;font-size:13px} select,input[type=text]{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color)} input[type=checkbox]{margin-right:8px;accent-color:var(--primary-color)}</style>
       <label><span>${this._t("instance")}</span><select id="entity"><option value="">${this._t("automatic")}</option>${options}${missing}</select></label>
       <label><span>${this._t("title_label")}</span><input id="title" type="text" value="${escapeHtml(this._config.title ?? "")}"></label>
+      <label><span>${this._t("appearance")}</span><select id="appearance">
+        <option value="home_assistant"${this._config.appearance !== "insight" ? " selected" : ""}>${this._t("appearance_home_assistant")}</option>
+        <option value="insight"${this._config.appearance === "insight" ? " selected" : ""}>${this._t("appearance_insight")}</option>
+      </select></label>
       <label><input id="show_hosts" type="checkbox" ${this._config.show_hosts !== false ? "checked" : ""}>${this._t("show_hosts")}</label>
       <label><input id="show_certificates" type="checkbox" ${this._config.show_certificates !== false ? "checked" : ""}>${this._t("show_certificates")}</label>`;
-    for (const id of ["entity", "title", "show_hosts", "show_certificates"]) {
+    for (const id of ["entity", "title", "appearance", "show_hosts", "show_certificates"]) {
       const field = this.shadowRoot.getElementById(id);
       field.addEventListener("change", () => this._change(id, field.type === "checkbox" ? field.checked : field.value));
     }

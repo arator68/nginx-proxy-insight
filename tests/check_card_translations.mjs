@@ -27,6 +27,16 @@ for (const match of script.matchAll(/(?:_t|_tile|_detail)\("([a-z_]+)"/g)) {
 for (const match of script.matchAll(/_tile\("([a-z_]+)"/g)) {
   assert.ok(keys.includes(match[1] + "_short"), "Untranslated compact tile: " + match[1]);
 }
+// Only the opt-in look overrides the native ha-card surface.
+const css = script.match(/const STYLES = `([\s\S]*?)`;/)[1];
+const baseCardCss = css.match(/ha-card \{([\s\S]*?)\}/)[1];
+assert.doesNotMatch(baseCardCss, /^\s*(background|border|border-radius|box-shadow)\s*:/m);
+assert.match(css, /ha-card\.insight\s*\{[\s\S]*?background: linear-gradient/);
+for (const token of ["primary-text-color", "secondary-text-color", "primary-color",
+  "divider-color", "success-color", "error-color", "ha-border-radius-md",
+  "ha-font-family-body", "ha-font-size-xl"]) {
+  assert.ok(baseCardCss.includes("var(--" + token + ","), "Missing HA theme token: " + token);
+}
 const registry = new Map();
 const contents = [];
 // Model native <details> open state while keeping this test dependency-free.
@@ -48,8 +58,20 @@ globalThis.HTMLElement = class {
   attachShadow() {
     const content = new Content();
     contents.push(content);
-    this.shadowRoot = {innerHTML:"", querySelector:()=>content};
+    const classes = new Set();
+    const cardElement = {classList:{
+      toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
+      contains(name) { return classes.has(name); },
+    }};
+    const fields = new Map();
+    this.shadowRoot = {innerHTML:"", querySelector:(selector)=>selector === "ha-card" ? cardElement : content,
+      getElementById(id) {
+        if (!fields.has(id)) fields.set(id, {addEventListener(event, callback) { this[event] = callback; }});
+        return fields.get(id);
+      },
+    };
   }
+  dispatchEvent(event) { this.lastEvent = event; }
 };
 globalThis.customElements = { get:(name)=>registry.get(name), define:(name, type)=>registry.set(name,type) };
 globalThis.window = {};
@@ -74,6 +96,7 @@ const example = {
 };
 const hass = (lang, entities) => ({locale:{language:lang}, config:{time_zone:"Europe/Berlin"}, states:entities});
 card.setConfig({});
+assert.equal(card._card.classList.contains("insight"), false, "HA theme is the default");
 card.hass = hass("de-DE", {[example.entity_id]:example});
 const content = contents[0];
 assert.ok(content.innerHTML.includes("Nicht erreichbar"));
@@ -93,6 +116,20 @@ card.hass = hass("de-DE", {[example.entity_id]:example,"sensor.unrelated":{state
 assert.equal(content.innerHTML, previous);
 assert.equal(content.writes, writes, "unrelated HA updates must not replace the card");
 assert.equal(content.rows[0].open, true);
+// Changes made by HA to the inherited theme do not rewrite monitoring markup.
+card.hass = {...hass("de-DE", {[example.entity_id]:example}), themes:{darkMode:false}};
+card.hass = {...hass("de-DE", {[example.entity_id]:example}), themes:{darkMode:true}};
+assert.equal(content.writes, writes, "theme updates must not replace the card");
+assert.equal(content.rows[0].open, true);
+card.setConfig({appearance:"insight"});
+assert.equal(card._card.classList.contains("insight"), true);
+assert.equal(content.rows[0].open, true, "appearance switch keeps disclosure state");
+card.setConfig({appearance:"home_assistant"});
+assert.equal(card._card.classList.contains("insight"), false);
+assert.equal(content.rows[0].open, true);
+card.setConfig({appearance:"invalid"});
+assert.equal(card._card.classList.contains("insight"), false, "unknown style falls back to HA theme");
+card.setConfig({});
 const updated = structuredClone(example);
 updated.attributes.overview.hosts[0].response_ms = 24.7;
 updated.attributes.overview.hosts.push({
@@ -137,4 +174,22 @@ large.attributes.overview.hosts = Array.from({length:25}, (_,i) => ({
 card.hass = hass("en", {[example.entity_id]:large});
 assert.equal(content.rows.length, 25);
 assert.equal(content.rows.filter((row)=>row.open).length, 1);
-console.log("Seven complete card dictionaries and rendering regression checks passed.");
+// Both appearance options are translated and selectable from the visual editor.
+const editor = new (registry.get("nginx-proxy-insight-card-editor"))();
+for (const lang of expected) {
+  editor.hass = hass(lang, {[example.entity_id]:example});
+  editor.setConfig({entity:example.entity_id});
+  for (const key of ["appearance", "appearance_home_assistant", "appearance_insight"]) {
+    assert.ok(editor.shadowRoot.innerHTML.includes(dictionaries[lang][key]),
+      "Missing editor appearance label for " + lang + ":" + key);
+  }
+  assert.match(editor.shadowRoot.innerHTML, /<option value="home_assistant" selected>/);
+  editor.setConfig({entity:example.entity_id,appearance:"insight"});
+  assert.match(editor.shadowRoot.innerHTML, /<option value="insight" selected>/);
+}
+const styleField = editor.shadowRoot.getElementById("appearance");
+styleField.value = "home_assistant";
+styleField.change();
+assert.equal(editor.lastEvent.type, "config-changed");
+assert.deepEqual(editor.lastEvent.detail.config, {entity:example.entity_id, appearance:"home_assistant"});
+console.log("Seven complete card dictionaries, appearance selection and rendering regression checks passed.");
