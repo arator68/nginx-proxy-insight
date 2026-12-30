@@ -21,11 +21,13 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
+from .dead_host_coordinator import DeadHostCoordinator
 from .health_store import HealthTracker
 from .maintenance import MaintenanceController
 from .models import (
     AccountScope,
     Certificate,
+    DeadHost,
     Health,
     InvalidResponse,
     ProxyHost,
@@ -33,6 +35,7 @@ from .models import (
     Stream,
 )
 from .monitoring import (
+    CONF_DEAD_HOST_SETTINGS,
     CONF_MAINTENANCE,
     CONF_STREAM_SETTINGS,
     MonitoringSettings,
@@ -58,6 +61,7 @@ class Snapshot:
     scope: AccountScope | None = None
     redirections: Mapping[int, RedirectionHost] | None = None
     streams: Mapping[int, Stream] | None = None
+    dead_hosts: Mapping[int, DeadHost] | None = None
 
 
 def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
@@ -99,6 +103,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self._certificate_failed = False
         self._redirection_failed = False
         self._stream_failed = False
+        self._dead_host_failed = False
+        self.dead_host_probes: DeadHostCoordinator | None = None
         self.stream_probes: StreamCoordinator | None = None
         self.redirection_probes: RedirectionCoordinator | None = None
         self.monitoring = MonitoringSettings.from_options(entry.options)
@@ -109,6 +115,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             self, entry, redirection=True
         )
         self.stream_maintenance = MaintenanceController(self, entry, stream=True)
+        self.dead_host_maintenance = MaintenanceController(self, entry, dead_host=True)
 
     @callback
     def persist_local_maintenance(self, host_id: int, enabled: bool) -> None:
@@ -149,6 +156,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             self.maintenance.busy
             or self.redirection_maintenance.busy
             or self.stream_maintenance.busy
+            or self.dead_host_maintenance.busy
         )
 
     @property
@@ -232,6 +240,46 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             self.hass, monitoring_signal(self.stream_maintenance.entry.entry_id)
         )
 
+    @property
+    def dead_host_maintenance_ids(self) -> frozenset[int]:
+        return frozenset(
+            key
+            for key in (self.data.dead_hosts or {})
+            if self.dead_host_maintenance.policy(key).maintenance
+        )
+
+    @callback
+    def persist_dead_host_maintenance(self, host_id: int, enabled: bool) -> None:
+        entry = self.dead_host_maintenance.entry
+        policy = self.dead_host_maintenance.policy(host_id)
+        if policy.maintenance is enabled:
+            return
+        self.hass.config_entries.async_update_entry(
+            entry,
+            options=with_redirection_options(
+                entry.options,
+                host_id,
+                replace(policy, maintenance=enabled),
+                CONF_DEAD_HOST_SETTINGS,
+            ),
+        )
+        self.publish_dead_host_maintenance(host_id)
+
+    @callback
+    def publish_dead_host_maintenance(
+        self, host_id: int, observed: DeadHost | None = None
+    ) -> None:
+        if observed is not None and self.data.dead_hosts is not None:
+            self.data = replace(
+                self.data,
+                dead_hosts=MappingProxyType({**self.data.dead_hosts, host_id: observed}),
+            )
+        if self.dead_host_probes is not None:
+            self.dead_host_probes.async_inventory_changed()
+        async_dispatcher_send(
+            self.hass, monitoring_signal(self.dead_host_maintenance.entry.entry_id)
+        )
+
     async def _read_scope(self) -> AccountScope | None:
         try:
             return await self.api.account_scope()
@@ -284,6 +332,20 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
                 if self._stream_failed:
                     _LOGGER.info("NPM stream inventory is available again")
                 self._stream_failed = False
+            dead_hosts = None
+            try:
+                observed_dead_hosts = await self.api.dead_hosts()
+                dead_hosts = MappingProxyType({item.id: item for item in observed_dead_hosts})
+            except AuthenticationFailed:
+                raise
+            except (NpmError, InvalidResponse):
+                if not self._dead_host_failed:
+                    _LOGGER.warning("NPM 404 host inventory is unavailable")
+                self._dead_host_failed = True
+            else:
+                if self._dead_host_failed:
+                    _LOGGER.info("NPM 404 host inventory is available again")
+                self._dead_host_failed = False
             certs = None
             if self.monitor_certificates:
                 try:
@@ -340,6 +402,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             scope=scope,
             redirections=redirections,
             streams=streams,
+            dead_hosts=dead_hosts,
         )
 
 

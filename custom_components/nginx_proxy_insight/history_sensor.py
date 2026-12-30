@@ -12,7 +12,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .coordinator import NpmConfigEntry
 from .entity import NpmEntity
-from .models import ProxyHost, RedirectionHost, Stream
+from .models import DeadHost, ProxyHost, RedirectionHost, Stream
 
 HISTORY_SENSORS = (
     *(
@@ -60,6 +60,8 @@ class NpmHistorySensor(NpmEntity, SensorEntity):
 
     @property
     def _probes(self):
+        if self.kind == "dead_host":
+            return self.coordinator.dead_host_probes
         if self.kind == "stream":
             return self.coordinator.stream_probes
         if self.kind == "redirection_host":
@@ -83,7 +85,7 @@ class NpmHistorySensor(NpmEntity, SensorEntity):
         resource = self.resource
         probes = self._probes
         if (
-            not isinstance(resource, (ProxyHost, RedirectionHost, Stream))
+            not isinstance(resource, (ProxyHost, RedirectionHost, Stream, DeadHost))
             or probes is None
         ):
             return None

@@ -55,3 +55,19 @@ NPM 2.17.1 [stream routes](https://github.com/NginxProxyManager/nginx-proxy-mana
 | POST /api/nginx/streams/{id}/enable | Explicit restoration of owned activation |
 
 Only validated stream IDs, ports, forwarding host, TCP/UDP flags, enabled/nginx status and certificate ID are exposed. Creation timestamp, owner and configuration form a private digest; modified timestamp guards restoration. Authentication failures, incomplete identity, conflicting revision or unacknowledged writes fail safely without write retry. A separate journal and settings namespace isolate same-ID resources. TCP observation connects only to the configured incoming port on the configured listener address (default API host) and separately to the TCP destination. No HTTP, TLS handshake or UDP packet is sent. Statistics describe listener TCP connectivity, not forwarding correctness.
+
+
+## 404 hosts
+
+The [NPM 2.17.1 404 host schema](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/schema/components/dead-host-object.json), [routes](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/dead_hosts.js) and default [nginx template](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/templates/dead_host.conf) establish the following resource-specific contract:
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /api/nginx/dead-hosts | Visible 404 host inventory (dead_hosts view permission) |
+| GET /api/nginx/dead-hosts/{id} | Exact identity, creation, configuration and revision readback |
+| POST /api/nginx/dead-hosts/{id}/disable | Explicit opt-in coupled maintenance |
+| POST /api/nginx/dead-hosts/{id}/enable | Explicit restoration of owned activation |
+
+Only allowlisted ID, domains, enabled, nginx status, certificate ID and SSL forced flag are exposed. A configuration/creation/owner digest includes HSTS, HTTP/2 and advanced configuration for safe readback comparison; private values are never exported. Modified timestamp guards restoration. The independent settings, journal and history namespaces cannot collide with proxy, redirect or stream resource IDs. Optional inventory failure is unknown and supplies no cleanup authority.
+
+Opt-in HEAD checks use the primary literal source domain at the root with HTTPS when a certificate is configured, otherwise HTTP; no redirect, authentication, cookies or response body. Exact status 404 is expected by the default NPM template. Any other status or connection failure is a failed check; status and latency are recorded only when observed. A matching status does not establish which server block responded, particularly with a fallback/custom configuration. Disabled/paused/unsupported hosts are not probed, stale observations are rejected and missing measurements interrupt continuity. The independent history and dashboard use backend-owned counts and statistics; the proxy-only health tracker is unchanged.

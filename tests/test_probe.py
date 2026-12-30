@@ -9,7 +9,12 @@ import aiohttp
 from aiohttp import web
 from yarl import URL
 
+from custom_components.nginx_proxy_insight.dead_host_overview import dead_host_counts, dead_host_view
+from custom_components.nginx_proxy_insight.dead_host_probe import (
+    DeadHostObservation, DeadHostRunner, DeadHostTarget, current_dead_host, probe_dead_host,
+)
 from custom_components.nginx_proxy_insight.models import (
+    DeadHost,
     ProxyHost,
     RedirectionHost,
     Stream,
@@ -397,3 +402,61 @@ class StreamProbeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view["counts"]["stream_maintenance_count"], 1)
         self.assertEqual(view["counts"]["stream_reachable_count"], 0)
         self.assertEqual(await StreamRunner(lambda *_: False).scan({1: target}), {})
+
+class DeadHostProbeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_404_matches_without_following_redirects(self):
+        from aiohttp.test_utils import TestServer
+
+        calls = []
+
+        async def handler(request):
+            calls.append((request.method, request.path, request.headers))
+            status = int(request.match_info["status"])
+            return web.Response(status=status, headers={"Location": "/404"} if status == 302 else {})
+
+        app = web.Application()
+        app.router.add_route("*", "/{status}", handler)
+        server = TestServer(app)
+        await server.start_server()
+        self.addAsyncCleanup(server.close)
+        async with aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar()) as session:
+            for status in (404, 200, 302, 500):
+                target = DeadHostTarget(server.make_url(f"/{status}"), 0)
+                result = await probe_dead_host(session, target)
+                self.assertEqual(result.status, status)
+                self.assertIs(result.matches, status == 404)
+                self.assertIsNotNone(result.response_ms)
+            self.assertEqual([path for _, path, _ in calls], ["/404", "/200", "/302", "/500"])
+            for method, _, headers in calls:
+                self.assertEqual(method, "HEAD")
+                self.assertNotIn("Authorization", headers)
+                self.assertNotIn("Cookie", headers)
+            with patch.object(session, "head", side_effect=TimeoutError):
+                self.assertEqual(await probe_dead_host(session, target), DeadHostObservation(target, False))
+            self.assertEqual(await DeadHostRunner(session, lambda *_: False).scan({1: target}), {})
+
+    def test_targets_counts_stale_observations_and_maintenance(self):
+        record = DeadHost(1, ("404.example.test",), True, True, 0, False)
+        other = replace(record, id=2, enabled=False)
+        target = DeadHostTarget.from_host(record)
+        self.assertEqual(str(target.url), "http://404.example.test/")
+        self.assertEqual(str(DeadHostTarget.from_host(replace(record, certificate_id=5)).url), "https://404.example.test/")
+        for invalid in (replace(record, enabled=False), replace(record, certificate_id=None),
+                        replace(record, domain_names=("*.example.test",)), replace(record, domain_names=None)):
+            self.assertIsNone(DeadHostTarget.from_host(invalid))
+        observations = {1: DeadHostObservation(target, True, 404, 8.0)}
+        hosts = {1: record, 2: other}
+        counts = dead_host_counts(hosts, observations)
+        self.assertEqual(counts["dead_host_match_count"], 1)
+        self.assertEqual(counts["dead_host_failed_count"], 0)
+        self.assertEqual(counts["dead_host_disabled_count"], 1)
+        self.assertEqual(counts["dead_host_online_count"], 1)
+        self.assertIsNone(dead_host_counts(None, observations)["dead_host_count"])
+        self.assertIsNone(current_dead_host(replace(record, domain_names=("changed.example.test",)), observations))
+        self.assertIsNone(current_dead_host(replace(record, certificate_id=5), observations))
+        view = dead_host_view(hosts, observations, probes_enabled=True, maintenance={1})
+        self.assertEqual(view["counts"]["dead_host_maintenance_count"], 1)
+        self.assertEqual(view["counts"]["dead_host_match_count"], 0)
+        self.assertEqual(view["counts"]["dead_host_unverified_count"], 0)
+        self.assertEqual(view["hosts"][0]["expected_status"], 404)
+        self.assertIsNone(view["hosts"][0]["http_status"])

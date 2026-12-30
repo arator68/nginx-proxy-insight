@@ -12,13 +12,14 @@ from yarl import URL
 from .api import NpmError
 from .const import DOMAIN
 from .models import (
+    DeadHostControl,
     InvalidResponse,
     ProxyHostControl,
     RedirectionHostControl,
     Stream,
     StreamControl,
 )
-from .monitoring import CONF_STREAM_SETTINGS, MonitoringSettings, RedirectionPolicy
+from .monitoring import CONF_DEAD_HOST_SETTINGS, CONF_STREAM_SETTINGS, MonitoringSettings, RedirectionPolicy
 
 if TYPE_CHECKING:
     from .coordinator import NpmCoordinator
@@ -49,6 +50,11 @@ def stream_maintenance_store(hass, entry_id):
     return Store(hass, 1, f"{DOMAIN}.stream_maintenance.{entry_id}", atomic_writes=True)
 
 
+def dead_host_maintenance_store(hass, entry_id):
+    """Independent transaction ownership for NPM 404 host IDs."""
+    return Store(hass, 1, f"{DOMAIN}.dead_host_maintenance.{entry_id}", atomic_writes=True)
+
+
 def _error(key):
     return HomeAssistantError(translation_domain=DOMAIN, translation_key=key)
 
@@ -66,21 +72,24 @@ class MaintenanceController:
     """Coordinate local pause and optional NPM activation safely across reloads."""
 
     def __init__(
-        self, coordinator: "NpmCoordinator", entry, *, redirection=False, stream=False
+        self, coordinator: "NpmCoordinator", entry, *, redirection=False, stream=False, dead_host=False
     ):
         self.coordinator = coordinator
         self.entry = entry
         self.redirection = redirection
         self.stream = stream
+        self.dead_host = dead_host
         store = (
-            stream_maintenance_store
+            dead_host_maintenance_store
+            if dead_host
+            else stream_maintenance_store
             if stream
             else redirection_maintenance_store if redirection else maintenance_store
         )
         self.store = store(coordinator.hass, entry.entry_id)
         self.records: dict[int, MaintenanceRecord] = {}
         self.lock = (
-            coordinator.maintenance.lock if redirection or stream else asyncio.Lock()
+            coordinator.maintenance.lock if redirection or stream or dead_host else asyncio.Lock()
         )
         self.pending = 0
         self.storage_ok = True
@@ -88,6 +97,8 @@ class MaintenanceController:
 
     @property
     def hosts(self):
+        if self.dead_host:
+            return self.coordinator.data.dead_hosts or {}
         if self.stream:
             return self.coordinator.data.streams or {}
         if self.redirection:
@@ -95,6 +106,8 @@ class MaintenanceController:
         return self.coordinator.data.hosts
 
     def policy(self, host_id):
+        if self.dead_host:
+            return RedirectionPolicy.from_options(self.entry.options, host_id, CONF_DEAD_HOST_SETTINGS)
         if self.stream:
             return RedirectionPolicy.from_options(
                 self.entry.options, host_id, CONF_STREAM_SETTINGS
@@ -104,7 +117,9 @@ class MaintenanceController:
         return MonitoringSettings.from_options(self.entry.options).host(host_id)
 
     def persist(self, host_id, enabled):
-        if self.stream:
+        if self.dead_host:
+            self.coordinator.persist_dead_host_maintenance(host_id, enabled)
+        elif self.stream:
             self.coordinator.persist_stream_maintenance(host_id, enabled)
         elif self.redirection:
             self.coordinator.persist_redirection_maintenance(host_id, enabled)
@@ -112,7 +127,9 @@ class MaintenanceController:
             self.coordinator.persist_local_maintenance(host_id, enabled)
 
     def publish(self, host_id, observed):
-        if self.stream:
+        if self.dead_host:
+            self.coordinator.publish_dead_host_maintenance(host_id, observed)
+        elif self.stream:
             self.coordinator.publish_stream_maintenance(host_id, observed)
         elif self.redirection:
             self.coordinator.publish_redirection_maintenance(host_id, observed)
@@ -182,12 +199,14 @@ class MaintenanceController:
 
     async def _read(
         self, host_id
-    ) -> ProxyHostControl | RedirectionHostControl | StreamControl:
+    ) -> ProxyHostControl | RedirectionHostControl | StreamControl | DeadHostControl:
         """Publish only actual API state, including unknown on failed readback."""
         coordinator = self.coordinator
         try:
             read = (
-                coordinator.api.stream_control
+                coordinator.api.dead_host_control
+                if self.dead_host
+                else coordinator.api.stream_control
                 if self.stream
                 else (
                     coordinator.api.redirection_host_control
@@ -208,13 +227,15 @@ class MaintenanceController:
 
     async def _write(
         self, host_id, enabled, identity
-    ) -> ProxyHostControl | RedirectionHostControl | StreamControl:
+    ) -> ProxyHostControl | RedirectionHostControl | StreamControl | DeadHostControl:
         """Do not retry failed writes, even when the API outcome is ambiguous."""
         error = None
         try:
             api = self.coordinator.api
             write = (
-                api.set_stream_enabled
+                api.set_dead_host_enabled
+                if self.dead_host
+                else api.set_stream_enabled
                 if self.stream
                 else (
                     api.set_redirection_enabled

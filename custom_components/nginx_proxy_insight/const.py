@@ -15,6 +15,7 @@ CONF_CERTIFICATES = "monitor_certificates"
 CONF_AUTO_CLEANUP = "auto_cleanup"
 UPDATE_INTERVAL = timedelta(seconds=60)
 CONF_ACTIVE_PROBES = "active_probes"
+CONF_DEAD_HOST_PROBES = "active_dead_host_probes"
 CONF_REDIRECTION_PROBES = "active_redirection_probes"
 CONF_STREAM_PROBES = "active_stream_probes"
 CONF_STREAM_PROBE_HOST = "stream_probe_host"

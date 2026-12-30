@@ -3,9 +3,9 @@ import { language, locale, localize } from "./localize.js";
 
 const TAG = "nginx-proxy-insight-card";
 const EDITOR = TAG + "-editor";
-const SECTIONS = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts", "show_stream_summary", "show_streams"];
+const SECTIONS = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts", "show_stream_summary", "show_streams", "show_dead_host_summary", "show_dead_hosts"];
 const isShown = (config, key) => {
-  if (key === "show_stream_summary" || key === "show_streams") return config[key] === true;
+  if (key === "show_stream_summary" || key === "show_streams" || key === "show_dead_host_summary" || key === "show_dead_hosts") return config[key] === true;
   if (key === "show_redirection_summary" || key === "show_redirection_hosts") {
     // dev.13 used one flag for both sections. Explicit new flags take precedence.
     return (config[key] ?? config.show_redirections) === true;
@@ -173,7 +173,7 @@ class NginxProxyInsightCard extends HTMLElement {
   set hass(hass) { this._hass = hass; this._render(); }
   getCardSize() {
     // A presentation-only estimate for masonry layouts, not monitoring data.
-    const sizes = [1, 3, 2, 1, 3, 2, 2, 3, 2, 3];
+    const sizes = [1, 3, 2, 1, 3, 2, 2, 3, 2, 3, 2, 3];
     return Math.max(1, SECTIONS.reduce((total, key, index) => total + (isShown(this._config, key) ? sizes[index] : 0), 0));
   }
   _t(key) { return escapeHtml(localize(this._hass, key)); }
@@ -408,6 +408,57 @@ class NginxProxyInsightCard extends HTMLElement {
     return `<section class="section" data-section="streams"><h3>${this._t("streams")}</h3>
       ${!showSummary ? `<div class="hint">${this._t(view?.probes_enabled ? "stream_probe_note" : "checks_disabled")}</div>` : ""}${rows || `<div class="empty">${this._t(hint)}</div>`}</section>`;
   }
+  _deadHost(host, view, openHosts) {
+    const id = `dead-${host.id}`;
+    const paused = host.maintenance === true;
+    const badge = paused ? `<span class="tag idle">${this._t("host_maintenance")}</span>`
+      : host.enabled === false ? this._settingTag(false)
+      : this._tag(host.matches, "dead_host_matches", "dead_host_mismatch", "not_checked");
+    const code = Number.isFinite(host.http_status) ? ` · ${this._number(host.http_status)}` : "";
+    const measured = Number.isFinite(host.response_ms);
+    const time = measured ? this._number(host.response_ms, 1) + " ms" : this._t("unknown");
+    const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
+    const compact = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+    return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
+      <summary class="host-summary">
+        <span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
+        <span class="host-metrics">${compact}${measured ? `<span class="latency" title="${this._t("dead_host_response_time")}">${time}</span>` : ""}</span>
+        <span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="host-body">
+        ${aliases ? `<div class="sub">${aliases}</div>` : ""}
+        <div class="details redirection-details">
+          ${this._detail("forward_http_code", this._number(host.expected_status))}
+          ${this._detail("enabled", this._settingTag(host.enabled))}
+          ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
+          ${this._detail("http", badge + code)}
+          ${this._detail("dead_host_response_time", time)}
+          ${this._detail("dead_host_ssl_forced", this._tag(host.ssl_forced, "config_on", "config_off"))}
+          ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
+        </div>
+        ${view.probes_enabled && (host.enabled === true || paused) ? this._history(host.statistics) : ""}
+      </div>
+    </details>`;
+  }
+  _deadHostSummary(view) {
+    const counts = view?.counts ?? {};
+    const tiles = [
+      ...["dead_host_count", "dead_host_enabled_count", "dead_host_disabled_count", "dead_host_online_count", "dead_host_maintenance_count"].map(key => this._tile(key, counts[key])),
+      ...(view?.probes_enabled ? [
+        this._tile("dead_host_match_count", counts.dead_host_match_count, "good"),
+        this._tile("dead_host_failed_count", counts.dead_host_failed_count, counts.dead_host_failed_count > 0 ? "bad" : ""),
+        this._tile("dead_host_unverified_count", counts.dead_host_unverified_count),
+      ] : []),
+    ].join("");
+    return `<section class="section" data-section="dead-host-summary"><h3>${this._t("dead_host_summary")}</h3>
+      <div class="grid">${tiles}</div><div class="hint">${this._t(view?.probes_enabled ? "dead_host_probe_note" : "checks_disabled")}</div></section>`;
+  }
+  _deadHosts(view, openHosts, showSummary) {
+    const rows = Array.isArray(view?.hosts) ? view.hosts.map(host => this._deadHost(host, view, openHosts)).join("") : "";
+    const hint = Array.isArray(view?.hosts) ? "no_dead_hosts" : "dead_hosts_unavailable";
+    return `<section class="section" data-section="dead-hosts"><h3>${this._t("dead_hosts")}</h3>
+      ${!showSummary ? `<div class="hint">${this._t(view?.probes_enabled ? "dead_host_probe_note" : "checks_disabled")}</div>` : ""}${rows || `<div class="empty">${this._t(hint)}</div>`}</section>`;
+  }
   _certificate(cert) {
     const names = Array.isArray(cert.domain_names) ? cert.domain_names.map(escapeHtml).join(", ") : "";
     return `<article class="panel"><div class="domain">${this._text(cert.name || cert.domain_names?.[0])}</div>
@@ -449,7 +500,7 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _render() {
     if (!this._hass) return;
-    const [showHeader, showSummary, showHealth, showIncidents, showHosts, showCertificates, showRedirectionSummary, showRedirectionHosts, showStreamSummary, showStreams] = SECTIONS.map((key) => isShown(this._config, key));
+    const [showHeader, showSummary, showHealth, showIncidents, showHosts, showCertificates, showRedirectionSummary, showRedirectionHosts, showStreamSummary, showStreams, showDeadHostSummary, showDeadHosts] = SECTIONS.map((key) => isShown(this._config, key));
     const all = this._config.entity ? [] : candidates(this._hass);
     const entity = this._config.entity ? this._hass.states?.[this._config.entity] : (all.length === 1 ? all[0] : null);
     const attributes = entity?.attributes;
@@ -477,6 +528,8 @@ class NginxProxyInsightCard extends HTMLElement {
       showRedirectionHosts ? [view?.redirections?.hosts, view?.redirections?.probes_enabled] : null,
       showStreamSummary ? [view?.streams?.counts, view?.streams?.probes_enabled] : null,
       showStreams ? [view?.streams?.hosts, view?.streams?.probes_enabled, view?.streams?.listener_host] : null,
+      showDeadHostSummary ? [view?.dead_hosts?.counts, view?.dead_hosts?.probes_enabled] : null,
+      showDeadHosts ? [view?.dead_hosts?.hosts, view?.dead_hosts?.probes_enabled] : null,
       health?.state,
       showHealth ? [health?.counts, health?.threshold_ms, health?.failure_count] : null,
       showIncidents ? [health?.active, health?.recent] : null]);
@@ -538,6 +591,8 @@ class NginxProxyInsightCard extends HTMLElement {
       ${showRedirectionHosts ? this._redirectionHosts(view.redirections, openHosts, showRedirectionSummary) : ""}
       ${showStreamSummary ? this._streamSummary(view.streams) : ""}
       ${showStreams ? this._streamHosts(view.streams, openHosts, showStreamSummary) : ""}
+      ${showDeadHostSummary ? this._deadHostSummary(view.dead_hosts) : ""}
+      ${showDeadHosts ? this._deadHosts(view.dead_hosts, openHosts, showDeadHostSummary) : ""}
       ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
     if (restoreFocus && focusedId !== null) {
       const row = [...this._content.querySelectorAll("details[data-host-id]")]

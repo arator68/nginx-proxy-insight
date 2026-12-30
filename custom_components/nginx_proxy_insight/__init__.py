@@ -8,20 +8,24 @@ from .card_resources import async_remove_card_resource, async_setup_card
 from .cleanup import track_cleanup
 from .const import (
     CONF_ACTIVE_PROBES,
+    CONF_DEAD_HOST_PROBES,
     CONF_REDIRECTION_PROBES,
     CONF_STREAM_PROBES,
     DOMAIN,
     PLATFORMS,
 )
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
+from .dead_host_coordinator import DeadHostCoordinator
 from .entity import instance_identity, track_device_metadata
 from .health_store import HealthTracker, health_store
 from .history_store import (
+    dead_host_history_store,
     history_store,
     redirection_history_store,
     stream_history_store,
 )
 from .maintenance import (
+    dead_host_maintenance_store,
     maintenance_store,
     redirection_maintenance_store,
     stream_maintenance_store,
@@ -47,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     await coordinator.maintenance.async_load()
     await coordinator.redirection_maintenance.async_load()
     await coordinator.stream_maintenance.async_load()
+    await coordinator.dead_host_maintenance.async_load()
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, instance_identity(entry))},
@@ -67,6 +72,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         coordinator.stream_probes = StreamCoordinator(coordinator, entry)
         await coordinator.stream_probes.history.async_load()
         await coordinator.stream_probes.async_refresh()
+    if entry.options.get(CONF_DEAD_HOST_PROBES, False):
+        coordinator.dead_host_probes = DeadHostCoordinator(coordinator, entry)
+        await coordinator.dead_host_probes.history.async_load()
+        await coordinator.dead_host_probes.async_refresh()
     coordinator.health_tracker = HealthTracker(coordinator, entry)
     await coordinator.health_tracker.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -82,6 +91,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
     maintenance.closing = True
     redirection_maintenance.closing = True
     entry.runtime_data.stream_maintenance.closing = True
+    entry.runtime_data.dead_host_maintenance.closing = True
     async with maintenance.lock:
         pass
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -89,12 +99,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
         maintenance.closing = False
         redirection_maintenance.closing = False
         entry.runtime_data.stream_maintenance.closing = False
+        entry.runtime_data.dead_host_maintenance.closing = False
     if unloaded and entry.runtime_data.probes is not None:
         await entry.runtime_data.probes.history.async_flush()
     if unloaded and entry.runtime_data.redirection_probes is not None:
         await entry.runtime_data.redirection_probes.history.async_flush()
     if unloaded and entry.runtime_data.stream_probes is not None:
         await entry.runtime_data.stream_probes.history.async_flush()
+    if unloaded and entry.runtime_data.dead_host_probes is not None:
+        await entry.runtime_data.dead_host_probes.history.async_flush()
     if unloaded:
         await entry.runtime_data.health_tracker.async_flush()
     return unloaded
@@ -105,9 +118,11 @@ async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None
     await maintenance_store(hass, entry.entry_id).async_remove()
     await redirection_maintenance_store(hass, entry.entry_id).async_remove()
     await stream_maintenance_store(hass, entry.entry_id).async_remove()
+    await dead_host_maintenance_store(hass, entry.entry_id).async_remove()
     await history_store(hass, entry.entry_id).async_remove()
     await redirection_history_store(hass, entry.entry_id).async_remove()
     await stream_history_store(hass, entry.entry_id).async_remove()
+    await dead_host_history_store(hass, entry.entry_id).async_remove()
     await health_store(hass, entry.entry_id).async_remove()
     if not any(
         item.entry_id != entry.entry_id

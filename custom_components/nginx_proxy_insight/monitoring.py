@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 CONF_HOST_SETTINGS = "host_settings"
 CONF_REDIRECTION_SETTINGS = "redirection_host_settings"
+CONF_DEAD_HOST_SETTINGS = "dead_host_settings"
 CONF_STREAM_SETTINGS = "stream_settings"
 CONF_FAILURE_COUNT = "failure_count"
 CONF_HOST_MONITORING = "host_monitoring"

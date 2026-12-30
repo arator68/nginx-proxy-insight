@@ -21,6 +21,7 @@ async def async_setup_entry(
         include_certificates=False,
         include_redirections=True,
         include_streams=True,
+        include_dead_hosts=True,
         platform="switch",
         representative_key="maintenance",
     )
@@ -38,6 +39,8 @@ class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
 
     @property
     def controller(self):
+        if self.kind == "dead_host":
+            return self.coordinator.dead_host_maintenance
         if self.kind == "stream":
             return self.coordinator.stream_maintenance
         return (

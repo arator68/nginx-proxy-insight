@@ -11,8 +11,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .dead_host_probe import DeadHostObservation, DeadHostTarget, current_dead_host
 from .history import HostHistory
-from .models import ProxyHost, RedirectionHost, Stream
+from .models import DeadHost, ProxyHost, RedirectionHost, Stream
 from .probe import HostObservation, ProbeTarget, current_observation
 from .redirection_probe import (
     RedirectionObservation,
@@ -88,8 +89,8 @@ def _redirection_sample(
 
 
 class ObservationHistory[
-    HostT: (ProxyHost, RedirectionHost, Stream),
-    ObservationT: (HostObservation, RedirectionObservation, StreamObservation),
+    HostT: (ProxyHost, RedirectionHost, Stream, DeadHost),
+    ObservationT: (HostObservation, RedirectionObservation, StreamObservation, DeadHostObservation),
 ]:
     """Collect history once per round and cache the published presentation."""
 
@@ -262,3 +263,26 @@ class StreamHistory(ObservationHistory[Stream, StreamObservation]):
             )
 
         super().__init__(stream_history_store(hass, entry_id), fingerprint, sample)
+
+def dead_host_history_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Independent 404-host observed-time history."""
+    return Store(hass, 1, f"{DOMAIN}.dead_host_history.{entry_id}", atomic_writes=True)
+
+
+class DeadHostHistory(ObservationHistory[DeadHost, DeadHostObservation]):
+    """Measure expected HTTP 404 results; never count a paused check as a failure."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
+        def fingerprint(host: DeadHost) -> str | None:
+            target = DeadHostTarget.from_host(replace(host, enabled=True))
+            return hashlib.sha256(repr(target).encode()).hexdigest() if target else None
+
+        def sample(host: DeadHost, observations: Mapping[int, DeadHostObservation]):
+            observation = current_dead_host(host, observations)
+            return (
+                (observation.matches, observation.response_ms)
+                if observation is not None
+                else (None, None)
+            )
+
+        super().__init__(dead_host_history_store(hass, entry_id), fingerprint, sample)

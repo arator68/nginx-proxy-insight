@@ -6,6 +6,8 @@ from datetime import UTC, datetime
 
 from custom_components.nginx_proxy_insight.models import (
     Certificate,
+    DeadHost,
+    DeadHostControl,
     Health,
     InvalidResponse,
     ProxyHost,
@@ -256,3 +258,29 @@ class TestModels(unittest.TestCase):
         self.assertEqual(uid, resource_identity("entry-a", "proxy_host", new.id))
         self.assertNotEqual(uid, resource_identity("entry-b", "proxy_host", new.id))
         self.assertNotEqual(uid, resource_identity("entry-a", "certificate", new.id))
+
+class DeadHostModelTests(unittest.TestCase):
+    def test_inventory_and_control_identity(self):
+        payload = {
+            "id": 3, "enabled": 1, "domain_names": ["404.example.test"],
+            "certificate_id": 0, "ssl_forced": 0, "hsts_enabled": 0,
+            "hsts_subdomains": 0, "http2_support": 0,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:01:00",
+            "owner_user_id": 1, "advanced_config": "private",
+            "meta": {"nginx_online": True, "private": "do-not-export"},
+        }
+        host = DeadHost.from_json(payload)
+        self.assertTrue(host.enabled)
+        self.assertTrue(host.nginx_online)
+        self.assertNotIn("private", repr(host))
+        self.assertIsNone(DeadHost.from_json({"id": 4}).enabled)
+        control = DeadHostControl.from_json(payload)
+        self.assertNotIn("private", repr(control))
+        self.assertEqual(control.identity, DeadHostControl.from_json({**payload, "enabled": 0}).identity)
+        self.assertNotEqual(control.identity, DeadHostControl.from_json({**payload, "advanced_config": ""}).identity)
+        with self.assertRaises(InvalidResponse):
+            DeadHostControl.from_json({"id": 3, "enabled": False})
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([payload, payload], DeadHost)
+        self.assertNotEqual(resource_identity("e", "dead_host", 3), resource_identity("e", "proxy_host", 3))

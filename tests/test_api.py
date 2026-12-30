@@ -114,12 +114,27 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             "enabled": True,
             "certificate_id": 0,
         }
+        self.dead_host_payload = [{"id": 4, "domain_names": ["404.example.test"]}]
+        self.dead_host_status = 200
+        self.dead_host_control_payload = {
+            "id": 4, "owner_user_id": 1,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:00:00",
+            "domain_names": ["404.example.test"],
+            "enabled": True, "certificate_id": 0,
+            "ssl_forced": False, "hsts_enabled": False,
+            "hsts_subdomains": False, "http2_support": False,
+            "advanced_config": "",
+        }
         app = web.Application()
         app.router.add_get("/api/", self._health)
         app.router.add_post("/api/tokens", self._login)
         app.router.add_get("/api/tokens", self._refresh)
         app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
         app.router.add_get("/api/nginx/redirection-hosts", self._redirections)
+        app.router.add_get("/api/nginx/dead-hosts", self._dead_hosts)
+        app.router.add_get("/api/nginx/dead-hosts/4", self._control_read)
+        app.router.add_post("/api/nginx/dead-hosts/4/{action}", self._control_write)
         app.router.add_get("/api/nginx/streams", self._streams)
         app.router.add_get("/api/nginx/streams/4", self._control_read)
         app.router.add_post("/api/nginx/streams/4/{action}", self._control_write)
@@ -209,6 +224,44 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             return web.Response(status=self.redirection_status)
         return web.json_response(self.redirection_payload)
 
+    async def _dead_hosts(self, request):
+        self._record(request)
+        if self.dead_host_status != 200:
+            return web.Response(status=self.dead_host_status)
+        return web.json_response(self.dead_host_payload)
+
+    async def test_dead_host_read_and_control_are_type_scoped(self):
+        self.assertEqual((await self.client.dead_hosts())[0].domain_names, ("404.example.test",))
+        self.dead_host_payload = []
+        self.assertEqual(await self.client.dead_hosts(), ())
+        self.dead_host_status = 403
+        with self.assertRaises(PermissionDenied):
+            await self.client.dead_hosts()
+        self.assertEqual((await self.client.proxy_hosts())[0].id, 4)
+        before = await self.client.dead_host_control(4)
+        await self.client.set_dead_host_enabled(4, False)
+        after = await self.client.dead_host_control(4)
+        self.assertFalse(after.host.enabled)
+        self.assertEqual(before.identity, after.identity)
+        self.assertTrue(self.control_payload["enabled"])
+        self.assertTrue(self.redirect_control_payload["enabled"])
+        self.assertTrue(self.stream_control_payload["enabled"])
+        await self.client.set_dead_host_enabled(4, True)
+        self.control_ack = False
+        with self.assertRaises(InvalidResponse):
+            await self.client.set_dead_host_enabled(4, False)
+        self.control_status = 401
+        with self.assertRaises(AuthenticationFailed):
+            await self.client.set_dead_host_enabled(4, False)
+        self.assertEqual(
+            [path for method, path, _ in self.calls if method == "POST" and "/dead-hosts/" in path],
+            ["/api/nginx/dead-hosts/4/disable", "/api/nginx/dead-hosts/4/enable",
+             "/api/nginx/dead-hosts/4/disable", "/api/nginx/dead-hosts/4/disable"],
+        )
+        self.dead_host_control_payload["id"] = 5
+        with self.assertRaises(InvalidResponse):
+            await self.client.dead_host_control(4)
+
     async def _streams(self, request):
         self._record(request)
         if self.stream_status != 200:
@@ -261,7 +314,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
     async def _control_read(self, request):
         self._record(request)
         payload = (
-            self.stream_control_payload
+            self.dead_host_control_payload
+            if "/dead-hosts/" in request.path
+            else self.stream_control_payload
             if "/streams/" in request.path
             else (
                 self.redirect_control_payload
@@ -277,7 +332,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         if self.control_status != 200:
             return web.Response(status=self.control_status)
         payload = (
-            self.stream_control_payload
+            self.dead_host_control_payload
+            if "/dead-hosts/" in request.path
+            else self.stream_control_payload
             if "/streams/" in request.path
             else (
                 self.redirect_control_payload

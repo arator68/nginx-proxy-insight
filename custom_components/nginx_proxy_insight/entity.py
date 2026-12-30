@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import NpmConfigEntry, NpmCoordinator
-from .models import Certificate, ProxyHost, RedirectionHost, Stream, resource_identity
+from .models import Certificate, DeadHost, ProxyHost, RedirectionHost, Stream, resource_identity
 from .monitoring import monitoring_signal
 
 
@@ -29,6 +29,11 @@ def proxy_name(host: ProxyHost) -> str:
 def redirection_name(host: RedirectionHost) -> str:
     """Use a reported domain while keeping the resource ID stable."""
     return host.domain_names[0] if host.domain_names else f"Redirection host {host.id}"
+
+
+def dead_host_name(host: DeadHost) -> str:
+    """Use the primary reported domain or a stable ID fallback."""
+    return host.domain_names[0] if host.domain_names else f"404 host {host.id}"
 
 
 def stream_name(host: Stream) -> str:
@@ -84,13 +89,16 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
     @property
-    def resource(self) -> ProxyHost | Certificate | RedirectionHost | Stream | None:
+    def resource(self) -> ProxyHost | Certificate | RedirectionHost | Stream | DeadHost | None:
         """Resolve the current observed record; never expose stale values."""
         if self.kind == "proxy_host":
             return self.coordinator.data.hosts.get(self.resource_id)
         if self.kind == "redirection_host":
             redirects = self.coordinator.data.redirections
             return redirects.get(self.resource_id) if redirects is not None else None
+        if self.kind == "dead_host":
+            hosts = self.coordinator.data.dead_hosts
+            return hosts.get(self.resource_id) if hosts is not None else None
         if self.kind == "stream":
             streams = self.coordinator.data.streams
             return streams.get(self.resource_id) if streams is not None else None
@@ -114,6 +122,8 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             name, model = proxy_name(resource), "Proxy host"
         elif isinstance(resource, RedirectionHost):
             name, model = redirection_name(resource), "Redirection host"
+        elif isinstance(resource, DeadHost):
+            name, model = dead_host_name(resource), "404 host"
         elif isinstance(resource, Stream):
             name, model = stream_name(resource), "Stream"
         else:
@@ -145,6 +155,7 @@ def track_resources(
     representative_key: str,
     include_redirections: bool = False,
     include_streams: bool = False,
+    include_dead_hosts: bool = False,
 ) -> None:
     """Add newly observed resources; keep absent ones unavailable until verified."""
     known: set[tuple[str, int]] = set()
@@ -163,6 +174,9 @@ def track_resources(
 
         if include_streams and coordinator.data.streams is not None:
             groups.append(("stream", coordinator.data.streams))
+
+        if include_dead_hosts and coordinator.data.dead_hosts is not None:
+            groups.append(("dead_host", coordinator.data.dead_hosts))
 
         new: list[NpmEntity] = []
         for kind, records in groups:
@@ -217,6 +231,8 @@ def track_device_metadata(entry: NpmConfigEntry) -> None:
             )
         if coordinator.data.streams is not None:
             groups.append(("stream", coordinator.data.streams, stream_name))
+        if coordinator.data.dead_hosts is not None:
+            groups.append(("dead_host", coordinator.data.dead_hosts, dead_host_name))
         for kind, records, name_func in groups:
             for resource_id, record in records.items():
                 device = registry.async_get_device_by_identifier(
