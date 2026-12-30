@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: false
+      stable_version:
+        description: "Exact stable manifest version to prepare as a draft (main only)"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -27,6 +32,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      - name: Validate release request
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          STABLE_VERSION: ${{ inputs.stable_version }}
+          PUBLISH_DEV: ${{ inputs.publish_prerelease }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$STABLE_VERSION" ]]; then
+            [[ "$PUBLISH_DEV" != "true" && "$GITHUB_REF" == "refs/heads/main" ]]
+            [[ "$STABLE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          elif [[ "$PUBLISH_DEV" == "true" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/develop || "$GITHUB_REF" == refs/heads/feature/* || "$GITHUB_REF" == refs/heads/fix/* ]]
+          fi
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
@@ -39,17 +57,23 @@ jobs:
           constraints="$(python -c 'from pathlib import Path; import homeassistant; print(Path(homeassistant.__file__).parent / "package_constraints.txt")')"
           python -m pip install -c "$constraints" -r requirements-dev.txt
       - name: Compile
-        run: python -m compileall -q custom_components tests
+        run: python -m compileall -q custom_components tests scripts
       - name: Formatting
-        run: python -m black --check custom_components tests
+        run: python -m black --check custom_components tests scripts
       - name: Lint
-        run: python -m ruff check custom_components tests
+        run: python -m ruff check custom_components tests scripts
       - name: Security checks
         run: python -m bandit -r custom_components
       - name: Unit and mock HTTP tests
         run: |
           python -m unittest discover -s tests -p 'test_api.py' -v
           python -m unittest discover -s tests -p 'test_models.py' -v
+      - name: Release package regression tests
+        run: python -m unittest discover -s tests -p 'test_release.py' -v
+      - name: JavaScript syntax checks (when present)
+        run: |
+          set -euo pipefail
+          find custom_components -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
       - name: Native Home Assistant tests
         run: python -m pytest -q tests/test_ha_integration.py tests/test_translations.py
       - name: Validate with hassfest
@@ -81,8 +105,7 @@ jobs:
         uses: hacs/action@main
         with:
           category: integration
-          # Until the brand assets and repository metadata are prepared on main.
-          ignore: brands topics license
+          comment: false
 
   prerelease:
     name: Publish explicitly requested development pre-release
@@ -160,3 +183,60 @@ jobs:
           gh release create "$VERSION" dist/nginx_proxy_insight.zip \
             --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
             --title "Nginx Proxy Insight $VERSION (development test)" --notes-file "$notes"
+
+  stable_draft:
+    name: Prepare explicitly requested stable release draft
+    needs: [checks, hacs]
+    if: >-
+      ${{ github.repository == 'arator68/nginx-proxy-insight' &&
+          github.event_name == 'workflow_dispatch' &&
+          github.ref == 'refs/heads/main' &&
+          inputs.stable_version != '' &&
+          !inputs.publish_prerelease }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download package from this successful validation
+        uses: actions/download-artifact@v8
+        with:
+          name: nginx-proxy-insight-development-test
+          path: dist
+
+      - name: Verify the exact stable package
+        env:
+          VERSION: ${{ inputs.stable_version }}
+        run: python scripts/verify_release.py dist/nginx_proxy_insight.zip "$VERSION"
+
+      - name: Create immutable release draft (never publish)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.stable_version }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Main has moved; refusing an outdated build."
+            exit 1
+          fi
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; choose a new version."
+            exit 1
+          fi
+          if tagged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq .object.sha 2>/dev/null)"; then
+            test "$tagged" = "$GITHUB_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
+          fi
+          notes="$(mktemp)"
+          printf 'Stable release draft. Review changelog and real Home Assistant test results before publishing.\n\nValidated commit: %s\n\nValidation: %s/%s/actions/runs/%s\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$notes"
+          gh release create "$VERSION" dist/nginx_proxy_insight.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --latest=false \
+            --title "Nginx Proxy Insight $VERSION" --notes-file "$notes"
