@@ -21,6 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.nginx_proxy_insight import CONFIG_SCHEMA
 from custom_components.nginx_proxy_insight.api import (
     AuthenticationFailed,
     ConnectionFailed,
@@ -139,6 +140,18 @@ def entity_id(hass, entry, platform, suffix):
 async def refresh(hass, entry):
     await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
+
+
+@pytest.mark.asyncio
+async def test_config_entry_only_schema(hass, caplog):
+    """Allow unrelated YAML and report unsupported integration YAML."""
+    config = {"homeassistant": {}}
+    assert CONFIG_SCHEMA(config) == config
+    assert "does not support YAML setup" not in caplog.text
+
+    config[DOMAIN] = {CONF_URL: DATA[CONF_URL]}
+    assert CONFIG_SCHEMA(config) == config
+    assert f"The {DOMAIN} integration does not support YAML setup" in caplog.text
 
 
 @pytest.mark.asyncio
