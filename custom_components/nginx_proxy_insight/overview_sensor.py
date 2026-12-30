@@ -10,6 +10,7 @@ from homeassistant.helpers.entity import EntityCategory
 from .coordinator import NpmConfigEntry
 from .entity import NpmEntity
 from .overview import build_overview
+from .redirection_overview import redirection_view
 
 OVERVIEW_DESCRIPTION = SensorEntityDescription(
     key="dashboard_overview",
@@ -35,6 +36,12 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         if probes is not None:
             self.async_on_remove(
                 probes.async_add_listener(self._handle_coordinator_update)
+            )
+
+        redirections = self.coordinator.redirection_probes
+        if redirections is not None:
+            self.async_on_remove(
+                redirections.async_add_listener(self._handle_coordinator_update)
             )
 
     @property
@@ -64,5 +71,19 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             certificates_enabled=self.coordinator.monitor_certificates,
             history_view=probes.history.view if probes is not None else None,
             settings=self.coordinator.monitoring,
+        )
+        redirections = self.coordinator.redirection_probes
+        attrs["overview"]["redirections"] = redirection_view(
+            self.coordinator.data.redirections,
+            (
+                redirections.data
+                if redirections is not None and redirections.last_update_success
+                else None
+            ),
+            probes_enabled=redirections is not None,
+            maintenance=self.coordinator.redirection_maintenance_ids,
+            history_view=(
+                redirections.history.view if redirections is not None else None
+            ),
         )
         return attrs

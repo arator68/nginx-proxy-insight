@@ -175,6 +175,42 @@
           "monitoring_disabled": "Monitoraggio disabilitato",
           "maintenance": "Manutenzione"
         }
+      },
+      "redirection_host_count": {
+        "name": "Host di reindirizzamento visibili"
+      },
+      "redirection_enabled_count": {
+        "name": "Host di reindirizzamento attivi"
+      },
+      "redirection_online_count": {
+        "name": "Host di reindirizzamento online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Reindirizzamenti corretti"
+      },
+      "redirection_failed_count": {
+        "name": "Reindirizzamenti non riusciti"
+      },
+      "redirection_unverified_count": {
+        "name": "Reindirizzamenti non verificati"
+      },
+      "forward_domain_name": {
+        "name": "Destinazione del reindirizzamento"
+      },
+      "redirection_forward_scheme": {
+        "name": "Schema di reindirizzamento"
+      },
+      "forward_http_code": {
+        "name": "Stato HTTP previsto"
+      },
+      "redirection_http_status": {
+        "name": "Stato HTTP rilevato"
+      },
+      "redirection_response_time": {
+        "name": "Tempo di risposta del reindirizzamento"
+      },
+      "redirection_maintenance_count": {
+        "name": "Host di reindirizzamento in manutenzione"
       }
     },
     "binary_sensor": {
@@ -195,6 +231,12 @@
       },
       "host_problem": {
         "name": "Interruzione confermata"
+      },
+      "preserve_path": {
+        "name": "Mantieni percorso"
+      },
+      "redirection_matches": {
+        "name": "Reindirizzamento corretto"
       }
     },
     "switch": {
@@ -209,7 +251,8 @@
         "title": "Impostazioni di monitoraggio",
         "menu_options": {
           "global_settings": "Valori predefiniti globali",
-          "select_host": "Configura un host proxy"
+          "select_host": "Configura un host proxy",
+          "select_redirection_host": "Configura un host di reindirizzamento"
         }
       },
       "global_settings": {
@@ -219,13 +262,15 @@
           "active_probes": "Controlli attivi della raggiungibilità",
           "probe_interval": "Intervallo di controllo",
           "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
-          "failure_count": "Controlli falliti consecutivi"
+          "failure_count": "Controlli falliti consecutivi",
+          "active_redirection_probes": "Verifiche attive dei reindirizzamenti"
         },
         "data_description": {
           "active_probes": "Richiesta HTTP HEAD al dominio principale e connessione TCP alla porta di destinazione. Nessuna autenticazione o reindirizzamento. I certificati HTTPS vengono verificati.",
           "probe_interval": "Secondi tra i controlli (30–3600).",
           "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza.",
-          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate."
+          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate.",
+          "active_redirection_probes": "Le verifiche di reindirizzamento usano HEAD sul dominio sorgente principale e confrontano stato e destinazione senza seguire il reindirizzamento."
         }
       },
       "select_host": {
@@ -251,27 +296,47 @@
           "failure_count": "Usa 0 per il valore globale oppure 1–10 controlli falliti consecutivi.",
           "maintenance_npm": "Solo NPM 2.17.1 con permessi di gestione. Usa l’interruttore di manutenzione. Lo stato precedente viene ripristinato se sicuro."
         }
+      },
+      "select_redirection_host": {
+        "title": "Seleziona un host di reindirizzamento",
+        "data": {
+          "host_id": "Host di reindirizzamento"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Impostazioni dell’host di reindirizzamento",
+        "description": "Impostazioni di manutenzione per {host}. Il controllo dell’attivazione in NPM è facoltativo.",
+        "data": {
+          "maintenance": "Modalità manutenzione",
+          "maintenance_npm": "Disattiva anche l’host di reindirizzamento in NPM durante la manutenzione"
+        },
+        "data_description": {
+          "maintenance": "Sospendi controlli e avvisi. Con il controllo NPM attivo, usa l’interruttore del dispositivo.",
+          "maintenance_npm": "Richiede NPM 2.17.1 con permessi di gestione degli host di reindirizzamento. Usa l’interruttore di manutenzione per controllare NPM. Lo stato di attivazione precedente viene ripristinato quando è sicuro."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Nessun host proxy attualmente disponibile. Riprova quando l’inventario NPM è disponibile.",
-      "maintenance_busy": "Un’azione di manutenzione è in corso. Riprova al termine."
+      "maintenance_busy": "Un’azione di manutenzione è in corso. Riprova al termine.",
+      "no_current_redirections": "Nessun host di reindirizzamento disponibile. Riprova quando l’inventario NPM è disponibile."
     },
     "error": {
       "host_unavailable": "L’host proxy selezionato non è più disponibile.",
       "use_maintenance_switch": "Usa l’interruttore di manutenzione del dispositivo.",
-      "maintenance_coupling_locked": "Termina la manutenzione prima di cambiare il controllo NPM."
+      "maintenance_coupling_locked": "Termina la manutenzione prima di cambiare il controllo NPM.",
+      "redirection_host_unavailable": "L’host di reindirizzamento selezionato non è più disponibile."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "L’host proxy non è attualmente disponibile."
+      "message": "L’host non è attualmente disponibile."
     },
     "maintenance_api": {
       "message": "NPM non ha confermato lo stato richiesto. Controlla NPM e riprova."
     },
     "maintenance_conflict": {
-      "message": "Ripristino non sicuro. Controlla manualmente la configurazione in NPM prima di terminare la manutenzione."
+      "message": "Il ripristino non è sicuro. Verifica manualmente la configurazione dell’host in NPM prima di terminare la manutenzione."
     },
     "maintenance_storage": {
       "message": "Registro di manutenzione non disponibile. Controllo NPM bloccato."
@@ -280,7 +345,7 @@
       "message": "NPM 2.17.1 deve essere pronto."
     },
     "maintenance_self_proxy": {
-      "message": "Questo proxy fornisce l’indirizzo API NPM dell’integrazione e non può essere disattivato con questo interruttore."
+      "message": "Questo host fornisce l’indirizzo API dell’integrazione e non può essere disattivato con questo interruttore."
     }
   }
 }

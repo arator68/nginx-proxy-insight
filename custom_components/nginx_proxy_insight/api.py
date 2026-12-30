@@ -14,6 +14,8 @@ from .models import (
     InvalidResponse,
     ProxyHost,
     ProxyHostControl,
+    RedirectionHost,
+    RedirectionHostControl,
     integer,
     object_value,
     parse_inventory,
@@ -119,6 +121,11 @@ class NpmApi:
         data = await self._authenticated_get("/api/nginx/proxy-hosts")
         return parse_inventory(data, ProxyHost)
 
+    async def redirection_hosts(self) -> tuple[RedirectionHost, ...]:
+        """Fetch only visible redirection-host configuration."""
+        data = await self._authenticated_get("/api/nginx/redirection-hosts")
+        return parse_inventory(data, RedirectionHost)
+
     async def proxy_host_control(self, host_id: int) -> ProxyHostControl:
         """Read the exact target and its revision immediately before a control."""
         host_id = integer(host_id, 1)
@@ -140,6 +147,36 @@ class NpmApi:
             try:
                 result = await self._request(
                     "POST", f"/api/nginx/proxy-hosts/{host_id}/{action}", token=token
+                )
+            except AuthenticationFailed:
+                self._token = None
+                raise
+            if result is not True:
+                raise InvalidResponse("NPM activation was not acknowledged")
+
+    async def redirection_host_control(self, host_id: int) -> RedirectionHostControl:
+        """Read exact redirection identity and revision before explicit controls."""
+        host_id = integer(host_id, 1)
+        result = RedirectionHostControl.from_json(
+            await self._authenticated_get(f"/api/nginx/redirection-hosts/{host_id}")
+        )
+        if result.host.id != host_id:
+            raise InvalidResponse("Unexpected redirection host identity")
+        return result
+
+    async def set_redirection_enabled(self, host_id: int, enabled: bool) -> None:
+        """Invoke the native activation endpoint exactly once, with no write retry."""
+        host_id = integer(host_id, 1)
+        if type(enabled) is not bool:
+            raise ValueError("Invalid activation state")
+        action = "enable" if enabled else "disable"
+        async with self._lock:
+            token = await self._ensure_token()
+            try:
+                result = await self._request(
+                    "POST",
+                    f"/api/nginx/redirection-hosts/{host_id}/{action}",
+                    token=token,
                 )
             except AuthenticationFailed:
                 self._token = None

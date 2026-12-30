@@ -9,7 +9,7 @@ import aiohttp
 from aiohttp import web
 from yarl import URL
 
-from custom_components.nginx_proxy_insight.models import ProxyHost
+from custom_components.nginx_proxy_insight.models import ProxyHost, RedirectionHost
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
     HttpResult,
@@ -21,6 +21,33 @@ from custom_components.nginx_proxy_insight.probe import (
     probe_http,
     probe_tcp,
 )
+from custom_components.nginx_proxy_insight.redirection_overview import (
+    redirection_counts,
+    redirection_view,
+)
+from custom_components.nginx_proxy_insight.redirection_probe import (
+    RedirectionObservation,
+    RedirectionTarget,
+    current_redirection,
+    probe_redirection,
+)
+
+
+def redirect_host(resource_id=1, **fields):
+    return RedirectionHost.from_json(
+        {
+            "id": resource_id,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test",
+            "forward_scheme": "auto",
+            "forward_http_code": 301,
+            "preserve_path": True,
+            "enabled": True,
+            "certificate_id": 0,
+            "meta": {"nginx_online": True},
+            **fields,
+        }
+    )
 
 
 def host(resource_id=1, **fields):
@@ -74,6 +101,74 @@ class TestTargets(unittest.TestCase):
         self.assertIsNone(target.url)
         self.assertEqual(target.tcp_host, "upstream.example.test")
 
+    def test_redirection_targets_and_counts(self):
+        record = redirect_host()
+        target = RedirectionTarget.from_host(record)
+        self.assertEqual(target.url, URL("http://redirect.example.test/"))
+        self.assertEqual(
+            target.expected_location, URL("http://destination.example.test/")
+        )
+        self.assertEqual(
+            RedirectionTarget.from_host(
+                redirect_host(certificate_id=1)
+            ).expected_location.scheme,
+            "https",
+        )
+        self.assertIsNone(RedirectionTarget.from_host(redirect_host(enabled=False)))
+        self.assertIsNone(
+            RedirectionTarget.from_host(redirect_host(domain_names=["*.example.test"]))
+        )
+        self.assertIsNone(
+            RedirectionTarget.from_host(
+                redirect_host(
+                    forward_domain_name="user:secret@destination.example.test"
+                )
+            )
+        )
+        observation = RedirectionObservation(target, True, 301, 5.2)
+        results = {1: observation}
+        self.assertIs(current_redirection(record, results), observation)
+        self.assertIsNone(
+            current_redirection(redirect_host(forward_http_code=302), results)
+        )
+        self.assertIsNone(current_redirection(redirect_host(enabled=False), results))
+        counts = redirection_counts(
+            {1: record, 2: redirect_host(2, enabled=False), 3: redirect_host(3)},
+            results,
+        )
+        self.assertEqual(counts["redirection_host_count"], 3)
+        self.assertEqual(counts["redirection_online_count"], 2)
+        self.assertEqual(counts["redirection_match_count"], 1)
+        self.assertEqual(counts["redirection_failed_count"], 0)
+        self.assertEqual(counts["redirection_unverified_count"], 1)
+        self.assertIsNone(redirection_counts(None, {})["redirection_host_count"])
+        self.assertEqual(redirection_counts({}, {})["redirection_host_count"], 0)
+        self.assertIsNone(
+            redirection_counts({1: record}, None)["redirection_match_count"]
+        )
+
+    def test_maintenance_excludes_paused_redirections_without_changing_inventory(self):
+        record = redirect_host()
+        observation = RedirectionObservation(
+            RedirectionTarget.from_host(record), False, 502, 5.2
+        )
+        view = redirection_view(
+            {1: record}, {1: observation}, probes_enabled=True, maintenance={1}
+        )
+        counts = view["counts"]
+        self.assertEqual(counts["redirection_enabled_count"], 1)
+        self.assertEqual(counts["redirection_online_count"], 1)
+        self.assertEqual(counts["redirection_maintenance_count"], 1)
+        self.assertEqual(counts["redirection_failed_count"], 0)
+        self.assertEqual(counts["redirection_unverified_count"], 0)
+        self.assertTrue(view["hosts"][0]["maintenance"])
+        self.assertIsNone(view["hosts"][0]["matches"])
+        self.assertIsNone(view["hosts"][0]["response_ms"])
+        self.assertEqual(
+            redirection_counts({1: record}, None, {1})["redirection_maintenance_count"],
+            1,
+        )
+
     def test_stale_results_rejected_only_for_changed_targets(self):
         original = host()
         result = HostObservation(
@@ -97,6 +192,11 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
 
         async def handler(request):
             self.requests.append((request.method, request.path, dict(request.headers)))
+            if request.path == "/absolute-redirect":
+                return web.Response(
+                    status=301,
+                    headers={"Location": "https://destination.example.test/"},
+                )
             if request.path == "/redirect":
                 return web.Response(status=302, headers={"Location": "/forbidden"})
             if request.path == "/error":
@@ -139,6 +239,49 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
             self.assertNotEqual(path, "/forbidden")
             self.assertNotIn("Authorization", headers)
             self.assertNotIn("Cookie", headers)
+
+    async def test_expected_redirection_is_checked_without_following(self):
+        target = RedirectionTarget(
+            self.url.with_path("/absolute-redirect"),
+            301,
+            URL("https://destination.example.test/"),
+        )
+        result = await probe_redirection(self.session, target)
+        self.assertTrue(result.matches)
+        self.assertEqual(result.status, 301)
+        self.assertIsNotNone(result.response_ms)
+        self.assertFalse(
+            (
+                await probe_redirection(
+                    self.session, replace(target, expected_code=302)
+                )
+            ).matches
+        )
+        self.assertFalse(
+            (
+                await probe_redirection(
+                    self.session,
+                    replace(
+                        target, expected_location=URL("https://wrong.example.test/")
+                    ),
+                )
+            ).matches
+        )
+        self.assertFalse(
+            (
+                await probe_redirection(self.session, replace(target, url=self.url))
+            ).matches
+        )
+        self.assertEqual(len(self.requests), 4)
+        for method, _path, headers in self.requests:
+            self.assertEqual(method, "HEAD")
+            self.assertNotIn("Authorization", headers)
+            self.assertNotIn("Cookie", headers)
+        with patch.object(self.session, "head", side_effect=TimeoutError):
+            self.assertEqual(
+                await probe_redirection(self.session, target),
+                RedirectionObservation(target, False),
+            )
 
     async def test_tcp_and_http_are_independent(self):
         self.assertTrue(await probe_tcp("127.0.0.1", self.port))

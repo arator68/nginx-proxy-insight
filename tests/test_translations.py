@@ -10,6 +10,11 @@ from custom_components.nginx_proxy_insight.host_health_entity import (
     HOST_HEALTH_DESCRIPTION,
 )
 from custom_components.nginx_proxy_insight.overview_sensor import OVERVIEW_DESCRIPTION
+from custom_components.nginx_proxy_insight.redirection_entity import (
+    REDIRECTION_COUNTS,
+    REDIRECTION_PROBE_SENSORS,
+    REDIRECTION_SENSORS,
+)
 from custom_components.nginx_proxy_insight.sensor import (
     CERTIFICATE_COUNT,
     CERTIFICATE_SENSORS,
@@ -61,6 +66,9 @@ def test_native_translation_key_parity():
             *PROBE_COUNT_SENSORS,
             *PROBE_HOST_SENSORS,
             *HISTORY_SENSORS,
+            *REDIRECTION_COUNTS,
+            *REDIRECTION_SENSORS,
+            *REDIRECTION_PROBE_SENSORS,
             OVERVIEW_DESCRIPTION,
             HEALTH_DESCRIPTION,
             HOST_HEALTH_DESCRIPTION,
@@ -79,13 +87,17 @@ def test_native_translation_key_parity():
             "target_tcp_reachable",
             "host_warning",
             "host_problem",
+            "preserve_path",
+            "redirection_matches",
         }
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
             "select_host",
+            "select_redirection_host",
         }
         assert set(translated["options"]["step"]["global_settings"]["data"]) == {
             "active_probes",
+            "active_redirection_probes",
             "probe_interval",
             "slow_response_ms",
             "failure_count",
@@ -94,6 +106,12 @@ def test_native_translation_key_parity():
             "slow_response_ms",
             "failure_count",
             "host_monitoring",
+            "maintenance",
+            "maintenance_npm",
+        }
+        assert set(
+            translated["options"]["step"]["redirection_host_settings"]["data"]
+        ) == {
             "maintenance",
             "maintenance_npm",
         }

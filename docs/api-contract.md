@@ -8,14 +8,18 @@ The first foundation follows the upstream [API schema](https://github.com/NginxP
 | POST /api/tokens | Authenticate with identity and secret |
 | GET /api/tokens | Refresh an existing bearer token |
 | GET /api/nginx/proxy-hosts | Visible configured proxy hosts (`proxy_hosts.view`) |
+| GET /api/nginx/redirection-hosts | Visible configured redirection hosts (`redirection_hosts.view`); independent read-only inventory |
 | GET /api/nginx/certificates | Visible certificate metadata (`certificates.view`) |
 | GET /api/users/me?expand=permissions | Positive evidence of the current account's visibility and resource view rights (only when cleanup is enabled) |
 
 | GET /api/nginx/proxy-hosts/{id} | Fresh activation flag and creation/modification evidence for an explicitly coupled switch |
 | POST /api/nginx/proxy-hosts/{id}/disable | Native disable (only explicit opt-in maintenance switch) |
 | POST /api/nginx/proxy-hosts/{id}/enable | Native enable (only confirmed restoration via the maintenance switch) |
+| GET /api/nginx/redirection-hosts/{id} | Read exact redirection activation, creation, configuration and revision evidence before and after a control |
+| POST /api/nginx/redirection-hosts/{id}/disable | Native disable (only explicit opt-in redirection maintenance switch) |
+| POST /api/nginx/redirection-hosts/{id}/enable | Native enable (only confirmed restoration via the redirection maintenance switch) |
 
-Read permissions suffice by default. Optional control is restricted to v2.17.1 and requires proxy-host manage access. The activation endpoint must return JSON boolean true followed by a matching resource readback. Writes are never retried automatically: an error can occur after a database change. The integration stores its ownership journal before mutations; ambiguous disable outcomes never authorize automatic enable. Creation, target identity, and modification evidence guard restoration, but concurrent edits (including same-timestamp changes) cannot be ruled out by the API. Two-factor challenges are explicitly rejected until the interactive authentication flow is implemented; no bypass is provided.
+Read permissions suffice by default. Optional control is restricted to v2.17.1 and requires manage access for the specific resource type. The activation endpoint must return JSON boolean true followed by a matching resource readback. Writes are never retried automatically: an error can occur after a database change. The integration stores its ownership journal before mutations; ambiguous disable outcomes never authorize automatic enable. Creation, target identity, and modification evidence guard restoration, but concurrent edits (including same-timestamp changes) cannot be ruled out by the API. Two-factor challenges are explicitly rejected until the interactive authentication flow is implemented; no bypass is provided.
 
 HTTPS with certificate verification is required by default. Local HTTP requires an explicit opt-in and does not encrypt credentials or tokens. Redirects are rejected. The caller owns the HTTP session; the client uses a timeout and serializes requests.
 
@@ -32,3 +36,9 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 ## Not in this phase
 
 No interactive two-factor flow or stable release. Live validation of optional NPM control is pending.
+
+## Redirection hosts (development)
+
+The [NPM 2.17.1 redirection schema](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/schema/components/redirection-host-object.json) specifies `forward_domain_name`, `forward_scheme` (`auto`, `http`, `https`), `forward_http_code` (300–308), `preserve_path`, enabled, certificate and configuration status. Only these allowlisted fields, resource ID and domains are retained. The list is optional: denied/failed inventory is unknown, not empty, and never authorizes registry cleanup. Existing proxy/certificate monitoring continues. Redirection identities are scoped independently even for matching numeric IDs.
+
+Opt-in redirection checks use an unauthenticated HEAD on the primary literal source domain at `/`, with certificate verification, no cookies and no redirect following. The configured status and expected absolute Location must both match. `auto` follows the source protocol; expected root path is appended only when configured. Missing/unsupported destinations and disabled hosts are not probed. No returned Location, response body or redirect target connectivity is collected. Root check does not verify arbitrary paths or additional aliases. Redirection history uses the shared bounded hourly aggregation and independent per-instance storage, measuring correctness of status and destination, not upstream availability. Maintenance, inventory loss and skipped checks break continuity; target changes start a new series. Proxy health and automatic cleanup remain proxy-only in this phase. A native redirection maintenance switch uses independent policy and transaction storage. Optional coupling uses the [NPM 2.17.1 native redirection routes](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/redirection_hosts.js); local pause never writes to NPM, and both coupled controls require the same activation acknowledgement and revision safeguards. Redirection identity includes the creation event, owner, source/target, HTTP code, path behavior, certificate and configuration flags/advanced config digest. Paused hosts are excluded from checks and raw check counts; actual activation and NPM online counts are unchanged by local pause.

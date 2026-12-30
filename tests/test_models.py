@@ -9,6 +9,8 @@ from custom_components.nginx_proxy_insight.models import (
     Health,
     InvalidResponse,
     ProxyHost,
+    RedirectionHost,
+    RedirectionHostControl,
     parse_inventory,
     resource_identity,
 )
@@ -77,6 +79,94 @@ class TestModels(unittest.TestCase):
         ):
             with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
                 ProxyHost.from_json({"id": 1, **fields})
+
+    def test_redirection_model_and_identity(self):
+        data = {
+            "id": 7,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test/path",
+            "forward_http_code": 302,
+            "forward_scheme": "auto",
+            "preserve_path": False,
+            "certificate_id": 0,
+            "enabled": True,
+            "meta": {"nginx_online": False, "nginx_err": "private"},
+            "advanced_config": "private configuration",
+        }
+        redirect = RedirectionHost.from_json(data)
+        self.assertEqual(redirect.forward_http_code, 302)
+        self.assertEqual(redirect.forward_domain_name, data["forward_domain_name"])
+        self.assertFalse(redirect.preserve_path)
+        self.assertFalse(redirect.nginx_online)
+        self.assertNotIn("private", repr(redirect))
+        self.assertIsNone(RedirectionHost.from_json({"id": 7}).enabled)
+        self.assertEqual(
+            resource_identity("entry", "redirection_host", 7),
+            "entry:redirection_host:7",
+        )
+        self.assertNotEqual(
+            resource_identity("entry", "proxy_host", 7),
+            resource_identity("entry", "redirection_host", 7),
+        )
+        self.assertEqual(parse_inventory([], RedirectionHost), ())
+        for fields in (
+            {"forward_http_code": 200},
+            {"forward_scheme": "ftp"},
+            {"preserve_path": "true"},
+        ):
+            with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
+                RedirectionHost.from_json({**data, **fields})
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([data, data], RedirectionHost)
+
+    def test_redirection_control_binds_creation_configuration_and_revision(self):
+        data = {
+            "id": 7,
+            "enabled": True,
+            "created_on": "2026-01-01 00:00:00",
+            "modified_on": "2026-01-01 00:00:00",
+            "owner_user_id": 1,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "dest.example.test",
+            "forward_scheme": "auto",
+            "forward_http_code": 302,
+            "preserve_path": True,
+            "certificate_id": 0,
+            "ssl_forced": False,
+            "hsts_enabled": False,
+            "hsts_subdomains": False,
+            "http2_support": False,
+            "block_exploits": False,
+            "advanced_config": "synthetic private configuration",
+        }
+        before = RedirectionHostControl.from_json(data)
+        after = RedirectionHostControl.from_json(
+            {**data, "enabled": False, "modified_on": "2026-01-01 00:00:01"}
+        )
+        self.assertEqual(before.identity, after.identity)
+        self.assertNotEqual(before.revision, after.revision)
+        self.assertNotIn("synthetic private configuration", repr(before))
+        for fields in (
+            {"forward_http_code": 301},
+            {"preserve_path": False},
+            {"owner_user_id": 2},
+            {"advanced_config": ""},
+            {"created_on": "2026-01-01 00:00:01"},
+        ):
+            self.assertNotEqual(
+                before.identity,
+                RedirectionHostControl.from_json({**data, **fields}).identity,
+            )
+        for key in (
+            "created_on",
+            "modified_on",
+            "enabled",
+            "forward_domain_name",
+            "advanced_config",
+            "block_exploits",
+        ):
+            with self.subTest(key=key), self.assertRaises(InvalidResponse):
+                RedirectionHostControl.from_json({**data, key: None})
 
     def test_inventory_is_atomic(self):
         with self.assertRaises(InvalidResponse):

@@ -175,6 +175,42 @@
           "monitoring_disabled": "Bewaking uitgeschakeld",
           "maintenance": "Onderhoud"
         }
+      },
+      "redirection_host_count": {
+        "name": "Zichtbare omleidingshosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Actieve omleidingshosts"
+      },
+      "redirection_online_count": {
+        "name": "Omleidingshosts online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Correcte omleidingen"
+      },
+      "redirection_failed_count": {
+        "name": "Mislukte omleidingen"
+      },
+      "redirection_unverified_count": {
+        "name": "Ongecontroleerde omleidingen"
+      },
+      "forward_domain_name": {
+        "name": "Omleidingsdoel"
+      },
+      "redirection_forward_scheme": {
+        "name": "Omleidingsschema"
+      },
+      "forward_http_code": {
+        "name": "Verwachte HTTP-status"
+      },
+      "redirection_http_status": {
+        "name": "Gemeten HTTP-status"
+      },
+      "redirection_response_time": {
+        "name": "Reactietijd omleiding"
+      },
+      "redirection_maintenance_count": {
+        "name": "Omleidingshosts in onderhoud"
       }
     },
     "binary_sensor": {
@@ -195,6 +231,12 @@
       },
       "host_problem": {
         "name": "Bevestigde storing"
+      },
+      "preserve_path": {
+        "name": "Pad behouden"
+      },
+      "redirection_matches": {
+        "name": "Omleiding correct"
       }
     },
     "switch": {
@@ -209,7 +251,8 @@
         "title": "Bewakingsinstellingen",
         "menu_options": {
           "global_settings": "Globale standaardwaarden",
-          "select_host": "Proxyhost configureren"
+          "select_host": "Proxyhost configureren",
+          "select_redirection_host": "Een omleidingshost configureren"
         }
       },
       "global_settings": {
@@ -219,13 +262,15 @@
           "active_probes": "Actieve bereikbaarheidscontroles",
           "probe_interval": "Controle-interval",
           "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
-          "failure_count": "Opeenvolgende mislukte controles"
+          "failure_count": "Opeenvolgende mislukte controles",
+          "active_redirection_probes": "Actieve omleidingscontroles"
         },
         "data_description": {
           "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
           "probe_interval": "Seconden tussen controles (30–3600).",
           "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit.",
-          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar."
+          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar.",
+          "active_redirection_probes": "Omleidingscontroles gebruiken HEAD op het primaire brondomein en vergelijken status en doel zonder de omleiding te volgen."
         }
       },
       "select_host": {
@@ -251,27 +296,47 @@
           "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles.",
           "maintenance_npm": "Alleen NPM 2.17.1 met beheerrechten. Gebruik de onderhoudsschakelaar. De vorige toestand wordt hersteld indien veilig."
         }
+      },
+      "select_redirection_host": {
+        "title": "Selecteer een omleidingshost",
+        "data": {
+          "host_id": "Omleidingshost"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Omleidingshostinstellingen",
+        "description": "Onderhoudsinstellingen voor {host}. Activeringsbeheer in NPM is optioneel.",
+        "data": {
+          "maintenance": "Onderhoudsmodus",
+          "maintenance_npm": "Omleidingshost tijdens onderhoud ook in NPM uitschakelen"
+        },
+        "data_description": {
+          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
+          "maintenance_npm": "Vereist NPM 2.17.1 met beheerrechten voor omleidingshosts. Gebruik de onderhoudsschakelaar voor NPM-besturing. De vorige activeringsstatus wordt hersteld als dat veilig is."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Geen actuele proxyhosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is.",
-      "maintenance_busy": "Er loopt een onderhoudsactie. Probeer het daarna opnieuw."
+      "maintenance_busy": "Er loopt een onderhoudsactie. Probeer het daarna opnieuw.",
+      "no_current_redirections": "Geen actuele omleidingshosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is."
     },
     "error": {
       "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar.",
       "use_maintenance_switch": "Gebruik de onderhoudsschakelaar van het apparaat.",
-      "maintenance_coupling_locked": "Beëindig onderhoud voordat je de NPM-koppeling wijzigt."
+      "maintenance_coupling_locked": "Beëindig onderhoud voordat je de NPM-koppeling wijzigt.",
+      "redirection_host_unavailable": "De geselecteerde omleidingshost is niet meer beschikbaar."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "De proxyhost is momenteel niet beschikbaar."
+      "message": "De host is momenteel niet beschikbaar."
     },
     "maintenance_api": {
       "message": "NPM heeft de gewenste toestand niet bevestigd. Controleer NPM en probeer opnieuw."
     },
     "maintenance_conflict": {
-      "message": "Veilig herstel is niet bevestigd. Controleer de configuratie handmatig in NPM voordat je onderhoud beëindigt."
+      "message": "Herstellen is niet veilig. Controleer de hostconfiguratie handmatig in NPM voordat het onderhoud wordt beëindigd."
     },
     "maintenance_storage": {
       "message": "Onderhoudslogboek niet beschikbaar. NPM-bediening geblokkeerd."
@@ -280,7 +345,7 @@
       "message": "NPM 2.17.1 moet beschikbaar zijn."
     },
     "maintenance_self_proxy": {
-      "message": "Deze proxyhost levert het NPM-API-adres van de integratie en kan niet via deze schakelaar worden uitgeschakeld."
+      "message": "Deze host levert het API-adres van de integratie en kan niet met deze schakelaar worden uitgeschakeld."
     }
   }
 }

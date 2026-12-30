@@ -12,6 +12,11 @@ from .entity import NpmEntity, track_resources
 from .host_health_entity import NpmHostAlarm
 from .models import ProxyHost
 from .probe_entity import NpmProbeEntity
+from .redirection_entity import (
+    REDIRECTION_BINARY_SENSORS,
+    RedirectionFlag,
+    RedirectionMatch,
+)
 
 
 class NpmHostBinarySensor(NpmEntity, BinarySensorEntity):
@@ -56,6 +61,14 @@ async def async_setup_entry(
     """Add the reported configuration flags for all discovered proxy hosts."""
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "redirection_host":
+            redirects: list[NpmEntity] = [
+                RedirectionFlag(entry, resource_id, key)
+                for key in REDIRECTION_BINARY_SENSORS
+            ]
+            if entry.runtime_data.redirection_probes is not None:
+                redirects.append(RedirectionMatch(entry, resource_id))
+            return redirects
         entities: list[NpmEntity] = [
             NpmHostBinarySensor(entry, resource_id, key)
             for key in ("enabled", "nginx_online")
@@ -77,4 +90,5 @@ async def async_setup_entry(
         include_certificates=False,
         platform="binary_sensor",
         representative_key="enabled",
+        include_redirections=True,
     )

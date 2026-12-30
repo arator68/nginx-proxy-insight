@@ -79,6 +79,8 @@ show_health: true
 show_incidents: true
 show_hosts: true
 show_certificates: true
+show_redirection_summary: false
+show_redirection_hosts: false
 ```
 
 With a single instance the card selects the dashboard overview sensor
@@ -86,8 +88,8 @@ automatically. For multiple instances, select the desired sensor in the visual
 editor or set `entity` to its actual entity ID. Optional `title` and `appearance` customize presentation. Under **Visible
 sections** in the visual editor, the header (title/API status/version),
 summary counters, health summary, incidents and their history, proxy hosts,
-and SSL certificates can be independently switched on or off. All six
-sections default to on, preserving existing card configurations. You can
+SSL certificates, redirection summary and redirection hosts can be independently switched on or off. The six existing
+sections default to on; both redirection sections default to off, preserving existing card configurations. You can
 place several cards for the same NPM instance on a dashboard, each with its
 own section selection, title, appearance and expanded details. For example,
 use a dedicated proxy host list:
@@ -267,3 +269,27 @@ backfill. Delayed writes (up to five minutes), normal unload flushes and
 graceful shutdown behavior are the same as for HTTP statistics. Removing the
 instance removes its health history. Detailed incident data is excluded from
 Recorder and never included in exported diagnostics.
+
+### Redirection hosts
+
+The visible redirection inventory is read independently with NPM `redirection_hosts.view` permission. A device per host exposes its configured destination, protocol, expected status, path preservation, activation and NPM configuration state. Enable **Active redirection checks** in the integration's global settings to verify the exact HTTP status and destination from HA without following redirects. This setting defaults to off, independent of proxy active checks. The root path of the primary source domain is tested; arbitrary paths, alternate aliases and destination availability are not tested. Automatic device cleanup is not enabled for this resource type.
+
+Active redirection checks additionally maintain the same observed-time availability, outage, downtime, last outage and 24-hour latency statistics described above. The existing diagnostic sensor descriptions and card history display are reused, with independent storage per resource type and instance. Success means that both the configured HTTP status and destination match; network errors and mismatches are failed checks. Maintenance, disabled hosts, missing inventory, interrupted scans and restarts break continuity without crediting unobserved time. Changing the checked source, expected status, destination, forward scheme or path-preservation behavior starts a new series. History starts with the first real measurement after the upgrade; no previous data is synthesized. The redirect destination itself is not probed.
+
+Every visible redirection host now has its own native **Maintenance mode** switch, even with active checks disabled. By default this pauses only that host’s checks, discards pending observations and preserves its actual NPM activation state. The independent maintenance counter includes paused hosts, which are excluded from correct, failed and unverified counts. Under **Configure → Configure a redirection host**, optionally enable **Also disable redirection host in NPM during maintenance** before turning on the device switch. This requires NPM 2.17.1 and redirection-host manage permissions. The same verified, non-retrying transaction and restoration guards as for proxy hosts apply, with a separate per-resource-type policy and journal. A previously disabled host is not enabled automatically. Local pauses and confirmed restoration ownership persist across restarts. Stop coupled maintenance before removing the integration; do not make concurrent changes to the same host. The dashboard remains read-only and shows maintenance ahead of disabled/failed status.
+
+Enable `show_redirection_summary: true` for the counters and `show_redirection_hosts: true` for the collapsible host list. They can be enabled independently, including on separate card instances (like the proxy host list). Existing dev.13 configurations using `show_redirections: true` continue to show both sections unless the individual options are explicitly set. The original six sections and counts remain unchanged. Redirection observations are not included in the existing proxy-host health overview.
+
+For a dedicated redirection host list, use:
+
+```yaml
+type: custom:nginx-proxy-insight-card
+show_header: false
+show_summary: false
+show_health: false
+show_incidents: false
+show_hosts: false
+show_certificates: false
+show_redirection_summary: false
+show_redirection_hosts: true
+```

@@ -175,6 +175,42 @@
           "monitoring_disabled": "Überwachung deaktiviert",
           "maintenance": "Wartung"
         }
+      },
+      "redirection_host_count": {
+        "name": "Sichtbare Weiterleitungs-Hosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Aktive Weiterleitungs-Hosts"
+      },
+      "redirection_online_count": {
+        "name": "Weiterleitungs-Hosts in NPM online"
+      },
+      "redirection_match_count": {
+        "name": "Korrekte Weiterleitungen"
+      },
+      "redirection_failed_count": {
+        "name": "Fehlerhafte Weiterleitungen"
+      },
+      "redirection_unverified_count": {
+        "name": "Ungeprüfte Weiterleitungen"
+      },
+      "forward_domain_name": {
+        "name": "Weiterleitungsziel"
+      },
+      "redirection_forward_scheme": {
+        "name": "Weiterleitungsprotokoll"
+      },
+      "forward_http_code": {
+        "name": "Erwarteter HTTP-Status"
+      },
+      "redirection_http_status": {
+        "name": "Gemessener HTTP-Status"
+      },
+      "redirection_response_time": {
+        "name": "Antwortzeit der Weiterleitung"
+      },
+      "redirection_maintenance_count": {
+        "name": "Weiterleitungs-Hosts in Wartung"
       }
     },
     "binary_sensor": {
@@ -195,6 +231,12 @@
       },
       "host_problem": {
         "name": "Bestätigter Ausfall"
+      },
+      "preserve_path": {
+        "name": "Pfad beibehalten"
+      },
+      "redirection_matches": {
+        "name": "Weiterleitung korrekt"
       }
     },
     "switch": {
@@ -209,7 +251,8 @@
         "title": "Überwachungseinstellungen",
         "menu_options": {
           "global_settings": "Globale Vorgaben",
-          "select_host": "Proxy-Host konfigurieren"
+          "select_host": "Proxy-Host konfigurieren",
+          "select_redirection_host": "Weiterleitungs-Host konfigurieren"
         }
       },
       "global_settings": {
@@ -219,13 +262,15 @@
           "active_probes": "Aktive Erreichbarkeitsprüfung",
           "probe_interval": "Prüfintervall",
           "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
-          "failure_count": "Aufeinanderfolgende Fehlprüfungen"
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen",
+          "active_redirection_probes": "Aktive Weiterleitungsprüfungen"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
           "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
           "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen.",
-          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar."
+          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar.",
+          "active_redirection_probes": "Weiterleitungsprüfungen senden eine HEAD-Anfrage an die primäre Quelldomain und vergleichen Status und Ziel, ohne der Weiterleitung zu folgen."
         }
       },
       "select_host": {
@@ -251,27 +296,47 @@
           "failure_count": "0 übernimmt die globale Vorgabe, 1–10 legt die Anzahl aufeinanderfolgender Fehlprüfungen fest.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Proxy-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
         }
+      },
+      "select_redirection_host": {
+        "title": "Weiterleitungs-Host auswählen",
+        "data": {
+          "host_id": "Weiterleitungs-Host"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Weiterleitungs-Host-Einstellungen",
+        "description": "Wartungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "data": {
+          "maintenance": "Wartungsmodus",
+          "maintenance_npm": "Weiterleitungs-Host während der Wartung auch in NPM deaktivieren"
+        },
+        "data_description": {
+          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
+          "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Weiterleitungs-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Keine aktuellen Proxy-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
-      "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut."
+      "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut.",
+      "no_current_redirections": "Keine aktuellen Weiterleitungs-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist."
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",
       "use_maintenance_switch": "Verwende den Wartungsschalter des Geräts, um den gekoppelten Wartungsmodus zu ändern.",
-      "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst."
+      "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst.",
+      "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "Der Proxy-Host ist derzeit nicht verfügbar."
+      "message": "Der Host ist derzeit nicht verfügbar."
     },
     "maintenance_api": {
       "message": "NPM hat den gewünschten Aktivierungszustand nicht bestätigt. Prüfe NPM und versuche es erneut."
     },
     "maintenance_conflict": {
-      "message": "Die Wiederherstellung ist nicht sicher möglich. Prüfe die Proxy-Konfiguration manuell in NPM, bevor du die Wartung beendest."
+      "message": "Die Wiederherstellung ist nicht sicher möglich. Prüfe die Host-Konfiguration manuell in NPM, bevor du die Wartung beendest."
     },
     "maintenance_storage": {
       "message": "Der Wartungsspeicher ist nicht verfügbar. NPM-Steuerung ist gesperrt."
@@ -280,7 +345,7 @@
       "message": "Für die gekoppelte Wartung muss NPM 2.17.1 bereit sein."
     },
     "maintenance_self_proxy": {
-      "message": "Dieser Proxy-Host stellt die API-Adresse der Integration bereit und darf über diesen Schalter nicht deaktiviert werden."
+      "message": "Dieser Host stellt die API-Adresse der Integration bereit und darf über diesen Schalter nicht deaktiviert werden."
     }
   }
 }

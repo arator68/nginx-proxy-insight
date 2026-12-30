@@ -34,6 +34,13 @@ async def async_get_config_entry_diagnostics(
             if snapshot and coordinator.last_update_success
             else None
         ),
+        "visible_redirection_hosts": (
+            len(snapshot.redirections)
+            if snapshot
+            and coordinator.last_update_success
+            and snapshot.redirections is not None
+            else None
+        ),
         "visible_certificates": (
             len(snapshot.certificates)
             if snapshot

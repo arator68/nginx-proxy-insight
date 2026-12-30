@@ -20,10 +20,18 @@ from .entity import NpmEntity, track_resources
 from .health_sensor import NpmHealthSensor
 from .history_sensor import HISTORY_SENSORS, NpmHistorySensor
 from .host_health_entity import NpmHostHealthSensor
-from .models import Certificate, ProxyHost
+from .models import Certificate, ProxyHost, RedirectionHost
 from .overview import enabled_count, nginx_count, probe_counts
 from .overview_sensor import NpmOverviewSensor
 from .probe_entity import NpmProbeEntity
+from .redirection_entity import (
+    REDIRECTION_COUNTS,
+    REDIRECTION_PROBE_SENSORS,
+    REDIRECTION_SENSORS,
+    RedirectionConfigSensor,
+    RedirectionCountSensor,
+    RedirectionProbeSensor,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -37,7 +45,7 @@ class InstanceDescription(SensorEntityDescription):
 class ResourceDescription(SensorEntityDescription):
     """Describe a value on one resource."""
 
-    value: Callable[[ProxyHost | Certificate], StateType]
+    value: Callable[[ProxyHost | Certificate | RedirectionHost], StateType]
 
 
 INSTANCE_SENSORS = (
@@ -81,7 +89,7 @@ CERTIFICATE_COUNT = InstanceDescription(
 )
 
 
-def _primary_domain(record: ProxyHost | Certificate) -> str | None:
+def _primary_domain(record: ProxyHost | Certificate | RedirectionHost) -> str | None:
     if record.domain_names:
         # A HA state is limited to 255 characters. The complete reported list
         # remains accessible in attributes even for unusually long names.
@@ -256,7 +264,38 @@ async def async_setup_entry(
             for description in PROBE_COUNT_SENSORS
         )
 
+    async_add_entities(
+        RedirectionCountSensor(entry, description)
+        for description in REDIRECTION_COUNTS
+        if entry.runtime_data.redirection_probes is not None
+        or description.key
+        in (
+            "redirection_host_count",
+            "redirection_enabled_count",
+            "redirection_online_count",
+            "redirection_maintenance_count",
+        )
+    )
+
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "redirection_host":
+            redirects: list[NpmEntity] = [
+                NpmResourceSensor(entry, kind, resource_id, PROXY_SENSORS[0]),
+                *(
+                    RedirectionConfigSensor(entry, resource_id, description)
+                    for description in REDIRECTION_SENSORS
+                ),
+            ]
+            if entry.runtime_data.redirection_probes is not None:
+                redirects.extend(
+                    RedirectionProbeSensor(entry, resource_id, description)
+                    for description in REDIRECTION_PROBE_SENSORS
+                )
+                redirects.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
+            return redirects
         resource_descriptions = (
             PROXY_SENSORS if kind == "proxy_host" else CERTIFICATE_SENSORS
         )
@@ -284,4 +323,5 @@ async def async_setup_entry(
         include_certificates=entry.runtime_data.monitor_certificates,
         platform="sensor",
         representative_key="primary_domain",
+        include_redirections=True,
     )
