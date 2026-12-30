@@ -190,7 +190,9 @@ class NpmApi:
 
     async def dead_hosts(self) -> tuple[DeadHost, ...]:
         """Fetch independently visible NPM 404 hosts."""
-        return parse_inventory(await self._authenticated_get("/api/nginx/dead-hosts"), DeadHost)
+        return parse_inventory(
+            await self._authenticated_get("/api/nginx/dead-hosts"), DeadHost
+        )
 
     async def dead_host_control(self, host_id: int) -> DeadHostControl:
         """Read exact 404 host identity and revision before explicit controls."""

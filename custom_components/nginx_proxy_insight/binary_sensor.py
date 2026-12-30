@@ -64,7 +64,10 @@ async def async_setup_entry(
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
         if kind == "dead_host":
-            dead_hosts: list[NpmEntity] = [DeadHostFlag(entry, resource_id, key) for key in DEAD_HOST_BINARY_SENSORS]
+            dead_hosts: list[NpmEntity] = [
+                DeadHostFlag(entry, resource_id, key)
+                for key in DEAD_HOST_BINARY_SENSORS
+            ]
             if entry.runtime_data.dead_host_probes is not None:
                 dead_hosts.append(DeadHostMatch(entry, resource_id))
             return dead_hosts

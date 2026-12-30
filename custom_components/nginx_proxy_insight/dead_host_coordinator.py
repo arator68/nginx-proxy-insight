@@ -14,7 +14,6 @@ from .dead_host_probe import (
     DeadHostRunner,
     DeadHostTarget,
 )
-
 from .history_store import DeadHostHistory
 from .probe import ROUND_TIMEOUT
 

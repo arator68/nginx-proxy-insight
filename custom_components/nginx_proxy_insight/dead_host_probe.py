@@ -24,7 +24,11 @@ class DeadHostTarget:
 
     @classmethod
     def from_host(cls, host: DeadHost) -> "DeadHostTarget | None":
-        if host.enabled is not True or host.certificate_id is None or not host.domain_names:
+        if (
+            host.enabled is not True
+            or host.certificate_id is None
+            or not host.domain_names
+        ):
             return None
         name = literal_host(host.domain_names[0])
         if name is None:
@@ -43,7 +47,9 @@ class DeadHostObservation:
     response_ms: float | None = None
 
 
-async def probe_dead_host(session: aiohttp.ClientSession, target: DeadHostTarget) -> DeadHostObservation:
+async def probe_dead_host(
+    session: aiohttp.ClientSession, target: DeadHostTarget
+) -> DeadHostObservation:
     """HEAD with verified TLS, no redirect, no body and no credentials."""
     started = monotonic()
     try:
@@ -55,14 +61,18 @@ async def probe_dead_host(session: aiohttp.ClientSession, target: DeadHostTarget
             raise_for_status=False,
         ) as response:
             return DeadHostObservation(
-                target, response.status == EXPECTED_STATUS, response.status,
+                target,
+                response.status == EXPECTED_STATUS,
+                response.status,
                 round((monotonic() - started) * 1000, 1),
             )
     except (aiohttp.ClientError, OSError, TimeoutError, ValueError):
         return DeadHostObservation(target, False)
 
 
-def current_dead_host(host: DeadHost | None, observations: Mapping[int, DeadHostObservation]) -> DeadHostObservation | None:
+def current_dead_host(
+    host: DeadHost | None, observations: Mapping[int, DeadHostObservation]
+) -> DeadHostObservation | None:
     if host is None or (result := observations.get(host.id)) is None:
         return None
     return result if result.target == DeadHostTarget.from_host(host) else None

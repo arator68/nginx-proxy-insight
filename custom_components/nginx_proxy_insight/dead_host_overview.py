@@ -33,7 +33,9 @@ def dead_host_counts(
         counts["dead_host_enabled_count"] = sum(
             host.enabled is True for host in hosts.values()
         )
-        counts["dead_host_disabled_count"] = sum(host.enabled is False for host in hosts.values())
+        counts["dead_host_disabled_count"] = sum(
+            host.enabled is False for host in hosts.values()
+        )
     possible_online = [
         host
         for host in hosts.values()

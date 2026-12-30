@@ -302,7 +302,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     CONF_STREAM_PROBES,
                     self.config_entry.options.get(CONF_STREAM_PROBES, False),
                 ),
-                CONF_DEAD_HOST_PROBES: user_input.get(CONF_DEAD_HOST_PROBES, self.config_entry.options.get(CONF_DEAD_HOST_PROBES, False)),
+                CONF_DEAD_HOST_PROBES: user_input.get(
+                    CONF_DEAD_HOST_PROBES,
+                    self.config_entry.options.get(CONF_DEAD_HOST_PROBES, False),
+                ),
                 CONF_STREAM_PROBE_HOST: listener,
                 CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
                 CONF_SLOW_RESPONSE_MS: int(

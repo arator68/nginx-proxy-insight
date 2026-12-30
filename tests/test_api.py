@@ -117,13 +117,17 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.dead_host_payload = [{"id": 4, "domain_names": ["404.example.test"]}]
         self.dead_host_status = 200
         self.dead_host_control_payload = {
-            "id": 4, "owner_user_id": 1,
+            "id": 4,
+            "owner_user_id": 1,
             "created_on": "2026-01-01 10:00:00",
             "modified_on": "2026-01-01 10:00:00",
             "domain_names": ["404.example.test"],
-            "enabled": True, "certificate_id": 0,
-            "ssl_forced": False, "hsts_enabled": False,
-            "hsts_subdomains": False, "http2_support": False,
+            "enabled": True,
+            "certificate_id": 0,
+            "ssl_forced": False,
+            "hsts_enabled": False,
+            "hsts_subdomains": False,
+            "http2_support": False,
             "advanced_config": "",
         }
         app = web.Application()
@@ -231,7 +235,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         return web.json_response(self.dead_host_payload)
 
     async def test_dead_host_read_and_control_are_type_scoped(self):
-        self.assertEqual((await self.client.dead_hosts())[0].domain_names, ("404.example.test",))
+        self.assertEqual(
+            (await self.client.dead_hosts())[0].domain_names, ("404.example.test",)
+        )
         self.dead_host_payload = []
         self.assertEqual(await self.client.dead_hosts(), ())
         self.dead_host_status = 403
@@ -254,9 +260,17 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(AuthenticationFailed):
             await self.client.set_dead_host_enabled(4, False)
         self.assertEqual(
-            [path for method, path, _ in self.calls if method == "POST" and "/dead-hosts/" in path],
-            ["/api/nginx/dead-hosts/4/disable", "/api/nginx/dead-hosts/4/enable",
-             "/api/nginx/dead-hosts/4/disable", "/api/nginx/dead-hosts/4/disable"],
+            [
+                path
+                for method, path, _ in self.calls
+                if method == "POST" and "/dead-hosts/" in path
+            ],
+            [
+                "/api/nginx/dead-hosts/4/disable",
+                "/api/nginx/dead-hosts/4/enable",
+                "/api/nginx/dead-hosts/4/disable",
+                "/api/nginx/dead-hosts/4/disable",
+            ],
         )
         self.dead_host_control_payload["id"] = 5
         with self.assertRaises(InvalidResponse):
@@ -316,12 +330,14 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         payload = (
             self.dead_host_control_payload
             if "/dead-hosts/" in request.path
-            else self.stream_control_payload
-            if "/streams/" in request.path
             else (
-                self.redirect_control_payload
-                if "/redirection-hosts/" in request.path
-                else self.control_payload
+                self.stream_control_payload
+                if "/streams/" in request.path
+                else (
+                    self.redirect_control_payload
+                    if "/redirection-hosts/" in request.path
+                    else self.control_payload
+                )
             )
         )
         return web.json_response(payload)
@@ -334,12 +350,14 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         payload = (
             self.dead_host_control_payload
             if "/dead-hosts/" in request.path
-            else self.stream_control_payload
-            if "/streams/" in request.path
             else (
-                self.redirect_control_payload
-                if "/redirection-hosts/" in request.path
-                else self.control_payload
+                self.stream_control_payload
+                if "/streams/" in request.path
+                else (
+                    self.redirect_control_payload
+                    if "/redirection-hosts/" in request.path
+                    else self.control_payload
+                )
             )
         )
         payload["enabled"] = request.match_info["action"] == "enable"

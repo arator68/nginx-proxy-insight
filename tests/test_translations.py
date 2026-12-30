@@ -4,7 +4,11 @@ import json
 import re
 from pathlib import Path
 
-from custom_components.nginx_proxy_insight.dead_host_entity import DEAD_HOST_COUNTS, DEAD_HOST_SENSORS, DEAD_HOST_PROBE_SENSORS
+from custom_components.nginx_proxy_insight.dead_host_entity import (
+    DEAD_HOST_COUNTS,
+    DEAD_HOST_PROBE_SENSORS,
+    DEAD_HOST_SENSORS,
+)
 from custom_components.nginx_proxy_insight.health_sensor import HEALTH_DESCRIPTION
 from custom_components.nginx_proxy_insight.history_sensor import HISTORY_SENSORS
 from custom_components.nginx_proxy_insight.host_health_entity import (
@@ -145,5 +149,6 @@ def test_native_translation_key_parity():
             "maintenance_npm",
         }
         assert set(translated["options"]["step"]["dead_host_settings"]["data"]) == {
-            "maintenance", "maintenance_npm",
+            "maintenance",
+            "maintenance_npm",
         }

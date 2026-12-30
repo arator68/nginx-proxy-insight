@@ -16,7 +16,14 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .coordinator import NpmConfigEntry, Snapshot
-from .dead_host_entity import (DEAD_HOST_COUNTS, DEAD_HOST_PROBE_SENSORS, DEAD_HOST_SENSORS, DeadHostConfigSensor, DeadHostCountSensor, DeadHostProbeSensor)
+from .dead_host_entity import (
+    DEAD_HOST_COUNTS,
+    DEAD_HOST_PROBE_SENSORS,
+    DEAD_HOST_SENSORS,
+    DeadHostConfigSensor,
+    DeadHostCountSensor,
+    DeadHostProbeSensor,
+)
 from .dead_host_overview import PROBE_COUNT_KEYS as DEAD_HOST_PROBE_COUNT_KEYS
 from .entity import NpmEntity, track_resources
 from .health_sensor import NpmHealthSensor
@@ -99,7 +106,9 @@ CERTIFICATE_COUNT = InstanceDescription(
 )
 
 
-def _primary_domain(record: ProxyHost | Certificate | RedirectionHost | DeadHost) -> str | None:
+def _primary_domain(
+    record: ProxyHost | Certificate | RedirectionHost | DeadHost,
+) -> str | None:
     if record.domain_names:
         # A HA state is limited to 255 characters. The complete reported list
         # remains accessible in attributes even for unusually long names.
@@ -305,11 +314,20 @@ async def async_setup_entry(
         if kind == "dead_host":
             dead_hosts: list[NpmEntity] = [
                 NpmResourceSensor(entry, kind, resource_id, PROXY_SENSORS[0]),
-                *(DeadHostConfigSensor(entry, resource_id, description) for description in DEAD_HOST_SENSORS),
+                *(
+                    DeadHostConfigSensor(entry, resource_id, description)
+                    for description in DEAD_HOST_SENSORS
+                ),
             ]
             if entry.runtime_data.dead_host_probes is not None:
-                dead_hosts.extend(DeadHostProbeSensor(entry, resource_id, description) for description in DEAD_HOST_PROBE_SENSORS)
-                dead_hosts.extend(NpmHistorySensor(entry, resource_id, description, kind) for description in HISTORY_SENSORS)
+                dead_hosts.extend(
+                    DeadHostProbeSensor(entry, resource_id, description)
+                    for description in DEAD_HOST_PROBE_SENSORS
+                )
+                dead_hosts.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
             return dead_hosts
         if kind == "stream":
             streams: list[NpmEntity] = [

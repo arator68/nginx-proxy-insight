@@ -42,7 +42,10 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_STREAM_PROBES,
     DOMAIN,
 )
-from custom_components.nginx_proxy_insight.dead_host_probe import DeadHostObservation, DeadHostTarget
+from custom_components.nginx_proxy_insight.dead_host_probe import (
+    DeadHostObservation,
+    DeadHostTarget,
+)
 from custom_components.nginx_proxy_insight.diagnostics import (
     async_get_config_entry_diagnostics,
 )
@@ -2077,13 +2080,9 @@ def dead_host(host_id=3, *, enabled=True, domain="404.example.test"):
 async def test_dead_host_local_maintenance_isolated_and_inflight(hass, entry, api):
     first, second = dead_host(), dead_host(4, domain="second.example.test")
     api.dead_hosts.return_value = (first, second)
-    hass.config_entries.async_update_entry(
-        entry, options={CONF_DEAD_HOST_PROBES: True}
-    )
+    hass.config_entries.async_update_entry(entry, options={CONF_DEAD_HOST_PROBES: True})
     results = {
-        item.id: DeadHostObservation(
-            DeadHostTarget.from_host(item), True, 404, 10.1
-        )
+        item.id: DeadHostObservation(DeadHostTarget.from_host(item), True, 404, 10.1)
         for item in (first, second)
     }
     started, release = asyncio.Event(), asyncio.Event()
@@ -2104,15 +2103,9 @@ async def test_dead_host_local_maintenance_isolated_and_inflight(hass, entry, ap
         await setup_entry(hass, entry)
         switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
         proxy_switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
-        other = entity_id(
-            hass, entry, "binary_sensor", "dead_host:4:dead_host_matches"
-        )
-        raw = entity_id(
-            hass, entry, "binary_sensor", "dead_host:3:dead_host_matches"
-        )
-        count = entity_id(
-            hass, entry, "sensor", "instance:dead_host_maintenance_count"
-        )
+        other = entity_id(hass, entry, "binary_sensor", "dead_host:4:dead_host_matches")
+        raw = entity_id(hass, entry, "binary_sensor", "dead_host:3:dead_host_matches")
+        count = entity_id(hass, entry, "sensor", "instance:dead_host_maintenance_count")
         overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
         coordinator = entry.runtime_data
         probes = coordinator.dead_host_probes
@@ -2245,9 +2238,7 @@ async def test_coupled_dead_host_restores_only_owned_activation(
 
 
 @pytest.mark.asyncio
-async def test_coupled_dead_host_ambiguous_disable_and_revision_guard(
-    hass, entry, api
-):
+async def test_coupled_dead_host_ambiguous_disable_and_revision_guard(hass, entry, api):
     state, write = coupled_dead_host(hass, entry, api)
     await setup_entry(hass, entry)
     switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
@@ -2380,8 +2371,7 @@ async def test_dead_host_history_statistics_gaps_and_reload(hass, entry, api):
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
         assert (
-            entity_id(hass, entry, "sensor", "dead_host:3:availability_24h")
-            == uptime
+            entity_id(hass, entry, "sensor", "dead_host:3:availability_24h") == uptime
         )
         assert hass.states.get(uptime).attributes["observed_seconds"] == 180
         assert float(hass.states.get(downtime).state) == 120
@@ -2395,15 +2385,11 @@ async def test_dead_host_history_statistics_gaps_and_reload(hass, entry, api):
         assert hass.states.get(uptime).state == STATE_UNKNOWN
         await sample(
             510,
-            {
-                3: DeadHostObservation(
-                    DeadHostTarget.from_host(changed), True, 404, 7.0
-                )
-            },
+            {3: DeadHostObservation(DeadHostTarget.from_host(changed), True, 404, 7.0)},
         )
-        stats = hass.states.get(overview).attributes["overview"]["dead_hosts"][
-            "hosts"
-        ][0]["statistics"]
+        stats = hass.states.get(overview).attributes["overview"]["dead_hosts"]["hosts"][
+            0
+        ]["statistics"]
         assert stats["periods"]["24h"]["checks"] == 1
         assert stats["periods"]["24h"]["observed_seconds"] == 0
         assert stats["last_outage"] is None

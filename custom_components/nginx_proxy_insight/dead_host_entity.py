@@ -110,7 +110,11 @@ class DeadHostConfigSensor(NpmEntity, SensorEntity):
         if not isinstance(record, DeadHost):
             return None
         key = self.entity_description.key
-        return EXPECTED_STATUS if key == "dead_host_expected_status" else record.certificate_id
+        return (
+            EXPECTED_STATUS
+            if key == "dead_host_expected_status"
+            else record.certificate_id
+        )
 
 
 class DeadHostFlag(NpmEntity, BinarySensorEntity):
@@ -124,7 +128,11 @@ class DeadHostFlag(NpmEntity, BinarySensorEntity):
     def is_on(self) -> bool | None:
         record = self.resource
         return (
-            getattr(record, "ssl_forced" if self.key == "dead_host_ssl_forced" else self.key) if isinstance(record, DeadHost) else None
+            getattr(
+                record, "ssl_forced" if self.key == "dead_host_ssl_forced" else self.key
+            )
+            if isinstance(record, DeadHost)
+            else None
         )
 
 

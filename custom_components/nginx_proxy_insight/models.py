@@ -421,7 +421,12 @@ class DeadHostControl:
         host = DeadHost.from_json(data)
         flags = tuple(
             optional_boolean(data.get(key))
-            for key in ("ssl_forced", "hsts_enabled", "hsts_subdomains", "http2_support")
+            for key in (
+                "ssl_forced",
+                "hsts_enabled",
+                "hsts_subdomains",
+                "http2_support",
+            )
         )
         advanced = data.get("advanced_config")
         if (
@@ -443,11 +448,18 @@ class DeadHostControl:
             return value.isoformat()
 
         identity = sha256(
-            repr((
-                "dead_host", host.id, revision_value("created_on"),
-                integer(data.get("owner_user_id"), 1), host.domain_names,
-                host.certificate_id, flags, advanced,
-            )).encode()
+            repr(
+                (
+                    "dead_host",
+                    host.id,
+                    revision_value("created_on"),
+                    integer(data.get("owner_user_id"), 1),
+                    host.domain_names,
+                    host.certificate_id,
+                    flags,
+                    advanced,
+                )
+            ).encode()
         ).hexdigest()
         return cls(host, identity, revision_value("modified_on"))
 
@@ -475,7 +487,9 @@ class Certificate:
         )
 
 
-def parse_inventory[Record: (ProxyHost, Certificate, RedirectionHost, Stream, DeadHost)](
+def parse_inventory[
+    Record: (ProxyHost, Certificate, RedirectionHost, Stream, DeadHost)
+](
     payload: object, model: type[Record]
 ) -> tuple[Record, ...]:
     """Accept a valid list atomically; reject duplicate resource identifiers."""

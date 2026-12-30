@@ -90,7 +90,12 @@ def _redirection_sample(
 
 class ObservationHistory[
     HostT: (ProxyHost, RedirectionHost, Stream, DeadHost),
-    ObservationT: (HostObservation, RedirectionObservation, StreamObservation, DeadHostObservation),
+    ObservationT: (
+        HostObservation,
+        RedirectionObservation,
+        StreamObservation,
+        DeadHostObservation,
+    ),
 ]:
     """Collect history once per round and cache the published presentation."""
 
@@ -263,6 +268,7 @@ class StreamHistory(ObservationHistory[Stream, StreamObservation]):
             )
 
         super().__init__(stream_history_store(hass, entry_id), fingerprint, sample)
+
 
 def dead_host_history_store(hass: HomeAssistant, entry_id: str) -> Store:
     """Independent 404-host observed-time history."""

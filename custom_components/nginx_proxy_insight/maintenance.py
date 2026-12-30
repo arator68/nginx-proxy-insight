@@ -19,7 +19,12 @@ from .models import (
     Stream,
     StreamControl,
 )
-from .monitoring import CONF_DEAD_HOST_SETTINGS, CONF_STREAM_SETTINGS, MonitoringSettings, RedirectionPolicy
+from .monitoring import (
+    CONF_DEAD_HOST_SETTINGS,
+    CONF_STREAM_SETTINGS,
+    MonitoringSettings,
+    RedirectionPolicy,
+)
 
 if TYPE_CHECKING:
     from .coordinator import NpmCoordinator
@@ -52,7 +57,9 @@ def stream_maintenance_store(hass, entry_id):
 
 def dead_host_maintenance_store(hass, entry_id):
     """Independent transaction ownership for NPM 404 host IDs."""
-    return Store(hass, 1, f"{DOMAIN}.dead_host_maintenance.{entry_id}", atomic_writes=True)
+    return Store(
+        hass, 1, f"{DOMAIN}.dead_host_maintenance.{entry_id}", atomic_writes=True
+    )
 
 
 def _error(key):
@@ -72,7 +79,13 @@ class MaintenanceController:
     """Coordinate local pause and optional NPM activation safely across reloads."""
 
     def __init__(
-        self, coordinator: "NpmCoordinator", entry, *, redirection=False, stream=False, dead_host=False
+        self,
+        coordinator: "NpmCoordinator",
+        entry,
+        *,
+        redirection=False,
+        stream=False,
+        dead_host=False,
     ):
         self.coordinator = coordinator
         self.entry = entry
@@ -82,14 +95,18 @@ class MaintenanceController:
         store = (
             dead_host_maintenance_store
             if dead_host
-            else stream_maintenance_store
-            if stream
-            else redirection_maintenance_store if redirection else maintenance_store
+            else (
+                stream_maintenance_store
+                if stream
+                else redirection_maintenance_store if redirection else maintenance_store
+            )
         )
         self.store = store(coordinator.hass, entry.entry_id)
         self.records: dict[int, MaintenanceRecord] = {}
         self.lock = (
-            coordinator.maintenance.lock if redirection or stream or dead_host else asyncio.Lock()
+            coordinator.maintenance.lock
+            if redirection or stream or dead_host
+            else asyncio.Lock()
         )
         self.pending = 0
         self.storage_ok = True
@@ -107,7 +124,9 @@ class MaintenanceController:
 
     def policy(self, host_id):
         if self.dead_host:
-            return RedirectionPolicy.from_options(self.entry.options, host_id, CONF_DEAD_HOST_SETTINGS)
+            return RedirectionPolicy.from_options(
+                self.entry.options, host_id, CONF_DEAD_HOST_SETTINGS
+            )
         if self.stream:
             return RedirectionPolicy.from_options(
                 self.entry.options, host_id, CONF_STREAM_SETTINGS
@@ -206,12 +225,14 @@ class MaintenanceController:
             read = (
                 coordinator.api.dead_host_control
                 if self.dead_host
-                else coordinator.api.stream_control
-                if self.stream
                 else (
-                    coordinator.api.redirection_host_control
-                    if self.redirection
-                    else coordinator.api.proxy_host_control
+                    coordinator.api.stream_control
+                    if self.stream
+                    else (
+                        coordinator.api.redirection_host_control
+                        if self.redirection
+                        else coordinator.api.proxy_host_control
+                    )
                 )
             )
             state = await read(host_id)
@@ -235,12 +256,14 @@ class MaintenanceController:
             write = (
                 api.set_dead_host_enabled
                 if self.dead_host
-                else api.set_stream_enabled
-                if self.stream
                 else (
-                    api.set_redirection_enabled
-                    if self.redirection
-                    else api.set_proxy_enabled
+                    api.set_stream_enabled
+                    if self.stream
+                    else (
+                        api.set_redirection_enabled
+                        if self.redirection
+                        else api.set_proxy_enabled
+                    )
                 )
             )
             await write(host_id, enabled)

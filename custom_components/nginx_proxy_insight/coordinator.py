@@ -272,7 +272,9 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         if observed is not None and self.data.dead_hosts is not None:
             self.data = replace(
                 self.data,
-                dead_hosts=MappingProxyType({**self.data.dead_hosts, host_id: observed}),
+                dead_hosts=MappingProxyType(
+                    {**self.data.dead_hosts, host_id: observed}
+                ),
             )
         if self.dead_host_probes is not None:
             self.dead_host_probes.async_inventory_changed()
@@ -335,7 +337,9 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             dead_hosts = None
             try:
                 observed_dead_hosts = await self.api.dead_hosts()
-                dead_hosts = MappingProxyType({item.id: item for item in observed_dead_hosts})
+                dead_hosts = MappingProxyType(
+                    {item.id: item for item in observed_dead_hosts}
+                )
             except AuthenticationFailed:
                 raise
             except (NpmError, InvalidResponse):

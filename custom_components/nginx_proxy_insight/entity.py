@@ -12,7 +12,14 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import NpmConfigEntry, NpmCoordinator
-from .models import Certificate, DeadHost, ProxyHost, RedirectionHost, Stream, resource_identity
+from .models import (
+    Certificate,
+    DeadHost,
+    ProxyHost,
+    RedirectionHost,
+    Stream,
+    resource_identity,
+)
 from .monitoring import monitoring_signal
 
 
@@ -89,7 +96,9 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
     @property
-    def resource(self) -> ProxyHost | Certificate | RedirectionHost | Stream | DeadHost | None:
+    def resource(
+        self,
+    ) -> ProxyHost | Certificate | RedirectionHost | Stream | DeadHost | None:
         """Resolve the current observed record; never expose stale values."""
         if self.kind == "proxy_host":
             return self.coordinator.data.hosts.get(self.resource_id)

@@ -50,7 +50,9 @@ async def async_get_config_entry_diagnostics(
         ),
         "visible_dead_hosts": (
             len(snapshot.dead_hosts)
-            if snapshot and coordinator.last_update_success and snapshot.dead_hosts is not None
+            if snapshot
+            and coordinator.last_update_success
+            and snapshot.dead_hosts is not None
             else None
         ),
         "visible_certificates": (

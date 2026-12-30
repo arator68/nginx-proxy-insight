@@ -54,7 +54,9 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
 
         dead_hosts = self.coordinator.dead_host_probes
         if dead_hosts is not None:
-            self.async_on_remove(dead_hosts.async_add_listener(self._handle_coordinator_update))
+            self.async_on_remove(
+                dead_hosts.async_add_listener(self._handle_coordinator_update)
+            )
 
     @property
     def native_value(self) -> str:
@@ -114,7 +116,11 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         dead_hosts = self.coordinator.dead_host_probes
         attrs["overview"]["dead_hosts"] = dead_host_view(
             self.coordinator.data.dead_hosts,
-            dead_hosts.data if dead_hosts is not None and dead_hosts.last_update_success else None,
+            (
+                dead_hosts.data
+                if dead_hosts is not None and dead_hosts.last_update_success
+                else None
+            ),
             probes_enabled=dead_hosts is not None,
             maintenance=self.coordinator.dead_host_maintenance_ids,
             history_view=dead_hosts.history.view if dead_hosts is not None else None,
