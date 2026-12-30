@@ -4,9 +4,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
 from .cleanup import track_cleanup
-from .const import DOMAIN, PLATFORMS
+from .const import CONF_ACTIVE_PROBES, DOMAIN, PLATFORMS
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
+from .probe_coordinator import ProbeCoordinator
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
@@ -22,6 +23,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         sw_version=coordinator.data.health.version,
         configuration_url=entry.data["url"],
     )
+    if entry.options.get(CONF_ACTIVE_PROBES, False):
+        coordinator.probes = ProbeCoordinator(coordinator, entry)
+        await coordinator.probes.async_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     track_device_metadata(entry)
     track_cleanup(entry)

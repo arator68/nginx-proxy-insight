@@ -24,9 +24,11 @@ from custom_components.nginx_proxy_insight.api import (
     TwoFactorRequired,
 )
 from custom_components.nginx_proxy_insight.const import (
+    CONF_ACTIVE_PROBES,
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
+    CONF_PROBE_INTERVAL,
     DOMAIN,
 )
 from custom_components.nginx_proxy_insight.diagnostics import (
@@ -38,6 +40,11 @@ from custom_components.nginx_proxy_insight.models import (
     Health,
     InvalidResponse,
     ProxyHost,
+)
+from custom_components.nginx_proxy_insight.probe import (
+    HostObservation,
+    HttpResult,
+    ProbeTarget,
 )
 
 DATA = {
@@ -466,3 +473,102 @@ async def test_cleanup_blocks_partial_records_and_unverified_versions(hass, api)
         clock.return_value = 283
         await refresh(hass, entry)
         assert er.async_get(hass).async_get(enabled) is not None
+
+
+@pytest.mark.asyncio
+async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
+    await setup_entry(hass, entry)
+    original = entity_id(hass, entry, "sensor", "proxy_host:3:forward_port")
+    assert entry.runtime_data.probes is None
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            "binary_sensor",
+            DOMAIN,
+            f"{entry.entry_id}:proxy_host:3:proxy_http_reachable",
+        )
+        is None
+    )
+
+    observed = host()
+    observation = HostObservation(
+        ProbeTarget.from_host(observed), HttpResult(True, 200, 12.5), True
+    )
+    with patch(
+        "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+        new_callable=AsyncMock,
+        return_value={3: observation},
+    ) as scan:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.FORM
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={CONF_ACTIVE_PROBES: True, CONF_PROBE_INTERVAL: 45},
+        )
+        await hass.async_block_till_done()
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        assert entry.runtime_data.probes.update_interval.total_seconds() == 45
+        assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == original
+        proxy = entity_id(
+            hass, entry, "binary_sensor", "proxy_host:3:proxy_http_reachable"
+        )
+        target = entity_id(
+            hass, entry, "binary_sensor", "proxy_host:3:target_tcp_reachable"
+        )
+        status = entity_id(hass, entry, "sensor", "proxy_host:3:proxy_http_status")
+        duration = entity_id(hass, entry, "sensor", "proxy_host:3:proxy_response_time")
+        reachable = entity_id(hass, entry, "sensor", "instance:proxy_reachable_count")
+        failed = entity_id(hass, entry, "sensor", "instance:proxy_unreachable_count")
+        unverified = entity_id(hass, entry, "sensor", "instance:proxy_unverified_count")
+        assert hass.states.get(proxy).state == "on"
+        assert hass.states.get(target).state == "on"
+        assert hass.states.get(status).state == "200"
+        assert float(hass.states.get(duration).state) == 12.5
+        assert hass.states.get(reachable).state == "1"
+        assert hass.states.get(failed).state == "0"
+        assert hass.states.get(unverified).state == "0"
+
+        # Probe failures never fail the primary inventory or trigger an API read.
+        scan.return_value = {
+            3: HostObservation(
+                ProbeTarget.from_host(observed), HttpResult(False, 502, 22.0), True
+            )
+        }
+        api_calls = api.proxy_hosts.await_count
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert api.proxy_hosts.await_count == api_calls
+        assert entry.runtime_data.last_update_success
+        assert hass.states.get(proxy).state == "off"
+        assert hass.states.get(target).state == "on"
+        assert hass.states.get(status).state == "502"
+        assert hass.states.get(failed).state == "1"
+
+        # An inventory rename cannot expose old probe results for the new target.
+        api.proxy_hosts.return_value = (host(name="new.example.test"), host(9))
+        await refresh(hass, entry)
+        assert hass.states.get(proxy).state == STATE_UNKNOWN
+        assert hass.states.get(status).state == STATE_UNKNOWN
+        assert hass.states.get(reachable).state == "0"
+        assert hass.states.get(failed).state == "0"
+        assert hass.states.get(unverified).state == "2"
+        assert entity_id(
+            hass, entry, "binary_sensor", "proxy_host:9:proxy_http_reachable"
+        )
+
+        # A failed API update does not display stale reachability as current.
+        api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
+        await refresh(hass, entry)
+        assert hass.states.get(proxy).state == STATE_UNAVAILABLE
+        assert hass.states.get(reachable).state == STATE_UNAVAILABLE
+        api.proxy_hosts.side_effect = None
+
+        # Disabling probes via options keeps existing entities in the registry.
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            user_input={CONF_ACTIVE_PROBES: False, CONF_PROBE_INTERVAL: 45},
+        )
+        await hass.async_block_till_done()
+        assert entry.runtime_data.probes is None
+        assert er.async_get(hass).async_get(proxy) is not None
+        assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == original

@@ -21,6 +21,7 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
+from .probe_coordinator import ProbeCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
+        self.probes: ProbeCoordinator | None = None
 
     async def _read_scope(self) -> AccountScope | None:
         try:
