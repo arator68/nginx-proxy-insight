@@ -196,6 +196,11 @@
       "host_problem": {
         "name": "Confirmed outage"
       }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Maintenance mode"
+      }
     }
   },
   "options": {
@@ -251,6 +256,11 @@
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "The proxy host is currently unavailable."
     }
   }
 }

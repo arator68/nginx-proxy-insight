@@ -36,9 +36,9 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             always_update=True,
         )
         self.inventory = inventory
-        self.settings = inventory.monitoring
         self.history = ProbeHistory(inventory.hass, entry.entry_id)
         self._inventory_epoch = 0
+        self._policy_epochs: dict[int, int] = {}
         self.sample_generation = 0
         self._targets = self._current_targets()
         self.max_history_gap = (
@@ -56,12 +56,23 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
         )
 
     def _current_targets(self) -> dict[int, ProbeTarget]:
-        hosts = self.settings.monitored_hosts(self.inventory.data.hosts)
+        hosts = self.inventory.monitoring.monitored_hosts(self.inventory.data.hosts)
         return {
             host.id: target
             for host in hosts.values()
             if (target := ProbeTarget.from_host(host)) is not None
         }
+
+    @callback
+    def async_invalidate_host(self, host_id: int) -> None:
+        """Drop only the changed host's result, even during an in-flight scan."""
+        self._policy_epochs[host_id] = self._policy_epochs.get(host_id, 0) + 1
+        self._targets = self._current_targets()
+        self.history.interrupt_host(host_id)
+        if self.data and host_id in self.data:
+            self.data = {
+                key: value for key, value in self.data.items() if key != host_id
+            }
 
     @callback
     def _inventory_changed(self) -> None:
@@ -95,7 +106,10 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             return {}
         epoch = self._inventory_epoch
         try:
-            eligible = self.settings.monitored_hosts(self.inventory.data.hosts)
+            eligible = self.inventory.monitoring.monitored_hosts(
+                self.inventory.data.hosts
+            )
+            policy_epochs = {key: self._policy_epochs.get(key, 0) for key in eligible}
             observations = await self.runner.scan(eligible)
         except Exception:
             self.history.interrupt()
@@ -107,6 +121,7 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             key: observation
             for key, observation in observations.items()
             if key in eligible
+            and policy_epochs[key] == self._policy_epochs.get(key, 0)
             and current_observation(eligible[key], observations) is not None
         }
         self.history.record(

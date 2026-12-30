@@ -196,6 +196,11 @@
       "host_problem": {
         "name": "Bevestigde storing"
       }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Onderhoudsmodus"
+      }
     }
   },
   "options": {
@@ -251,6 +256,11 @@
     },
     "error": {
       "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "De proxyhost is momenteel niet beschikbaar."
     }
   }
 }

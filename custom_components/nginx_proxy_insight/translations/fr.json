@@ -196,6 +196,11 @@
       "host_problem": {
         "name": "Panne confirmée"
       }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Mode maintenance"
+      }
     }
   },
   "options": {
@@ -251,6 +256,11 @@
     },
     "error": {
       "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "L’hôte proxy est actuellement indisponible."
     }
   }
 }

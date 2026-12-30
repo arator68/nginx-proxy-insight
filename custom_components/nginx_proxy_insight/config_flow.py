@@ -34,11 +34,11 @@ from .models import InvalidResponse
 from .monitoring import (
     CONF_FAILURE_COUNT,
     CONF_HOST_MONITORING,
-    CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
     DEFAULT_FAILURE_COUNT,
     MAX_FAILURE_COUNT,
     MonitoringSettings,
+    with_host_options,
 )
 
 
@@ -308,18 +308,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 CONF_SLOW_RESPONSE_MS: int(user_input[CONF_SLOW_RESPONSE_MS]),
                 CONF_FAILURE_COUNT: int(user_input[CONF_FAILURE_COUNT]),
             }
-            overrides = dict(settings.overrides)
-            if override == {
-                CONF_HOST_MONITORING: True,
-                CONF_MAINTENANCE: False,
-                CONF_SLOW_RESPONSE_MS: -1,
-                CONF_FAILURE_COUNT: 0,
-            }:
-                overrides.pop(str(host.id), None)
-            else:
-                overrides[str(host.id)] = override
             return self.async_create_entry(
-                title="", data={**options, CONF_HOST_SETTINGS: overrides}
+                title="", data=with_host_options(options, host.id, override)
             )
         defaults = settings.host_form(host.id)
         return self.async_show_form(

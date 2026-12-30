@@ -92,6 +92,12 @@ class ProbeHistory:
             record.interrupt()
 
     @callback
+    def interrupt_host(self, host_id: int) -> None:
+        """Break only this host's measurement continuity on a policy change."""
+        if (record := self.records.get(host_id)) is not None:
+            record.interrupt()
+
+    @callback
     def inventory_changed(self, hosts: Mapping[int, ProxyHost]) -> None:
         """Break continuity immediately if a target changes or disappears."""
         for key, record in self.records.items():

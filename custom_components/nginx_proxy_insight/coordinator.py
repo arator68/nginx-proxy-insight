@@ -7,9 +7,10 @@ from types import MappingProxyType
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AuthenticationFailed, NpmApi, NpmError
@@ -22,7 +23,12 @@ from .const import (
 )
 from .health_store import HealthTracker
 from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
-from .monitoring import MonitoringSettings
+from .monitoring import (
+    CONF_MAINTENANCE,
+    MonitoringSettings,
+    monitoring_signal,
+    with_host_options,
+)
 from .probe_coordinator import ProbeCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,6 +84,32 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
+
+    @callback
+    def async_set_maintenance(
+        self, entry: ConfigEntry, host_id: int, enabled: bool
+    ) -> None:
+        """Persist a local policy change without an API write or entry reload."""
+        if not self.last_update_success or host_id not in self.data.hosts:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="host_unavailable"
+            )
+        settings = MonitoringSettings.from_options(entry.options)
+        override = settings.host_form(host_id)
+        if override[CONF_MAINTENANCE] is enabled:
+            return
+
+        override[CONF_MAINTENANCE] = enabled
+        options = with_host_options(entry.options, host_id, override)
+        self.hass.config_entries.async_update_entry(entry, options=options)
+        self.monitoring = MonitoringSettings.from_options(entry.options)
+
+        # Invalidate only this host, even if a probe round is in progress.
+        # This is not a new inventory observation or a fresh probe sample.
+        if self.probes is not None:
+            self.probes.async_invalidate_host(host_id)
+        self.health_tracker.async_monitoring_changed()
+        async_dispatcher_send(self.hass, monitoring_signal(entry.entry_id))
 
     async def _read_scope(self) -> AccountScope | None:
         try:

@@ -102,3 +102,18 @@ class MonitoringSettings:
                 raw.get(CONF_FAILURE_COUNT), 0, MAX_FAILURE_COUNT, INHERIT_FAILURE_COUNT
             ),
         }
+
+
+def with_host_options(options: Mapping, host_id: int, override: dict) -> dict:
+    """Replace one canonical host policy without changing other options."""
+    overrides = dict(MonitoringSettings.from_options(options).overrides)
+    if override == MonitoringSettings().host_form(host_id):
+        overrides.pop(str(host_id), None)
+    else:
+        overrides[str(host_id)] = override
+    return {**options, CONF_HOST_SETTINGS: overrides}
+
+
+def monitoring_signal(entry_id: str) -> str:
+    """Notify only this entry's entities of a local policy change."""
+    return f"nginx_proxy_insight_monitoring_{entry_id}"

@@ -196,6 +196,11 @@
       "host_problem": {
         "name": "Bestätigter Ausfall"
       }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Wartungsmodus"
+      }
     }
   },
   "options": {
@@ -251,6 +256,11 @@
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "Der Proxy-Host ist derzeit nicht verfügbar."
     }
   }
 }

@@ -70,6 +70,8 @@ def test_native_translation_key_parity():
                 assert set(description.options) == set(
                     sensors[description.key]["state"]
                 )
+        assert set(translated["entity"]["switch"]) == {"maintenance"}
+        assert translated["entity"]["switch"]["maintenance"]["name"]
         assert set(translated["entity"]["binary_sensor"]) == {
             "enabled",
             "nginx_online",

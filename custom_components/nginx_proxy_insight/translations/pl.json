@@ -196,6 +196,11 @@
       "host_problem": {
         "name": "Potwierdzona awaria"
       }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Tryb konserwacji"
+      }
     }
   },
   "options": {
@@ -251,6 +256,11 @@
     },
     "error": {
       "host_unavailable": "Wybrany host proxy nie jest już dostępny."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "Host proxy jest obecnie niedostępny."
     }
   }
 }
