@@ -79,13 +79,23 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             "certificate_id": 0,
         }
         self.redirect_control_payload = {
-            "id": 4, "enabled": True,
-            "created_on": "2026-01-01 10:00:00", "modified_on": "2026-01-01 10:00:00",
-            "owner_user_id": 1, "domain_names": ["redirect.example.test"],
-            "forward_domain_name": "destination.example.test", "forward_http_code": 301,
-            "forward_scheme": "http", "preserve_path": True, "certificate_id": 0,
-            "ssl_forced": False, "hsts_enabled": False, "hsts_subdomains": False,
-            "http2_support": False, "block_exploits": False, "advanced_config": "",
+            "id": 4,
+            "enabled": True,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:00:00",
+            "owner_user_id": 1,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test",
+            "forward_http_code": 301,
+            "forward_scheme": "http",
+            "preserve_path": True,
+            "certificate_id": 0,
+            "ssl_forced": False,
+            "hsts_enabled": False,
+            "hsts_subdomains": False,
+            "http2_support": False,
+            "block_exploits": False,
+            "advanced_config": "",
         }
         app = web.Application()
         app.router.add_get("/api/", self._health)
@@ -96,7 +106,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         app.router.add_get("/api/nginx/proxy-hosts/4", self._control_read)
         app.router.add_get("/api/nginx/redirection-hosts/4", self._control_read)
         app.router.add_post("/api/nginx/proxy-hosts/4/{action}", self._control_write)
-        app.router.add_post("/api/nginx/redirection-hosts/4/{action}", self._control_write)
+        app.router.add_post(
+            "/api/nginx/redirection-hosts/4/{action}", self._control_write
+        )
         app.router.add_get("/api/nginx/certificates", self._certificates)
         app.router.add_get("/api/users/me", self._account_scope)
         self.server = TestServer(app)
@@ -192,7 +204,11 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
 
     async def _control_read(self, request):
         self._record(request)
-        payload = self.redirect_control_payload if "/redirection-hosts/" in request.path else self.control_payload
+        payload = (
+            self.redirect_control_payload
+            if "/redirection-hosts/" in request.path
+            else self.control_payload
+        )
         return web.json_response(payload)
 
     async def _control_write(self, request):
@@ -200,7 +216,11 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await request.read(), b"")
         if self.control_status != 200:
             return web.Response(status=self.control_status)
-        payload = self.redirect_control_payload if "/redirection-hosts/" in request.path else self.control_payload
+        payload = (
+            self.redirect_control_payload
+            if "/redirection-hosts/" in request.path
+            else self.control_payload
+        )
         payload["enabled"] = request.match_info["action"] == "enable"
         return web.json_response(self.control_ack)
 
@@ -215,7 +235,11 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await self.client.redirection_host_control(4)).host.enabled)
         self.assertEqual(
             [path for method, path, _ in self.calls if method == "POST"],
-            ["/api/tokens", "/api/nginx/redirection-hosts/4/disable", "/api/nginx/redirection-hosts/4/enable"],
+            [
+                "/api/tokens",
+                "/api/nginx/redirection-hosts/4/disable",
+                "/api/nginx/redirection-hosts/4/enable",
+            ],
         )
 
     async def test_redirection_control_rejects_bad_ack_identity_and_auth(self):

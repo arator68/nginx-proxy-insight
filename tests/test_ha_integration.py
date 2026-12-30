@@ -1545,21 +1545,35 @@ async def test_redirection_independent_active_observations(hass, entry, api):
         assert entry.runtime_data.last_update_success
 
 
-
 def redirection(host_id=3, *, enabled=True, domain="redirect.example.test"):
-    return RedirectionHost.from_json({
-        "id": host_id, "domain_names": [domain], "forward_domain_name": "target.example.test",
-        "forward_http_code": 301, "forward_scheme": "http", "preserve_path": True,
-        "certificate_id": 0, "enabled": enabled, "meta": {"nginx_online": True},
-    })
+    return RedirectionHost.from_json(
+        {
+            "id": host_id,
+            "domain_names": [domain],
+            "forward_domain_name": "target.example.test",
+            "forward_http_code": 301,
+            "forward_scheme": "http",
+            "preserve_path": True,
+            "certificate_id": 0,
+            "enabled": enabled,
+            "meta": {"nginx_online": True},
+        }
+    )
 
 
 @pytest.mark.asyncio
 async def test_redirection_local_maintenance_isolated_and_inflight(hass, entry, api):
     first, second = redirection(), redirection(4, domain="second.example.test")
     api.redirection_hosts.return_value = (first, second)
-    hass.config_entries.async_update_entry(entry, options={CONF_REDIRECTION_PROBES: True})
-    results = {item.id: RedirectionObservation(RedirectionTarget.from_host(item), True, 301, 10.1) for item in (first, second)}
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_REDIRECTION_PROBES: True}
+    )
+    results = {
+        item.id: RedirectionObservation(
+            RedirectionTarget.from_host(item), True, 301, 10.1
+        )
+        for item in (first, second)
+    }
     started, release = asyncio.Event(), asyncio.Event()
 
     async def normal_scan(targets):
@@ -1570,13 +1584,23 @@ async def test_redirection_local_maintenance_isolated_and_inflight(hass, entry, 
         await release.wait()
         return await normal_scan(targets)
 
-    with patch("custom_components.nginx_proxy_insight.redirection_coordinator.RedirectionRunner.scan", new_callable=AsyncMock, side_effect=normal_scan) as scan:
+    with patch(
+        "custom_components.nginx_proxy_insight.redirection_coordinator.RedirectionRunner.scan",
+        new_callable=AsyncMock,
+        side_effect=normal_scan,
+    ) as scan:
         await setup_entry(hass, entry)
         switch = entity_id(hass, entry, "switch", "redirection_host:3:maintenance")
         proxy_switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
-        other = entity_id(hass, entry, "binary_sensor", "redirection_host:4:redirection_matches")
-        raw = entity_id(hass, entry, "binary_sensor", "redirection_host:3:redirection_matches")
-        count = entity_id(hass, entry, "sensor", "instance:redirection_maintenance_count")
+        other = entity_id(
+            hass, entry, "binary_sensor", "redirection_host:4:redirection_matches"
+        )
+        raw = entity_id(
+            hass, entry, "binary_sensor", "redirection_host:3:redirection_matches"
+        )
+        count = entity_id(
+            hass, entry, "sensor", "instance:redirection_maintenance_count"
+        )
         overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
         coordinator = entry.runtime_data
         probes = coordinator.redirection_probes
@@ -1626,16 +1650,26 @@ async def test_redirection_maintenance_options_no_probes(hass, entry, api):
     await set_maintenance(hass, switch, True)
     assert hass.states.get(count).state == "1"
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input={"next_step_id": "select_redirection_host"})
-    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input={"host_id": "3"})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "select_redirection_host"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"host_id": "3"}
+    )
     assert result["step_id"] == "redirection_host_settings"
     defaults = result["data_schema"]({})
     assert defaults[CONF_MAINTENANCE] is True
     assert defaults[CONF_MAINTENANCE_NPM] is False
-    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input={CONF_MAINTENANCE: True, CONF_MAINTENANCE_NPM: True})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_MAINTENANCE: True, CONF_MAINTENANCE_NPM: True},
+    )
     assert result["errors"]["base"] == "maintenance_coupling_locked"
     await set_maintenance(hass, switch, False)
-    result = await hass.config_entries.options.async_configure(result["flow_id"], user_input={CONF_MAINTENANCE: False, CONF_MAINTENANCE_NPM: True})
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_MAINTENANCE: False, CONF_MAINTENANCE_NPM: True},
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options[CONF_REDIRECTION_SETTINGS]["3"][CONF_MAINTENANCE_NPM] is True
@@ -1644,7 +1678,9 @@ async def test_redirection_maintenance_options_no_probes(hass, entry, api):
 
 
 def coupled_redirection(hass, entry, api, *, enabled=True):
-    hass.config_entries.async_update_entry(entry, options={CONF_REDIRECTION_SETTINGS: {"3": {CONF_MAINTENANCE_NPM: True}}})
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_REDIRECTION_SETTINGS: {"3": {CONF_MAINTENANCE_NPM: True}}}
+    )
     state = {"enabled": enabled, "revision": 0}
 
     def inventory():
@@ -1652,7 +1688,9 @@ def coupled_redirection(hass, entry, api, *, enabled=True):
 
     async def read(host_id):
         assert host_id == 3
-        return RedirectionHostControl(inventory(), "b" * 64, f"2026-01-01T00:00:{state['revision']:02d}")
+        return RedirectionHostControl(
+            inventory(), "b" * 64, f"2026-01-01T00:00:{state['revision']:02d}"
+        )
 
     async def write(host_id, enabled):
         assert host_id == 3
@@ -1668,7 +1706,9 @@ def coupled_redirection(hass, entry, api, *, enabled=True):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("enabled", [True, False])
-async def test_coupled_redirection_restores_only_owned_activation(hass, entry, api, enabled):
+async def test_coupled_redirection_restores_only_owned_activation(
+    hass, entry, api, enabled
+):
     state, _ = coupled_redirection(hass, entry, api, enabled=enabled)
     await setup_entry(hass, entry)
     switch = entity_id(hass, entry, "switch", "redirection_host:3:maintenance")
@@ -1693,7 +1733,9 @@ async def test_coupled_redirection_restores_only_owned_activation(hass, entry, a
 
 
 @pytest.mark.asyncio
-async def test_coupled_redirection_ambiguous_disable_and_revision_guard(hass, entry, api):
+async def test_coupled_redirection_ambiguous_disable_and_revision_guard(
+    hass, entry, api
+):
     state, write = coupled_redirection(hass, entry, api)
     await setup_entry(hass, entry)
     switch = entity_id(hass, entry, "switch", "redirection_host:3:maintenance")

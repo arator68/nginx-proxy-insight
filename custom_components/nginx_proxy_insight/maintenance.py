@@ -33,7 +33,9 @@ def maintenance_store(hass, entry_id):
 
 def redirection_maintenance_store(hass, entry_id):
     """Separate transaction journal; existing proxy journal is unchanged."""
-    return Store(hass, 1, f"{DOMAIN}.redirection_maintenance.{entry_id}", atomic_writes=True)
+    return Store(
+        hass, 1, f"{DOMAIN}.redirection_maintenance.{entry_id}", atomic_writes=True
+    )
 
 
 def _error(key):
@@ -152,7 +154,11 @@ class MaintenanceController:
         """Publish only actual API state, including unknown on failed readback."""
         coordinator = self.coordinator
         try:
-            read = (coordinator.api.redirection_host_control if self.redirection else coordinator.api.proxy_host_control)
+            read = (
+                coordinator.api.redirection_host_control
+                if self.redirection
+                else coordinator.api.proxy_host_control
+            )
             state = await read(host_id)
         except (NpmError, InvalidResponse) as err:
             previous = self.hosts.get(host_id)
@@ -164,12 +170,18 @@ class MaintenanceController:
         self.publish(host_id, state.host)
         return state
 
-    async def _write(self, host_id, enabled, identity) -> ProxyHostControl | RedirectionHostControl:
+    async def _write(
+        self, host_id, enabled, identity
+    ) -> ProxyHostControl | RedirectionHostControl:
         """Do not retry failed writes, even when the API outcome is ambiguous."""
         error = None
         try:
             api = self.coordinator.api
-            write = api.set_redirection_enabled if self.redirection else api.set_proxy_enabled
+            write = (
+                api.set_redirection_enabled
+                if self.redirection
+                else api.set_proxy_enabled
+            )
             await write(host_id, enabled)
         except (NpmError, InvalidResponse) as err:
             error = err

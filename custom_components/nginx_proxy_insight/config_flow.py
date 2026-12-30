@@ -196,7 +196,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         """Keep global and per-host controls separate."""
         return self.async_show_menu(
-            step_id="init", menu_options=["global_settings", "select_host", "select_redirection_host"]
+            step_id="init",
+            menu_options=["global_settings", "select_host", "select_redirection_host"],
         )
 
     @staticmethod
@@ -371,7 +372,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             ),
         )
 
-
     def _redirections(self):
         coordinator = getattr(self.config_entry, "runtime_data", None)
         if coordinator is None or not coordinator.last_update_success:
@@ -385,22 +385,33 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             return self.async_abort(reason="no_current_redirections")
         errors = {}
         if user_input is not None:
-            selected = {str(host_id): host_id for host_id in hosts}.get(user_input["host_id"])
+            selected = {str(host_id): host_id for host_id in hosts}.get(
+                user_input["host_id"]
+            )
             if selected is not None:
                 self._redirection_id = selected
                 return await self.async_step_redirection_host_settings()
             errors["base"] = "redirection_host_unavailable"
         choices = [
-            selector.SelectOptionDict(value=str(host.id), label=f"{redirection_name(host)} (#{host.id})")
-            for host in sorted(hosts.values(), key=lambda item: (redirection_name(item).casefold(), item.id))
+            selector.SelectOptionDict(
+                value=str(host.id), label=f"{redirection_name(host)} (#{host.id})"
+            )
+            for host in sorted(
+                hosts.values(),
+                key=lambda item: (redirection_name(item).casefold(), item.id),
+            )
         ]
         return self.async_show_form(
             step_id="select_redirection_host",
-            data_schema=vol.Schema({
-                vol.Required("host_id"): selector.SelectSelector(selector.SelectSelectorConfig(
-                    options=choices, mode=selector.SelectSelectorMode.DROPDOWN
-                ))
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required("host_id"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=choices, mode=selector.SelectSelectorMode.DROPDOWN
+                        )
+                    )
+                }
+            ),
             errors=errors,
         )
 
@@ -418,20 +429,34 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         if user_input is not None:
             if coordinator.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
-            policy = RedirectionPolicy(user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM])
+            policy = RedirectionPolicy(
+                user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM]
+            )
             journaled = host.id in controller.records
-            if (defaults.maintenance_npm or policy.maintenance_npm or journaled) and defaults.maintenance != policy.maintenance:
+            if (
+                defaults.maintenance_npm or policy.maintenance_npm or journaled
+            ) and defaults.maintenance != policy.maintenance:
                 errors["base"] = "use_maintenance_switch"
-            elif (defaults.maintenance or journaled) and defaults.maintenance_npm != policy.maintenance_npm:
+            elif (
+                defaults.maintenance or journaled
+            ) and defaults.maintenance_npm != policy.maintenance_npm:
                 errors["base"] = "maintenance_coupling_locked"
             else:
-                return self.async_create_entry(title="", data=with_redirection_options(options, host.id, policy))
+                return self.async_create_entry(
+                    title="", data=with_redirection_options(options, host.id, policy)
+                )
         return self.async_show_form(
             step_id="redirection_host_settings",
             description_placeholders={"host": redirection_name(host)},
             errors=errors,
-            data_schema=vol.Schema({
-                vol.Required(CONF_MAINTENANCE, default=defaults.maintenance): selector.BooleanSelector(),
-                vol.Required(CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm): selector.BooleanSelector(),
-            }),
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_MAINTENANCE, default=defaults.maintenance
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm
+                    ): selector.BooleanSelector(),
+                }
+            ),
         )

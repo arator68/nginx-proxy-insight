@@ -41,7 +41,9 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             ),
             can_probe=lambda key, target: self._targets.get(key) == target,
         )
-        entry.async_on_unload(inventory.async_add_listener(self.async_inventory_changed))
+        entry.async_on_unload(
+            inventory.async_add_listener(self.async_inventory_changed)
+        )
 
     def _current_targets(self) -> dict[int, RedirectionTarget]:
         if not self.inventory.last_update_success:
@@ -81,7 +83,9 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             return {}
         current = self._current_targets()
         return {
-            key: result for key, result in results.items()
-            if key in targets and result.target == targets[key] == current.get(key)
+            key: result
+            for key, result in results.items()
+            if key in targets
+            and result.target == targets[key] == current.get(key)
             and generations.get(key, 0) == self._generations.get(key, 0)
         }

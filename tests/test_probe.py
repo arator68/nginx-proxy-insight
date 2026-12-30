@@ -149,8 +149,12 @@ class TestTargets(unittest.TestCase):
 
     def test_maintenance_excludes_paused_redirections_without_changing_inventory(self):
         record = redirect_host()
-        observation = RedirectionObservation(RedirectionTarget.from_host(record), False, 502, 5.2)
-        view = redirection_view({1:record}, {1:observation}, probes_enabled=True, maintenance={1})
+        observation = RedirectionObservation(
+            RedirectionTarget.from_host(record), False, 502, 5.2
+        )
+        view = redirection_view(
+            {1: record}, {1: observation}, probes_enabled=True, maintenance={1}
+        )
         counts = view["counts"]
         self.assertEqual(counts["redirection_enabled_count"], 1)
         self.assertEqual(counts["redirection_online_count"], 1)
@@ -160,7 +164,10 @@ class TestTargets(unittest.TestCase):
         self.assertTrue(view["hosts"][0]["maintenance"])
         self.assertIsNone(view["hosts"][0]["matches"])
         self.assertIsNone(view["hosts"][0]["response_ms"])
-        self.assertEqual(redirection_counts({1:record}, None, {1})["redirection_maintenance_count"], 1)
+        self.assertEqual(
+            redirection_counts({1: record}, None, {1})["redirection_maintenance_count"],
+            1,
+        )
 
     def test_stale_results_rejected_only_for_changed_targets(self):
         original = host()

@@ -109,6 +109,9 @@ def test_native_translation_key_parity():
             "maintenance",
             "maintenance_npm",
         }
-        assert set(translated["options"]["step"]["redirection_host_settings"]["data"]) == {
-            "maintenance", "maintenance_npm",
+        assert set(
+            translated["options"]["step"]["redirection_host_settings"]["data"]
+        ) == {
+            "maintenance",
+            "maintenance_npm",
         }

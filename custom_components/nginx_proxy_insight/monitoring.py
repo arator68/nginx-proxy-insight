@@ -142,7 +142,9 @@ class RedirectionPolicy:
         )
 
 
-def with_redirection_options(options: Mapping, host_id: int, policy: RedirectionPolicy) -> dict:
+def with_redirection_options(
+    options: Mapping, host_id: int, policy: RedirectionPolicy
+) -> dict:
     """Replace only one redirection policy; never reuse proxy host IDs."""
     raw = options.get(CONF_REDIRECTION_SETTINGS)
     overrides = dict(raw) if isinstance(raw, Mapping) else {}

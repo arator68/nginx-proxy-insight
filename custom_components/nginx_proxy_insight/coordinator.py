@@ -99,7 +99,9 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
         self.maintenance = MaintenanceController(self, entry)
-        self.redirection_maintenance = MaintenanceController(self, entry, redirection=True)
+        self.redirection_maintenance = MaintenanceController(
+            self, entry, redirection=True
+        )
 
     @callback
     def persist_local_maintenance(self, host_id: int, enabled: bool) -> None:
@@ -142,7 +144,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
     def redirection_maintenance_ids(self) -> frozenset[int]:
         """Current paused redirections, independent of proxy-host policies."""
         return frozenset(
-            host_id for host_id in (self.data.redirections or {})
+            host_id
+            for host_id in (self.data.redirections or {})
             if self.redirection_maintenance.policy(host_id).maintenance
         )
 
@@ -168,11 +171,15 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         if observed is not None and self.data.redirections is not None:
             self.data = replace(
                 self.data,
-                redirections=MappingProxyType({**self.data.redirections, host_id: observed}),
+                redirections=MappingProxyType(
+                    {**self.data.redirections, host_id: observed}
+                ),
             )
         if self.redirection_probes is not None:
             self.redirection_probes.async_inventory_changed()
-        async_dispatcher_send(self.hass, monitoring_signal(self.redirection_maintenance.entry.entry_id))
+        async_dispatcher_send(
+            self.hass, monitoring_signal(self.redirection_maintenance.entry.entry_id)
+        )
 
     async def _read_scope(self) -> AccountScope | None:
         try:

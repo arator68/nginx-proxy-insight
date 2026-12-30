@@ -264,18 +264,34 @@ class RedirectionHostControl:
 
         flags = tuple(
             optional_boolean(data.get(key))
-            for key in ("ssl_forced", "hsts_enabled", "hsts_subdomains", "http2_support", "block_exploits")
+            for key in (
+                "ssl_forced",
+                "hsts_enabled",
+                "hsts_subdomains",
+                "http2_support",
+                "block_exploits",
+            )
         )
         advanced = data.get("advanced_config")
         if None in flags or not isinstance(advanced, str):
             raise InvalidResponse("Incomplete redirection configuration")
         identity = sha256(
-            repr((
-                "redirection_host", host.id, revision_value("created_on"),
-                integer(data.get("owner_user_id"), 1), host.domain_names,
-                host.forward_domain_name, host.forward_scheme, host.forward_http_code,
-                host.preserve_path, host.certificate_id, flags, advanced,
-            )).encode()
+            repr(
+                (
+                    "redirection_host",
+                    host.id,
+                    revision_value("created_on"),
+                    integer(data.get("owner_user_id"), 1),
+                    host.domain_names,
+                    host.forward_domain_name,
+                    host.forward_scheme,
+                    host.forward_http_code,
+                    host.preserve_path,
+                    host.certificate_id,
+                    flags,
+                    advanced,
+                )
+            ).encode()
         ).hexdigest()
         return cls(host, identity, revision_value("modified_on"))
 

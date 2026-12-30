@@ -64,7 +64,10 @@ class RedirectionEntity(NpmEntity):
     @property
     def observation(self) -> RedirectionObservation | None:
         record = self.resource
-        if not isinstance(record, RedirectionHost) or record.id in self.coordinator.redirection_maintenance_ids:
+        if (
+            not isinstance(record, RedirectionHost)
+            or record.id in self.coordinator.redirection_maintenance_ids
+        ):
             return None
         return current_redirection(record, self.observations or {})
 
@@ -85,7 +88,9 @@ class RedirectionCountSensor(RedirectionEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         return redirection_counts(
-            self.coordinator.data.redirections, self.observations, self.coordinator.redirection_maintenance_ids
+            self.coordinator.data.redirections,
+            self.observations,
+            self.coordinator.redirection_maintenance_ids,
         )[self.entity_description.key]
 
 

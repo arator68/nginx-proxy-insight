@@ -174,7 +174,9 @@ class NpmApi:
             token = await self._ensure_token()
             try:
                 result = await self._request(
-                    "POST", f"/api/nginx/redirection-hosts/{host_id}/{action}", token=token
+                    "POST",
+                    f"/api/nginx/redirection-hosts/{host_id}/{action}",
+                    token=token,
                 )
             except AuthenticationFailed:
                 self._token = None

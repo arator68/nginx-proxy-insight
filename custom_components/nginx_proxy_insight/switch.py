@@ -30,7 +30,9 @@ class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
 
     _attr_icon = "mdi:wrench"
 
-    def __init__(self, entry: NpmConfigEntry, resource_id: int, kind: str = "proxy_host") -> None:
+    def __init__(
+        self, entry: NpmConfigEntry, resource_id: int, kind: str = "proxy_host"
+    ) -> None:
         super().__init__(entry, "maintenance", kind, resource_id)
 
     @property
