@@ -2,7 +2,7 @@
 
 Independent Home Assistant integration for read-only monitoring of Nginx Proxy Manager.
 
-**Development test only.** No stable release or HACS listing has been published. The first installable development package is built by validation; test on a non-production Home Assistant instance before relying on it.
+**Development test only.** No stable release or HACS listing has been published. Development packages are built by validation; explicitly requested pre-releases are published only after CI passes. Test on a non-production Home Assistant instance before relying on it.
 
 ## Features
 
@@ -19,6 +19,8 @@ NPM's reported nginx configuration state does **not** prove that an upstream ser
 ## Setup
 
 Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; real NPM testing is still required.
+
+For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` as a custom integration repository and select the development pre-release, if available. A Marketplace catalog listing is not required. If the first repository registration does not accept a pre-release-only repository, use the manual test package until repository registration is resolved.
 
 For manual testing, extract the validated workflow artifact's `nginx_proxy_insight.zip` into `custom_components/nginx_proxy_insight`, restart HA, then add Nginx Proxy Insight under Devices & services.
 

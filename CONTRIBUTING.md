@@ -12,3 +12,5 @@
 - Use synthetic fixtures; do not commit private network details or use live credentials in CI.
 - Add English and German native Home Assistant translations together with the corresponding UI and entity features. Keep stable internal state values language-independent.
 - Test on a real Home Assistant instance before preparing a candidate for release.
+
+- Development pre-releases require an explicit request: either the maintainer-approved `[publish-dev]` marker in the push's head commit message, or the `publish_prerelease` workflow dispatch input. Never publish from PR events or `main`; both validation jobs must succeed. Increase `manifest.json` to a new `X.Y.Z-dev.N` version before requesting the next pre-release. The released ZIP is the artifact from that same successful validation run. Tags and releases are immutable.
