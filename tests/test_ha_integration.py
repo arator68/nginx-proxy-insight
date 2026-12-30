@@ -272,6 +272,41 @@ async def test_missing_and_failed_inventory_are_not_deleted(hass, entry, api):
 
 
 @pytest.mark.asyncio
+async def test_nginx_online_count_requires_enabled_and_positive_status(
+    hass, entry, api
+):
+    """The native sensor and card share an authoritative three-state count."""
+    await setup_entry(hass, entry)
+    count = entity_id(hass, entry, "sensor", "instance:nginx_online_count")
+    overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    raw = entity_id(hass, entry, "binary_sensor", "proxy_host:3:nginx_online")
+    for enabled, online, total in (
+        (True, True, 2),
+        (True, False, 1),
+        (True, None, None),
+        (False, True, 1),
+        (False, False, 1),
+        (False, None, 1),
+        (None, True, None),
+        (None, False, 1),
+        (None, None, None),
+    ):
+        api.proxy_hosts.return_value = (host(enabled=enabled, online=online), host(4))
+        await refresh(hass, entry)
+        assert hass.states.get(count).state == (
+            STATE_UNKNOWN if total is None else str(total)
+        )
+        view = hass.states.get(overview).attributes["overview"]
+        assert view["counts"]["nginx_online_count"] == total
+        assert view["hosts"][0]["nginx_online"] is online
+        assert hass.states.get(raw).state == {
+            True: STATE_ON,
+            False: STATE_OFF,
+            None: STATE_UNKNOWN,
+        }[online]
+
+
+@pytest.mark.asyncio
 async def test_certificate_failure_is_independent(hass, entry, api):
     await setup_entry(hass, entry)
     count = entity_id(hass, entry, "sensor", "instance:proxy_host_count")
@@ -1226,7 +1261,8 @@ def coupled_npm(hass, entry, api, *, enabled=True):
     state = {"enabled": enabled, "revision": 0}
 
     def inventory():
-        return host(enabled=state["enabled"], online=state["enabled"])
+        # Real NPM 2.17.1 can retain meta.nginx_online=true even when disabled.
+        return host(enabled=state["enabled"], online=True)
 
     async def read(host_id):
         assert host_id == 3
@@ -1254,6 +1290,9 @@ async def test_coupled_maintenance_real_sensor_and_reload(hass, entry, api):
     enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
     health = entity_id(hass, entry, "sensor", "proxy_host:3:host_health")
     overall = entity_id(hass, entry, "sensor", "instance:network_health")
+    count = entity_id(hass, entry, "sensor", "instance:nginx_online_count")
+    overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    assert hass.states.get(count).state == "1"
     api.set_proxy_enabled.assert_not_awaited()
     await set_maintenance(hass, switch, True)
     await hass.async_block_till_done()
@@ -1263,6 +1302,10 @@ async def test_coupled_maintenance_real_sensor_and_reload(hass, entry, api):
     assert hass.states.get(health).state == "maintenance"
     assert hass.states.get(overall).attributes["maintenance_hosts"] == 1
     assert hass.states.get(overall).attributes["disabled_hosts"] == 0
+    assert hass.states.get(count).state == "0"
+    view = hass.states.get(overview).attributes["overview"]
+    assert view["counts"]["nginx_online_count"] == 0
+    assert view["hosts"][0]["nginx_online"] is True
     api.set_proxy_enabled.assert_awaited_once_with(3, False)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
@@ -1274,6 +1317,9 @@ async def test_coupled_maintenance_real_sensor_and_reload(hass, entry, api):
     assert state["enabled"] is True
     assert hass.states.get(enabled).state == STATE_ON
     assert hass.states.get(switch).state == STATE_OFF
+    assert hass.states.get(count).state == "1"
+    view = hass.states.get(overview).attributes["overview"]
+    assert view["counts"]["nginx_online_count"] == 1
     assert api.set_proxy_enabled.await_count == 2
     api.set_proxy_enabled.assert_awaited_with(3, True)
 

@@ -19,11 +19,17 @@ def enabled_count(snapshot: "Snapshot", enabled: bool) -> int | None:
 
 
 def nginx_count(snapshot: "Snapshot") -> int | None:
-    """Count reported NPM configuration state, not measured reachability."""
-    hosts = snapshot.hosts.values()
-    if any(host.nginx_online is None for host in hosts):
-        return None
-    return sum(host.nginx_online is True for host in hosts)
+    """Count enabled hosts with positive NPM configuration status."""
+    count = 0
+    for host in snapshot.hosts.values():
+        # NPM can retain a positive nginx_online flag after disabling a host.
+        # Either explicit negative flag is enough to exclude it from the count.
+        if host.enabled is False or host.nginx_online is False:
+            continue
+        if host.enabled is None or host.nginx_online is None:
+            return None
+        count += 1
+    return count
 
 
 def probe_counts(

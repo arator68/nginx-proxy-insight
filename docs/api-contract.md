@@ -21,7 +21,7 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 
 ## Data semantics
 
-- A proxy host's `enabled` is its configured state. `meta.nginx_online` is NPM-reported nginx configuration status, not proof of connectivity to the forwarded service.
+- A proxy host's `enabled` is its configured state. `meta.nginx_online` is NPM-reported nginx configuration status, not proof of connectivity to the forwarded service. NPM can retain that flag after deactivation. The shared online count includes only hosts with both flags true; either false excludes the host, and an unresolved possible online host makes the count unknown. The per-host configuration-status sensor retains the raw NPM flag.
 - Missing values remain unknown. A numeric certificate ID of zero is explicitly different from an absent ID.
 - Certificates only retain ID, name, domain list, provider and expiry. Raw certificate `meta`, private keys, DNS credentials and arbitrary NPM nginx error messages are not retained in models.
 - IDs come from NPM and are scoped by the Home Assistant config entry and resource type. Domain names and forwarding addresses may change without changing identity.

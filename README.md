@@ -9,7 +9,7 @@ Independent Home Assistant integration for monitoring of Nginx Proxy Manager (re
 - Native config flow, reauthentication and reconfiguration for the same NPM server.
 - API status/version, visible proxy host and certificate counts.
 - One device for each visible proxy host and SSL certificate, discovered automatically.
-- Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry.
+- Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry. The NPM online count includes only enabled hosts with a positive NPM configuration status.
 - Stable HA entity and device identities scoped to the config entry and resource ID.
 - Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
