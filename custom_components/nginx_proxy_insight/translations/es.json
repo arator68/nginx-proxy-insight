@@ -1,0 +1,169 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Nginx Proxy Insight",
+        "description": "Conecta una cuenta de NPM con permisos de lectura. La integración no modifica la configuración de los proxies.",
+        "data": {
+          "url": "URL del servidor NPM",
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña",
+          "allow_http": "Permitir explícitamente HTTP sin cifrar",
+          "monitor_certificates": "Supervisar certificados SSL",
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+        },
+        "data_description": {
+          "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
+          "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
+          "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticar NPM",
+        "description": "Introduce las credenciales actuales de la misma instancia de NPM.",
+        "data": {
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar NPM",
+        "description": "Cambia la cuenta o la supervisión de certificados. Añade una nueva integración para otro servidor.",
+        "data": {
+          "url": "URL del servidor NPM",
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña",
+          "allow_http": "Permitir explícitamente HTTP sin cifrar",
+          "monitor_certificates": "Supervisar certificados SSL",
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+        },
+        "data_description": {
+          "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
+          "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
+          "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "URL del servidor no válida. Usa HTTPS o permite explícitamente HTTP.",
+      "invalid_auth": "Credenciales no válidas.",
+      "insufficient_permissions": "Faltan los permisos de lectura necesarios.",
+      "cannot_connect": "No se puede conectar a NPM. Comprueba la URL y el certificado TLS.",
+      "invalid_response": "Respuesta inesperada de la API o NPM no está listo.",
+      "two_factor_required": "Esta cuenta requiere autenticación de dos factores. El inicio de sesión interactivo aún no es compatible.",
+      "different_server": "Añade otro servidor como nueva integración para conservar la identidad de los dispositivos."
+    },
+    "abort": {
+      "already_configured": "Esta instancia de NPM ya está configurada.",
+      "reauth_successful": "Reautenticación correcta.",
+      "reconfigure_successful": "Configuración actualizada."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "Estado de la API",
+        "state": {
+          "ok": "OK",
+          "other": "Otro estado"
+        }
+      },
+      "version": {
+        "name": "Versión"
+      },
+      "proxy_host_count": {
+        "name": "Hosts proxy visibles"
+      },
+      "enabled_host_count": {
+        "name": "Hosts proxy habilitados"
+      },
+      "disabled_host_count": {
+        "name": "Hosts proxy deshabilitados"
+      },
+      "nginx_online_count": {
+        "name": "Hosts proxy notificados como en línea por NPM"
+      },
+      "certificate_count": {
+        "name": "Certificados SSL visibles"
+      },
+      "primary_domain": {
+        "name": "Dominio principal"
+      },
+      "forward_host": {
+        "name": "Host de destino"
+      },
+      "forward_port": {
+        "name": "Puerto de destino"
+      },
+      "forward_scheme": {
+        "name": "Protocolo de reenvío",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "ID del certificado"
+      },
+      "provider": {
+        "name": "Proveedor del certificado"
+      },
+      "expires_on": {
+        "name": "Caducidad del certificado"
+      },
+      "proxy_http_status": {
+        "name": "Código de estado HTTP"
+      },
+      "proxy_response_time": {
+        "name": "Tiempo de respuesta HTTP"
+      },
+      "proxy_reachable_count": {
+        "name": "Hosts proxy accesibles por HTTP"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP inaccesible o error del servidor"
+      },
+      "proxy_unverified_count": {
+        "name": "Hosts proxy sin verificar"
+      },
+      "dashboard_overview": {
+        "name": "Resumen del panel",
+        "state": {
+          "ready": "Listo"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Habilitado"
+      },
+      "nginx_online": {
+        "name": "Estado de configuración nginx de NPM"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP accesible (sin error del servidor)"
+      },
+      "target_tcp_reachable": {
+        "name": "Puerto de destino accesible"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Supervisión de accesibilidad",
+        "description": "Las comprobaciones activas se realizan desde Home Assistant. Actívalas solo para destinos de confianza que administres.",
+        "data": {
+          "active_probes": "Comprobaciones activas de accesibilidad",
+          "probe_interval": "Intervalo de comprobación"
+        },
+        "data_description": {
+          "active_probes": "Solicitud HTTP HEAD al dominio principal y conexión TCP al puerto de destino. Sin autenticación ni redirecciones. Se verifican los certificados HTTPS.",
+          "probe_interval": "Segundos entre comprobaciones (30–3600)."
+        }
+      }
+    }
+  }
+}

@@ -18,7 +18,8 @@ from homeassistant.helpers.typing import StateType
 from .coordinator import NpmConfigEntry, Snapshot
 from .entity import NpmEntity, track_resources
 from .models import Certificate, ProxyHost
-from .probe import current_observation
+from .overview import enabled_count, nginx_count, probe_counts
+from .overview_sensor import NpmOverviewSensor
 from .probe_entity import NpmProbeEntity
 
 
@@ -34,19 +35,6 @@ class ResourceDescription(SensorEntityDescription):
     """Describe a value on one resource."""
 
     value: Callable[[ProxyHost | Certificate], StateType]
-
-
-def _enabled_count(snapshot: Snapshot, enabled: bool) -> int | None:
-    if any(host.enabled is None for host in snapshot.hosts.values()):
-        return None
-    return sum(host.enabled is enabled for host in snapshot.hosts.values())
-
-
-def _nginx_count(snapshot: Snapshot) -> int | None:
-    hosts = snapshot.hosts.values()
-    if any(host.nginx_online is None for host in hosts):
-        return None
-    return sum(host.nginx_online is True for host in hosts)
 
 
 INSTANCE_SENSORS = (
@@ -69,17 +57,17 @@ INSTANCE_SENSORS = (
     ),
     InstanceDescription(
         key="enabled_host_count",
-        value=lambda s: _enabled_count(s, True),
+        value=lambda s: enabled_count(s, True),
         state_class=SensorStateClass.MEASUREMENT,
     ),
     InstanceDescription(
         key="disabled_host_count",
-        value=lambda s: _enabled_count(s, False),
+        value=lambda s: enabled_count(s, False),
         state_class=SensorStateClass.MEASUREMENT,
     ),
     InstanceDescription(
         key="nginx_online_count",
-        value=_nginx_count,
+        value=nginx_count,
         state_class=SensorStateClass.MEASUREMENT,
     ),
 )
@@ -242,26 +230,16 @@ class NpmProbeCountSensor(NpmProbeEntity, SensorEntity):
         observations = self.coordinator.probes.data
         if observations is None:
             return None
-        expected = {
-            "proxy_reachable_count": True,
-            "proxy_unreachable_count": False,
-            "proxy_unverified_count": None,
-        }[self.entity_description.key]
-        count = 0
-        for host in self.coordinator.data.hosts.values():
-            if host.enabled is False:
-                continue
-            observation = current_observation(host, observations)
-            value = observation.http.reachable if observation else None
-            if value is expected:
-                count += 1
-        return count
+        return probe_counts(self.coordinator.data.hosts, observations)[
+            self.entity_description.key
+        ]
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: NpmConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up current and subsequently discovered sensors."""
+    async_add_entities([NpmOverviewSensor(entry)])
     descriptions = INSTANCE_SENSORS
     if entry.runtime_data.monitor_certificates:
         descriptions = (*descriptions, CERTIFICATE_COUNT)

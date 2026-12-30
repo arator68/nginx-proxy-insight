@@ -11,14 +11,14 @@ Independent Home Assistant integration for read-only monitoring of Nginx Proxy M
 - One device for each visible proxy host and SSL certificate, discovered automatically.
 - Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry.
 - Stable HA entity and device identities scoped to the config entry and resource ID.
-- Central polling every 60 seconds, native English and German translations and allowlisted diagnostics.
+- Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
 
 NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration does not change NPM configuration.
 
 ## Setup
 
-Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; initial installation and inventory reading were tested against this version; active monitoring requires deployment testing.
+Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; installation, inventory reading, active reachability and backend failure/recovery were tested against this version. Other server versions still require testing.
 
 For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` as a custom integration repository and select the development pre-release, if available. A Marketplace catalog listing is not required. If the first repository registration does not accept a pre-release-only repository, use the manual test package until repository registration is resolved.
 
@@ -61,3 +61,39 @@ you manage; checks originate from the Home Assistant network.
   20-second round budget. Large inventories rotate priority across rounds.
   Results are not used to modify NPM, infer inventory completeness or delete
   devices. Config changes invalidate earlier observations of changed targets.
+
+### Nginx Proxy Insight dashboard card
+
+The integration registers its read-only Lovelace card resource automatically in
+storage-managed dashboards. If your resources are managed manually (YAML), add
+`/nginx_proxy_insight/nginx-proxy-insight-card.js` as a JavaScript module.
+After updating, reload the browser frontend if needed. Add **Nginx Proxy Insight**
+in the dashboard card picker, or use:
+
+```yaml
+type: custom:nginx-proxy-insight-card
+show_hosts: true
+show_certificates: true
+appearance: home_assistant
+```
+
+With a single instance the card selects the dashboard overview sensor
+automatically. For multiple instances, select the desired sensor in the visual
+editor or set `entity` to its actual entity ID. Optional `title`,
+`show_hosts`, `show_certificates`, and `appearance` customize presentation.
+By default (`appearance: home_assistant` or omitted), the card inherits the
+active Home Assistant theme, including light/dark mode, card surface, border,
+typography, and semantic status colors. Theme changes apply via CSS without
+reloading or recalculating monitoring data. Select **Insight** in the visual
+editor (or set `appearance: insight`) to retain the original blue/turquoise
+gradient. The compact layout and host details are the same in both styles.
+Proxy hosts are initially collapsed; the summary displays HTTP reachability,
+status code and response time. Open a host to inspect all details. Expansion
+state is retained during live data updates, separately for each NPM instance.
+The card follows the Home Assistant user interface language (de, en, nl, it,
+fr, pl, es; fallback English), with localized dates and numbers. It shows only
+the backend's latest inventory and observations; it makes no requests to NPM.
+A diagnostic dashboard overview sensor exposes the allowlisted data via normal
+Home Assistant entity permissions. The detailed overview attribute is excluded
+from Recorder; the card does not store a second history. No existing entities
+are renamed or removed. Active checks remain opt-in; certificate monitoring follows the existing integration settings.
