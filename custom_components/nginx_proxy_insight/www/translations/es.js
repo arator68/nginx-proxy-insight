@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "No confirmado actualmente",
   "incident_since": "Primera observación",
   "incident_duration": "Duración observada estimada",
-  "health_threshold": "Umbral de respuesta lenta",
+  "health_threshold": "Umbral de respuesta predeterminado",
   "health_no_incidents": "No hay incidencias activas registradas.",
   "health_recent": "Incidencias recientes (30 días, máx. 50)",
   "health_duration_note": "La duración se estima entre comprobaciones válidas; se excluyen los intervalos sin observación.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Mostrar incidencias e historial",
   "incidents_title": "Incidencias",
   "no_sections": "Selecciona al menos una sección en el editor de tarjetas.",
-  "health_data_unavailable": "Datos de salud no disponibles."
+  "health_data_unavailable": "Datos de salud no disponibles.",
+  "health_failure_count": "comprobaciones para confirmar",
+  "host_monitoring_disabled": "Supervisión desactivada",
+  "host_maintenance": "Modo de mantenimiento",
+  "health_count_monitoring_disabled": "no supervisados",
+  "health_count_maintenance": "en mantenimiento",
+  "host_threshold": "Umbral de respuesta",
+  "host_failure_count": "Comprobaciones fallidas para confirmar"
 };

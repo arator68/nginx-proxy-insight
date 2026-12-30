@@ -1,7 +1,8 @@
 """Validated, explicitly allowlisted Nginx Proxy Manager API data."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
+from hashlib import sha256
 
 
 class InvalidResponse(Exception):
@@ -137,6 +138,58 @@ class ProxyHost:
             ),
             certificate_id=optional_integer(data.get("certificate_id"), 0),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ProxyHostControl:
+    """Fresh, strictly identified resource evidence for a maintenance action."""
+
+    host: ProxyHost
+    identity: str
+    revision: str
+
+    @classmethod
+    def from_json(cls, value: object) -> "ProxyHostControl":
+        data = object_value(value)
+        host = ProxyHost.from_json(data)
+        if host.enabled is None:
+            raise InvalidResponse("Proxy activation state is unknown")
+
+        def revision_value(key):
+            try:
+                value = datetime.fromisoformat(string(data.get(key)))
+            except ValueError:
+                raise InvalidResponse("Invalid proxy revision") from None
+            if value.tzinfo is not None:
+                value = value.astimezone(UTC)
+            return value.isoformat()
+
+        if (
+            not host.domain_names
+            or host.forward_host is None
+            or host.forward_port is None
+            or host.forward_scheme is None
+            or host.certificate_id is None
+        ):
+            raise InvalidResponse("Incomplete proxy configuration")
+        created = revision_value("created_on")
+        modified = revision_value("modified_on")
+        # The digest binds restoration to the same creation event and target.
+        # Neither the raw API payload nor private configuration is retained.
+        identity = sha256(
+            repr(
+                (
+                    host.id,
+                    created,
+                    host.domain_names,
+                    host.forward_host,
+                    host.forward_port,
+                    host.forward_scheme,
+                    host.certificate_id,
+                )
+            ).encode()
+        ).hexdigest()
+        return cls(host, identity, modified)
 
 
 @dataclass(frozen=True, slots=True)

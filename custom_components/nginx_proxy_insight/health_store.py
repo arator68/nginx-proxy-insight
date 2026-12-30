@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
-from .const import CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS, DOMAIN
+from .const import DOMAIN
 from .health import HealthMonitor
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,9 +26,6 @@ class HealthTracker:
         self.entry = entry
         self.monitor = HealthMonitor()
         self.store = health_store(coordinator.hass, entry.entry_id)
-        self.threshold = entry.options.get(
-            CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS
-        )
         self._closed = False
         self._pending = False
         self._generation = None
@@ -61,6 +58,11 @@ class HealthTracker:
         self._update(inventory_sample=False, probe_sample=fresh)
 
     @callback
+    def async_monitoring_changed(self) -> None:
+        """Recompute local health without counting another observation."""
+        self._update(inventory_sample=False, probe_sample=False)
+
+    @callback
     def _snapshot(self) -> dict:
         self._pending = False
         return self.monitor.dump()
@@ -78,7 +80,7 @@ class HealthTracker:
             ),
             (probes.data or {}) if probes and probes.last_update_success else {},
             probes_enabled=probes is not None,
-            threshold=self.threshold,
+            settings=self.coordinator.monitoring,
             now=int(time()),
             max_gap=probes.max_history_gap if probes is not None else 90,
             inventory_sample=inventory_sample,

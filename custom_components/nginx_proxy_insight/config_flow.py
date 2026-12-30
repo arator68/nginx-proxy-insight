@@ -29,7 +29,18 @@ from .const import (
     MIN_PROBE_INTERVAL,
 )
 from .coordinator import make_api, validate_access
+from .entity import proxy_name
 from .models import InvalidResponse
+from .monitoring import (
+    CONF_FAILURE_COUNT,
+    CONF_HOST_MONITORING,
+    CONF_MAINTENANCE,
+    CONF_MAINTENANCE_NPM,
+    DEFAULT_FAILURE_COUNT,
+    MAX_FAILURE_COUNT,
+    MonitoringSettings,
+    with_host_options,
+)
 
 
 class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -174,24 +185,52 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Set up optional active monitoring without changing credentials."""
+    """Configure local monitoring, preserving NPM credentials and identities."""
+
+    _host_id: int | None = None
 
     async def async_step_init(self, user_input=None):
-        """Configure the probe cadence independently of API polling."""
+        """Keep global and per-host controls separate."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["global_settings", "select_host"]
+        )
+
+    @staticmethod
+    def _number(minimum, maximum, unit=None):
+        config = {
+            "min": minimum,
+            "max": maximum,
+            "step": 1,
+            "mode": selector.NumberSelectorMode.BOX,
+        }
+        if unit is not None:
+            config["unit_of_measurement"] = unit
+        return selector.NumberSelector(selector.NumberSelectorConfig(**config))
+
+    async def async_step_global_settings(self, user_input=None):
+        """Configure defaults without discarding existing host overrides."""
         if user_input is not None:
+            coordinator = getattr(self.config_entry, "runtime_data", None)
+            if coordinator is not None and coordinator.maintenance.busy:
+                return self.async_abort(reason="maintenance_busy")
             return self.async_create_entry(
                 title="",
                 data={
+                    **self.config_entry.options,
                     CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
                     CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
                     CONF_SLOW_RESPONSE_MS: int(
                         user_input.get(CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS)
                     ),
+                    CONF_FAILURE_COUNT: int(
+                        user_input.get(CONF_FAILURE_COUNT, DEFAULT_FAILURE_COUNT)
+                    ),
                 },
             )
         options = self.config_entry.options
+        settings = MonitoringSettings.from_options(options)
         return self.async_show_form(
-            step_id="init",
+            step_id="global_settings",
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -203,29 +242,119 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                         default=options.get(
                             CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL
                         ),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=MIN_PROBE_INTERVAL,
-                            max=MAX_PROBE_INTERVAL,
-                            step=1,
-                            mode=selector.NumberSelectorMode.BOX,
-                            unit_of_measurement="s",
-                        )
-                    ),
+                    ): self._number(MIN_PROBE_INTERVAL, MAX_PROBE_INTERVAL, "s"),
                     vol.Required(
                         CONF_SLOW_RESPONSE_MS,
-                        default=options.get(
-                            CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS
-                        ),
-                    ): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=0,
-                            max=MAX_SLOW_RESPONSE_MS,
-                            step=1,
-                            mode=selector.NumberSelectorMode.BOX,
-                            unit_of_measurement="ms",
+                        default=settings.threshold,
+                    ): self._number(0, MAX_SLOW_RESPONSE_MS, "ms"),
+                    vol.Required(
+                        CONF_FAILURE_COUNT,
+                        default=settings.failure_count,
+                    ): self._number(1, MAX_FAILURE_COUNT),
+                }
+            ),
+        )
+
+    def _hosts(self):
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None or not coordinator.last_update_success:
+            return None
+        return coordinator.data.hosts
+
+    async def async_step_select_host(self, user_input=None):
+        """Choose a currently visible NPM resource by ID, not its name."""
+        hosts = self._hosts()
+        if not hosts:
+            return self.async_abort(reason="no_current_hosts")
+        errors = {}
+        if user_input is not None:
+            selected = {str(host_id): host_id for host_id in hosts}.get(
+                user_input["host_id"]
+            )
+            if selected is not None:
+                self._host_id = selected
+                return await self.async_step_host_settings()
+            errors["base"] = "host_unavailable"
+        choices = [
+            selector.SelectOptionDict(
+                value=str(host.id), label=f"{proxy_name(host)} (#{host.id})"
+            )
+            for host in sorted(
+                hosts.values(), key=lambda item: (proxy_name(item).casefold(), item.id)
+            )
+        ]
+        return self.async_show_form(
+            step_id="select_host",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("host_id"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=choices, mode=selector.SelectSelectorMode.DROPDOWN
                         )
-                    ),
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_host_settings(self, user_input=None):
+        """Set a host's policy; inheritance is explicit and persistent."""
+        hosts = self._hosts()
+        if hosts is None or self._host_id not in hosts:
+            return self.async_abort(reason="no_current_hosts")
+        host = hosts[self._host_id]
+        options = self.config_entry.options
+        settings = MonitoringSettings.from_options(options)
+        defaults = settings.host_form(host.id)
+        errors = {}
+        if user_input is not None:
+            controller = self.config_entry.runtime_data.maintenance
+            if controller.busy:
+                return self.async_abort(reason="maintenance_busy")
+            override = {
+                CONF_HOST_MONITORING: user_input[CONF_HOST_MONITORING],
+                CONF_MAINTENANCE: user_input[CONF_MAINTENANCE],
+                CONF_MAINTENANCE_NPM: user_input.get(
+                    CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
+                ),
+                CONF_SLOW_RESPONSE_MS: int(user_input[CONF_SLOW_RESPONSE_MS]),
+                CONF_FAILURE_COUNT: int(user_input[CONF_FAILURE_COUNT]),
+            }
+            coupled = defaults[CONF_MAINTENANCE_NPM] or override[CONF_MAINTENANCE_NPM]
+            journaled = host.id in controller.records
+            if (coupled or journaled) and (
+                defaults[CONF_MAINTENANCE] != override[CONF_MAINTENANCE]
+            ):
+                errors["base"] = "use_maintenance_switch"
+            elif (defaults[CONF_MAINTENANCE] or journaled) and (
+                defaults[CONF_MAINTENANCE_NPM] != override[CONF_MAINTENANCE_NPM]
+            ):
+                errors["base"] = "maintenance_coupling_locked"
+            else:
+                return self.async_create_entry(
+                    title="", data=with_host_options(options, host.id, override)
+                )
+        return self.async_show_form(
+            step_id="host_settings",
+            errors=errors,
+            description_placeholders={"host": proxy_name(host)},
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_HOST_MONITORING, default=defaults[CONF_HOST_MONITORING]
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_MAINTENANCE, default=defaults[CONF_MAINTENANCE]
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_MAINTENANCE_NPM, default=defaults[CONF_MAINTENANCE_NPM]
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_SLOW_RESPONSE_MS, default=defaults[CONF_SLOW_RESPONSE_MS]
+                    ): self._number(-1, MAX_SLOW_RESPONSE_MS, "ms"),
+                    vol.Required(
+                        CONF_FAILURE_COUNT, default=defaults[CONF_FAILURE_COUNT]
+                    ): self._number(0, MAX_FAILURE_COUNT),
                 }
             ),
         )

@@ -249,17 +249,20 @@ class NginxProxyInsightCard extends HTMLElement {
     const target = host.forward_host === null || host.forward_host === undefined
       ? this._t("unknown")
       : this._text(host.forward_host);
-    const http = this._tag(host.http_reachable, "reachable", "unreachable", "not_checked");
-    const tcp = this._tag(host.tcp_reachable, "reachable", "unreachable", "not_checked");
+    const pausedLabel = host.monitoring_mode === "maintenance" ? "host_maintenance"
+      : host.monitoring_mode === "monitoring_disabled" ? "host_monitoring_disabled" : null;
+    const pausedTag = pausedLabel ? `<span class="tag idle">${this._t(pausedLabel)}</span>` : null;
+    const http = pausedTag ?? this._tag(host.http_reachable, "reachable", "unreachable", "not_checked");
+    const tcp = pausedTag ?? this._tag(host.tcp_reachable, "reachable", "unreachable", "not_checked");
     const code = host.http_status === null || host.http_status === undefined ? "" : ` · ${this._number(host.http_status)}`;
     const measuredTime = typeof host.response_ms === "number" && Number.isFinite(host.response_ms);
     const time = measuredTime ? `${this._number(host.response_ms, 1)} ms` : this._t("unknown");
     const certificate = host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id);
     const id = String(host.id);
     const isOpen = openHosts.has(id);
-    const compactStatus = host.enabled === false
+    const compactStatus = host.monitoring_mode === "maintenance" && pausedTag ? pausedTag : (host.enabled === false
       ? this._settingTag(host.enabled)
-      : `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+      : pausedTag ?? `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`);
     const latency = measuredTime ? time : "—";
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${isOpen ? " open" : ""}>
       <summary class="host-summary">
@@ -277,9 +280,11 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("tcp", tcp)}
           ${this._detail("proxy_response_time", time)}
           ${this._detail("certificate", certificate)}
+          ${Number.isFinite(host.threshold_override_ms) ? this._detail("host_threshold", host.threshold_override_ms === 0 ? this._t("disabled") : this._number(host.threshold_override_ms) + " ms") : ""}
+          ${Number.isFinite(host.failure_count_override) ? this._detail("host_failure_count", this._number(host.failure_count_override)) : ""}
         </div>
         ${["http_error_and_tcp_failure", "http_error", "http_connection_and_tcp_failure", "http_connection_failure"].includes(host.failure_kind) ? `<div class="failure">${this._t(host.failure_kind)}</div>` : ""}
-        ${probesEnabled && host.enabled === true ? this._history(host.statistics) : ""}
+        ${probesEnabled && (host.enabled === true || host.monitoring_mode === "maintenance") ? this._history(host.statistics) : ""}
       </div>
     </details>`;
   }
@@ -309,12 +314,15 @@ class NginxProxyInsightCard extends HTMLElement {
     const tone = {healthy:"good", warning:"warning", problem:"bad", inventory_unavailable:"bad"}[view.state] ?? "idle";
     const counts = view.counts ?? {};
     const labels = {healthy:"good", warning:"warning", problem:"bad", unverified:"idle", disabled:"idle"};
+    for (const key of ["monitoring_disabled", "maintenance"]) {
+      if (counts[key] > 0) labels[key] = "idle";
+    }
     const active = showIncidents && Array.isArray(view.active) ? view.active.map((item) => this._incident(item)).join("") : "";
     const recent = showIncidents && Array.isArray(view.recent) ? view.recent.map((item) => this._incident(item)).join("") : "";
     return `<section class="section panel" data-section="health"><div class="health-head"><h3>${title}</h3>
       ${showHealth ? `<span class="tag ${tone}">${this._t(`health_${view.state}`)}</span>` : ""}</div>
       ${showHealth ? `<div class="health-counts">${Object.entries(labels).map(([key, color]) => `<span class="${color}"><strong>${this._number(counts[key])}</strong> ${this._t(`health_count_${key}`)}</span>`).join("")}</div>
-      <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}</div>` : ""}
+      <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}${view.failure_count > 1 ? ` · ${this._number(view.failure_count)} ${this._t("health_failure_count")}` : ""}</div>` : ""}
       ${showIncidents ? `${active || `<div class="hint">${this._t("health_no_incidents")}</div>`}
       ${recent ? `<details class="health-recent"${isOpen ? " open" : ""}><summary>${this._t("health_recent")}</summary>${recent}</details>` : ""}
       ${active || recent ? `<div class="hint">${this._t("health_duration_note")}</div>` : ""}` : ""}</section>`;
@@ -346,7 +354,7 @@ class NginxProxyInsightCard extends HTMLElement {
       showHosts ? [view?.hosts, view?.probes_enabled] : null,
       showCertificates ? [view?.certificates, view?.certificates_enabled] : null,
       health?.state,
-      showHealth ? [health?.counts, health?.threshold_ms] : null,
+      showHealth ? [health?.counts, health?.threshold_ms, health?.failure_count] : null,
       showIncidents ? [health?.active, health?.recent] : null]);
     if (signature === this._signature) return;
     this._signature = signature;

@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Momenteel niet bevestigd",
   "incident_since": "Voor het eerst waargenomen",
   "incident_duration": "Geschatte waargenomen duur",
-  "health_threshold": "Waarschuwingsdrempel responstijd",
+  "health_threshold": "Standaard responsdrempel",
   "health_no_incidents": "Geen actieve incidenten geregistreerd.",
   "health_recent": "Recente incidenten (30 dagen, max. 50)",
   "health_duration_note": "De duur wordt geschat tussen geldige controles; meetgaten tellen niet mee.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Incidenten en geschiedenis tonen",
   "incidents_title": "Incidenten",
   "no_sections": "Selecteer minstens één onderdeel in de kaarteditor.",
-  "health_data_unavailable": "Gezondheidsgegevens niet beschikbaar."
+  "health_data_unavailable": "Gezondheidsgegevens niet beschikbaar.",
+  "health_failure_count": "controles ter bevestiging",
+  "host_monitoring_disabled": "Bewaking uit",
+  "host_maintenance": "Onderhoudsmodus",
+  "health_count_monitoring_disabled": "niet bewaakt",
+  "health_count_maintenance": "in onderhoud",
+  "host_threshold": "Responsdrempel",
+  "host_failure_count": "Mislukte controles ter bevestiging"
 };

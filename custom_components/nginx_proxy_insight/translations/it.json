@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configura Nginx Proxy Insight",
-        "description": "Connetti un account NPM con permessi di lettura. L’integrazione non modifica la configurazione dei proxy.",
+        "description": "Monitora NPM con accesso in lettura. Il controllo opzionale richiede permessi di gestione e attivazione per host.",
         "data": {
           "url": "URL del server NPM",
           "username": "Nome utente (email)",
@@ -163,6 +163,18 @@
           "no_checks": "Nessun host attivo",
           "inventory_unavailable": "Inventario non disponibile"
         }
+      },
+      "host_health": {
+        "name": "Stato salute host",
+        "state": {
+          "healthy": "Regolare",
+          "warning": "Avviso",
+          "problem": "Problema",
+          "unverified": "Verifica incompleta",
+          "disabled": "Disabilitato in NPM",
+          "monitoring_disabled": "Monitoraggio disabilitato",
+          "maintenance": "Manutenzione"
+        }
       }
     },
     "binary_sensor": {
@@ -177,25 +189,98 @@
       },
       "target_tcp_reachable": {
         "name": "Porta di destinazione raggiungibile"
+      },
+      "host_warning": {
+        "name": "Avviso confermato"
+      },
+      "host_problem": {
+        "name": "Interruzione confermata"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Modalità manutenzione"
       }
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Impostazioni di monitoraggio",
+        "menu_options": {
+          "global_settings": "Valori predefiniti globali",
+          "select_host": "Configura un host proxy"
+        }
+      },
+      "global_settings": {
         "title": "Monitoraggio della raggiungibilità",
         "description": "I controlli attivi vengono eseguiti da Home Assistant. Abilitali solo per destinazioni attendibili che gestisci.",
         "data": {
           "active_probes": "Controlli attivi della raggiungibilità",
           "probe_interval": "Intervallo di controllo",
-          "slow_response_ms": "Soglia di avviso per risposte HTTP lente"
+          "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
+          "failure_count": "Controlli falliti consecutivi"
         },
         "data_description": {
           "active_probes": "Richiesta HTTP HEAD al dominio principale e connessione TCP alla porta di destinazione. Nessuna autenticazione o reindirizzamento. I certificati HTTPS vengono verificati.",
           "probe_interval": "Secondi tra i controlli (30–3600).",
-          "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza."
+          "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza.",
+          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate."
+        }
+      },
+      "select_host": {
+        "title": "Seleziona host proxy",
+        "data": {
+          "host_id": "Host proxy"
+        }
+      },
+      "host_settings": {
+        "title": "Impostazioni host proxy",
+        "description": "Impostazioni di monitoraggio per {host}. Il controllo NPM è opzionale.",
+        "data": {
+          "host_monitoring": "Monitora questo host proxy",
+          "maintenance": "Modalità manutenzione",
+          "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
+          "failure_count": "Controlli falliti consecutivi",
+          "maintenance_npm": "Disattiva anche il proxy in NPM durante la manutenzione"
+        },
+        "data_description": {
+          "host_monitoring": "Disattiva solo i controlli attivi e gli allarmi di questo host. Inventario e statistiche precedenti restano disponibili.",
+          "maintenance": "Sospendi controlli e avvisi. Con il controllo NPM attivo, usa l’interruttore del dispositivo.",
+          "slow_response_ms": "Usa -1 per la soglia globale, 0 per disattivare gli avvisi di latenza oppure un valore in millisecondi.",
+          "failure_count": "Usa 0 per il valore globale oppure 1–10 controlli falliti consecutivi.",
+          "maintenance_npm": "Solo NPM 2.17.1 con permessi di gestione. Usa l’interruttore di manutenzione. Lo stato precedente viene ripristinato se sicuro."
         }
       }
+    },
+    "abort": {
+      "no_current_hosts": "Nessun host proxy attualmente disponibile. Riprova quando l’inventario NPM è disponibile.",
+      "maintenance_busy": "Un’azione di manutenzione è in corso. Riprova al termine."
+    },
+    "error": {
+      "host_unavailable": "L’host proxy selezionato non è più disponibile.",
+      "use_maintenance_switch": "Usa l’interruttore di manutenzione del dispositivo.",
+      "maintenance_coupling_locked": "Termina la manutenzione prima di cambiare il controllo NPM."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "L’host proxy non è attualmente disponibile."
+    },
+    "maintenance_api": {
+      "message": "NPM non ha confermato lo stato richiesto. Controlla NPM e riprova."
+    },
+    "maintenance_conflict": {
+      "message": "Ripristino non sicuro. Controlla manualmente la configurazione in NPM prima di terminare la manutenzione."
+    },
+    "maintenance_storage": {
+      "message": "Registro di manutenzione non disponibile. Controllo NPM bloccato."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 deve essere pronto."
+    },
+    "maintenance_self_proxy": {
+      "message": "Questo proxy fornisce l’indirizzo API NPM dell’integrazione e non può essere disattivato con questo interruttore."
     }
   }
 }

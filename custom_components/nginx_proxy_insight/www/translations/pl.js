@@ -111,7 +111,7 @@ export default {
   "incident_unconfirmed": "Obecnie niepotwierdzony",
   "incident_since": "Pierwsza obserwacja",
   "incident_duration": "Szacowany czas obserwacji",
-  "health_threshold": "Próg wolnej odpowiedzi",
+  "health_threshold": "Domyślny próg odpowiedzi",
   "health_no_incidents": "Nie zarejestrowano aktywnych incydentów.",
   "health_recent": "Ostatnie incydenty (30 dni, maks. 50)",
   "health_duration_note": "Czas jest szacowany między prawidłowymi kontrolami; luki pomiarowe są pomijane.",
@@ -122,5 +122,12 @@ export default {
   "show_incidents": "Pokaż incydenty i historię",
   "incidents_title": "Incydenty",
   "no_sections": "Wybierz co najmniej jedną sekcję w edytorze karty.",
-  "health_data_unavailable": "Dane o stanie niedostępne."
+  "health_data_unavailable": "Dane o stanie niedostępne.",
+  "health_failure_count": "sprawdzeń do potwierdzenia",
+  "host_monitoring_disabled": "Monitorowanie wył.",
+  "host_maintenance": "Tryb konserwacji",
+  "health_count_monitoring_disabled": "niemonitorowane",
+  "health_count_maintenance": "w konserwacji",
+  "host_threshold": "Próg czasu odpowiedzi",
+  "host_failure_count": "Nieudane sprawdzenia do potwierdzenia"
 };

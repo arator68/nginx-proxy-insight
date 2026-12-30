@@ -10,6 +10,7 @@ from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
 from .health_store import HealthTracker, health_store
 from .history_store import history_store
+from .maintenance import maintenance_store
 from .probe_coordinator import ProbeCoordinator
 
 
@@ -24,6 +25,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     coordinator = NpmCoordinator(hass, entry, make_api(hass, entry.data))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    await coordinator.maintenance.async_load()
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, instance_identity(entry))},
@@ -46,7 +48,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Unload platforms; Home Assistant owns the shared HTTP session."""
+    maintenance = entry.runtime_data.maintenance
+    maintenance.closing = True
+    async with maintenance.lock:
+        pass
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not unloaded:
+        maintenance.closing = False
     if unloaded and entry.runtime_data.probes is not None:
         await entry.runtime_data.probes.history.async_flush()
     if unloaded:
@@ -56,6 +64,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
 
 async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None:
     """Remove only this instance's history; preserve the shared card."""
+    await maintenance_store(hass, entry.entry_id).async_remove()
     await history_store(hass, entry.entry_id).async_remove()
     await health_store(hass, entry.entry_id).async_remove()
     if not any(

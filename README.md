@@ -1,6 +1,6 @@
 # Nginx Proxy Insight
 
-Independent Home Assistant integration for read-only monitoring of Nginx Proxy Manager.
+Independent Home Assistant integration for monitoring of Nginx Proxy Manager (read-only by default).
 
 **Development test only.** No stable release or HACS listing has been published. Development packages are built by validation; explicitly requested pre-releases are published only after CI passes. Test on a non-production Home Assistant instance before relying on it.
 
@@ -9,7 +9,7 @@ Independent Home Assistant integration for read-only monitoring of Nginx Proxy M
 - Native config flow, reauthentication and reconfiguration for the same NPM server.
 - API status/version, visible proxy host and certificate counts.
 - One device for each visible proxy host and SSL certificate, discovered automatically.
-- Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry.
+- Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry. The NPM online count includes only enabled hosts with a positive NPM configuration status.
 - Stable HA entity and device identities scoped to the config entry and resource ID.
 - Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
@@ -36,7 +36,7 @@ See [API contract](docs/api-contract.md) and [development rules](CONTRIBUTING.md
 
 ### Optional active reachability monitoring
 
-Open the integration's options (Configure) to enable active checks and set their
+Open the integration's options (Configure → Global defaults) to enable active checks and set their
 interval (30–3600 seconds, default 60). They are off by default, including for
 existing entries. Enable only for trusted NPM instances and destinations that
 you manage; checks originate from the Home Assistant network.
@@ -180,10 +180,72 @@ Configure the slow-response threshold in the integration options (default
 the threshold count as slow; failed HTTP requests do not create latency
 warnings. No additional network probes are required.
 
+Use Configure → Global defaults to set the required number of consecutive failed
+checks (1–10, default 1 for compatibility). HTTP failures, TCP warnings and slow
+responses are confirmed independently; missing samples, long gaps, changed
+targets, and restarts reset unconfirmed streaks. Raw HTTP/TCP measurements,
+HTTP counts and observed HTTP statistics continue to show every measurement
+immediately. A confirmed problem/warning is not the same as a raw failed check.
+The incident starts at the first check of the confirming consecutive series.
+
+Use Configure → Configure a proxy host to choose a current proxy host by its
+stable NPM ID. Each host can override the default response threshold (-1 means
+inherit, 0 disables latency warnings) and number of failed checks (0 means
+inherit). Turning off local monitoring or enabling manual maintenance mode
+suspends HTTP/TCP probes and incident alerts without changing NPM configuration.
+Maintenance persists until explicitly turned off. Existing measurements remain
+historical; paused time is never counted as uptime or downtime, and ending
+monitoring does not mean recovery. Global probes must still be enabled for any
+per-host policy to take effect. Settings are saved per NPM instance, persist
+across reloads and renames, and can be reset by enabling monitoring, switching
+maintenance off and selecting both inherited values.
+
+The native **Maintenance mode** switch on each proxy host device uses the same
+persisted setting as Configure → Configure a proxy host. It can be controlled
+with standard Home Assistant switch actions, dashboards and automations.
+Switching it does not reload the integration. By default it does not request changes from NPM.
+The selected host's previous observations and pending failure streak are
+invalidated immediately; an already running probe's result is discarded.
+Resuming monitoring requires a new measurement on the normal probe schedule.
+Other hosts retain their observations and history. The switch is available
+for currently visible hosts even when global active monitoring is off.
+
+### Optional NPM-coupled maintenance
+
+In the per-host configuration, enable **Also disable proxy host in NPM during
+maintenance** before using the native maintenance switch. This is off by default
+and requires NPM 2.17.1 and proxy-host manage permissions. A direct NPM API URL
+is recommended; do not control the proxy through which the integration accesses
+NPM. The coupled switch pauses monitoring, requests NPM's native disable action
+and verifies the actual activation flag. Switching maintenance off restores a
+previously enabled host only when this integration confirmed that it disabled it.
+A host that was already disabled is not automatically enabled. The native
+**Enabled** sensor and raw activation counts reflect NPM's returned state;
+maintenance takes precedence in the health overview. Historical statistics are
+preserved, and maintenance time is excluded.
+
+Restoration evidence survives restarts. Settings, polling, startup and removal
+never automatically change NPM. If a write or readback fails or the proxy changes
+while paused, the switch reports an error and may remain in maintenance. Check
+NPM directly; if ownership is uncertain, manually verify and restore the
+intended activation state before switching maintenance off. Avoid concurrent
+edits to the same host: NPM does not offer a conditional activation operation.
+End coupled maintenance before removing the integration. This disables only
+the NPM proxy entry, not the upstream container or actual service, and does not
+provide a custom maintenance page.
+
+Every proxy host exposes a native **Host health** enum and **Confirmed
+warning** / **Confirmed outage** binary sensors. They are intended for
+automations rather than the instantaneous raw connectivity sensors. Paused,
+disabled or unverified conditions are unknown, not a confirmed recovery.
+A TCP or latency warning can coexist with a confirmed HTTP outage. The
+card keeps its existing sections and compact layout.
+
 The state (`healthy`, `warning`, `problem`, `unverified`,
 `monitoring_disabled`, `no_checks`, or `inventory_unavailable`) and the
 numeric `problem_hosts`, `warning_hosts`, `healthy_hosts`,
-`unverified_hosts`, and `disabled_hosts` attributes can be used in Home
+`unverified_hosts`, `disabled_hosts`, `monitoring_disabled_hosts`, and
+`maintenance_hosts` attributes can be used in Home
 Assistant automations. Notifications are not sent automatically.
 
 HTTP failures, TCP warnings, slow responses and inventory failures have
@@ -192,7 +254,7 @@ being double counted in the health overview. The card displays current
 incidents, last measured evidence, estimated observed duration and recent
 incident history. A successful corresponding check confirms recovery; a
 missing check suspends confirmation. Disabling monitoring, losing visibility
-of a host, or changing the target or latency criterion ends its monitoring
+of a host, or changing the target, confirmation count or latency criterion ends its monitoring
 record without claiming recovery. Paused intervals, reloads and long
 measurement gaps do not count toward duration.
 

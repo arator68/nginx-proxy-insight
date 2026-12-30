@@ -2,14 +2,15 @@
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AuthenticationFailed, NpmApi, NpmError
@@ -21,7 +22,14 @@ from .const import (
     UPDATE_INTERVAL,
 )
 from .health_store import HealthTracker
+from .maintenance import MaintenanceController
 from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
+from .monitoring import (
+    CONF_MAINTENANCE,
+    MonitoringSettings,
+    monitoring_signal,
+    with_host_options,
+)
 from .probe_coordinator import ProbeCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,7 +67,7 @@ async def validate_access(api: NpmApi, *, certificates: bool) -> None:
 
 
 class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
-    """Read NPM inventory on a bounded schedule; no controls or writes."""
+    """Read NPM inventory and serialize explicit maintenance actions."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: NpmApi) -> None:
         super().__init__(
@@ -74,8 +82,43 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
+        self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
+        self.maintenance = MaintenanceController(self, entry)
+
+    @callback
+    def persist_local_maintenance(self, host_id: int, enabled: bool) -> None:
+        """Persist a pause independently from the NPM activation sensor."""
+        entry = self.maintenance.entry
+        settings = MonitoringSettings.from_options(entry.options)
+        override = settings.host_form(host_id)
+        if override[CONF_MAINTENANCE] is enabled:
+            return
+        override[CONF_MAINTENANCE] = enabled
+        self.hass.config_entries.async_update_entry(
+            entry, options=with_host_options(entry.options, host_id, override)
+        )
+        self.monitoring = MonitoringSettings.from_options(entry.options)
+        self.publish_maintenance(host_id)
+
+    @callback
+    def publish_maintenance(
+        self, host_id: int, observed: ProxyHost | None = None
+    ) -> None:
+        """Publish confirmed readback without fabricating a new inventory sample."""
+        if observed is not None:
+            self.data = replace(
+                self.data,
+                hosts=MappingProxyType({**self.data.hosts, host_id: observed}),
+            )
+        if self.probes is not None:
+            self.probes.async_invalidate_host(host_id)
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
+        async_dispatcher_send(
+            self.hass, monitoring_signal(self.maintenance.entry.entry_id)
+        )
 
     async def _read_scope(self) -> AccountScope | None:
         try:
@@ -85,6 +128,10 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             return None
 
     async def _async_update_data(self) -> Snapshot:
+        async with self.maintenance.lock:
+            return await self._read_inventory()
+
+    async def _read_inventory(self) -> Snapshot:
         try:
             health = await self.api.health()
             if health.status != "OK" or health.setup is False:

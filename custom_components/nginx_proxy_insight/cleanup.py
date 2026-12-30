@@ -20,7 +20,7 @@ def track_cleanup(entry: NpmConfigEntry) -> None:
 
     Scope must be confirmed before and after the inventory. Restricted accounts,
     failed requests, optional certificate failures or changed permissions reset
-    evidence. The integration never modifies NPM. Disabled HA devices are retained.
+    evidence. Cleanup never modifies NPM. Disabled HA devices are retained.
     """
     coordinator = entry.runtime_data
     if not coordinator.auto_cleanup:

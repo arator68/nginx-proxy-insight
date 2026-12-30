@@ -3,6 +3,7 @@
 import hashlib
 import logging
 from collections.abc import Mapping
+from dataclasses import replace
 from time import time
 
 from homeassistant.core import HomeAssistant, callback
@@ -24,7 +25,8 @@ def history_store(hass: HomeAssistant, entry_id: str) -> Store:
 
 
 def _fingerprint(host: ProxyHost) -> str | None:
-    target = ProbeTarget.from_host(host)
+    # A configured activation change is not a new destination.
+    target = ProbeTarget.from_host(replace(host, enabled=True))
     if target is None or target.url is None:
         return None
     # Only a digest of the destination is persisted, not private names or IPs.
@@ -89,6 +91,12 @@ class ProbeHistory:
     @callback
     def interrupt(self) -> None:
         for record in self.records.values():
+            record.interrupt()
+
+    @callback
+    def interrupt_host(self, host_id: int) -> None:
+        """Break only this host's measurement continuity on a policy change."""
+        if (record := self.records.get(host_id)) is not None:
             record.interrupt()
 
     @callback

@@ -386,3 +386,42 @@ summaryToggle.change();
 assert.deepEqual(editor.lastEvent.detail.config, {show_summary:false});
 assert.equal(editor.lastEvent.type, "config-changed");
 console.log("All 64 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
+
+// A paused host is explicitly identified without adding another panel or
+// relying on a calculation in the card. Per-host overrides appear in details.
+const maintenanceView = structuredClone(monitored);
+const maintenanceHost = maintenanceView.attributes.overview.hosts[0];
+Object.assign(maintenanceHost, {
+  monitoring_mode:"maintenance", enabled:false, http_reachable:null, tcp_reachable:null,
+  http_status:null, response_ms:null, failure_kind:null,
+  threshold_override_ms:0, failure_count_override:3,
+});
+const maintenanceHealth = structuredClone(resolved);
+maintenanceHealth.attributes.health.state = "no_checks";
+maintenanceHealth.attributes.health.counts = {
+  healthy:0,warning:0,problem:0,unverified:0,disabled:0,
+  monitoring_disabled:0,maintenance:1,
+};
+maintenanceHealth.attributes.health.failure_count = 2;
+const maintenanceStates = {
+  [maintenanceView.entity_id]:maintenanceView,
+  [maintenanceHealth.entity_id]:maintenanceHealth,
+};
+hostsCard.hass = hass("de", maintenanceStates);
+assert.equal(hostsContent.rows.length, 1);
+assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_maintenance));
+assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_threshold));
+assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_failure_count));
+assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.unreachable));
+assert.ok(!hostsContent.innerHTML.includes('data-section="health"'));
+healthCard.setConfig(sectionConfig("show_health"));
+healthCard.hass = hass("de", maintenanceStates);
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_count_maintenance));
+assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_failure_count));
+const stoppedView = structuredClone(maintenanceView);
+stoppedView.attributes.overview.hosts[0].monitoring_mode = "monitoring_disabled";
+stoppedView.attributes.overview.hosts[0].enabled = true;
+hostsCard.hass = hass("de", {...maintenanceStates, [stoppedView.entity_id]:stoppedView});
+assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_monitoring_disabled));
+assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.host_maintenance));
+console.log("Maintenance, local monitoring exclusion and inherited defaults render correctly.");
