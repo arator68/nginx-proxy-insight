@@ -169,7 +169,9 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
     async def test_redirection_inventory_read_only(self):
         records = await self.client.redirection_hosts()
         self.assertEqual(records[0].forward_http_code, 301)
-        self.assertEqual(self.calls[-1], ("GET", "/api/nginx/redirection-hosts", "Bearer token-1"))
+        self.assertEqual(
+            self.calls[-1], ("GET", "/api/nginx/redirection-hosts", "Bearer token-1")
+        )
         self.redirection_payload = []
         self.assertEqual(await self.client.redirection_hosts(), ())
         self.redirection_status = 403

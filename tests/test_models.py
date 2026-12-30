@@ -99,10 +99,20 @@ class TestModels(unittest.TestCase):
         self.assertFalse(redirect.nginx_online)
         self.assertNotIn("private", repr(redirect))
         self.assertIsNone(RedirectionHost.from_json({"id": 7}).enabled)
-        self.assertEqual(resource_identity("entry", "redirection_host", 7), "entry:redirection_host:7")
-        self.assertNotEqual(resource_identity("entry", "proxy_host", 7), resource_identity("entry", "redirection_host", 7))
+        self.assertEqual(
+            resource_identity("entry", "redirection_host", 7),
+            "entry:redirection_host:7",
+        )
+        self.assertNotEqual(
+            resource_identity("entry", "proxy_host", 7),
+            resource_identity("entry", "redirection_host", 7),
+        )
         self.assertEqual(parse_inventory([], RedirectionHost), ())
-        for fields in ({"forward_http_code": 200}, {"forward_scheme": "ftp"}, {"preserve_path": "true"}):
+        for fields in (
+            {"forward_http_code": 200},
+            {"forward_scheme": "ftp"},
+            {"preserve_path": "true"},
+        ):
             with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
                 RedirectionHost.from_json({**data, **fields})
         with self.assertRaises(InvalidResponse):

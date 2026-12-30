@@ -63,7 +63,8 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
                     {
                         key: result
                         for key, result in self.data.items()
-                        if self.last_update_success and targets.get(key) == result.target
+                        if self.last_update_success
+                        and targets.get(key) == result.target
                     }
                 )
 

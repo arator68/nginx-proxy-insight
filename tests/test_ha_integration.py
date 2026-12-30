@@ -1430,12 +1430,19 @@ async def test_coupled_maintenance_external_revision_and_version_guard(
 
 @pytest.mark.asyncio
 async def test_redirection_devices_inventory_and_permission_isolation(hass, entry, api):
-    redirect = RedirectionHost.from_json({
-        "id": 3, "domain_names": ["redirect.example.test"],
-        "forward_domain_name": "target.example.test", "forward_http_code": 301,
-        "forward_scheme": "https", "preserve_path": True, "certificate_id": 0,
-        "enabled": True, "meta": {"nginx_online": True},
-    })
+    redirect = RedirectionHost.from_json(
+        {
+            "id": 3,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "target.example.test",
+            "forward_http_code": 301,
+            "forward_scheme": "https",
+            "preserve_path": True,
+            "certificate_id": 0,
+            "enabled": True,
+            "meta": {"nginx_online": True},
+        }
+    )
     api.redirection_hosts.return_value = (redirect,)
     await setup_entry(hass, entry)
     central = entity_id(hass, entry, "sensor", "instance:redirection_host_count")
@@ -1447,7 +1454,14 @@ async def test_redirection_devices_inventory_and_permission_isolation(hass, entr
     assert hass.states.get(target).state == "target.example.test"
     assert entry.runtime_data.redirection_probes is None
     registry = dr.async_get(hass)
-    assert registry.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}:redirection_host:3"), entry.entry_id).id != registry.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}:proxy_host:3"), entry.entry_id).id
+    assert (
+        registry.async_get_device_by_identifier(
+            (DOMAIN, f"{entry.entry_id}:redirection_host:3"), entry.entry_id
+        ).id
+        != registry.async_get_device_by_identifier(
+            (DOMAIN, f"{entry.entry_id}:proxy_host:3"), entry.entry_id
+        ).id
+    )
     api.redirection_hosts.side_effect = PermissionDenied("synthetic")
     await refresh(hass, entry)
     assert hass.states.get(central).state == STATE_UNAVAILABLE
@@ -1463,30 +1477,46 @@ async def test_redirection_devices_inventory_and_permission_isolation(hass, entr
     api.redirection_hosts.return_value = (redirect,)
     await refresh(hass, entry)
     assert hass.states.get(target).state == "target.example.test"
-    assert entity_id(hass, entry, "sensor", "redirection_host:3:primary_domain") == domain
+    assert (
+        entity_id(hass, entry, "sensor", "redirection_host:3:primary_domain") == domain
+    )
 
 
 @pytest.mark.asyncio
 async def test_redirection_independent_active_observations(hass, entry, api):
-    redirect = RedirectionHost.from_json({
-        "id": 3, "domain_names": ["redirect.example.test"],
-        "forward_domain_name": "destination.example.test", "forward_http_code": 301,
-        "forward_scheme": "http", "preserve_path": True, "certificate_id": 0,
-        "enabled": True, "meta": {"nginx_online": True},
-    })
+    redirect = RedirectionHost.from_json(
+        {
+            "id": 3,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test",
+            "forward_http_code": 301,
+            "forward_scheme": "http",
+            "preserve_path": True,
+            "certificate_id": 0,
+            "enabled": True,
+            "meta": {"nginx_online": True},
+        }
+    )
     api.redirection_hosts.return_value = (redirect,)
     target = RedirectionTarget.from_host(redirect)
     observation = RedirectionObservation(target, True, 301, 12.3)
-    hass.config_entries.async_update_entry(entry, options={CONF_REDIRECTION_PROBES: True})
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_REDIRECTION_PROBES: True}
+    )
     with patch(
         "custom_components.nginx_proxy_insight.redirection_coordinator.RedirectionRunner.scan",
-        new_callable=AsyncMock, return_value={3: observation},
+        new_callable=AsyncMock,
+        return_value={3: observation},
     ) as scan:
         await setup_entry(hass, entry)
         assert entry.runtime_data.probes is None
         probe = entry.runtime_data.redirection_probes
-        result = entity_id(hass, entry, "binary_sensor", "redirection_host:3:redirection_matches")
-        status = entity_id(hass, entry, "sensor", "redirection_host:3:redirection_http_status")
+        result = entity_id(
+            hass, entry, "binary_sensor", "redirection_host:3:redirection_matches"
+        )
+        status = entity_id(
+            hass, entry, "sensor", "redirection_host:3:redirection_http_status"
+        )
         count = entity_id(hass, entry, "sensor", "instance:redirection_match_count")
         overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
         assert hass.states.get(result).state == STATE_ON

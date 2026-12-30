@@ -46,9 +46,11 @@ def redirection_counts(
             key = (
                 "redirection_unverified_count"
                 if result is None
-                else "redirection_match_count"
-                if result.matches
-                else "redirection_failed_count"
+                else (
+                    "redirection_match_count"
+                    if result.matches
+                    else "redirection_failed_count"
+                )
             )
             counts[key] += 1
     return counts
@@ -69,7 +71,9 @@ def redirection_view(
             rows.append(
                 {
                     "id": host.id,
-                    "domain_names": list(host.domain_names) if host.domain_names else None,
+                    "domain_names": (
+                        list(host.domain_names) if host.domain_names else None
+                    ),
                     "enabled": host.enabled,
                     "nginx_online": host.nginx_online,
                     "forward_domain_name": host.forward_domain_name,
