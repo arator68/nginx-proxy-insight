@@ -112,6 +112,21 @@
       },
       "expires_on": {
         "name": "Zertifikatsablauf"
+      },
+      "proxy_http_status": {
+        "name": "HTTP-Statuscode"
+      },
+      "proxy_response_time": {
+        "name": "HTTP-Antwortzeit"
+      },
+      "proxy_reachable_count": {
+        "name": "Per HTTP erreichbare Proxy-Hosts"
+      },
+      "proxy_unreachable_count": {
+        "name": "Nicht erreichbare Proxy-Hosts oder Serverfehler"
+      },
+      "proxy_unverified_count": {
+        "name": "Nicht geprüfte Proxy-Hosts"
       }
     },
     "binary_sensor": {
@@ -120,6 +135,28 @@
       },
       "nginx_online": {
         "name": "NPM-Nginx-Konfigurationsstatus"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP erreichbar (ohne Serverfehler)"
+      },
+      "target_tcp_reachable": {
+        "name": "Zielport erreichbar"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Erreichbarkeitsüberwachung",
+        "description": "Aktive Prüfungen erfolgen aus Sicht von Home Assistant. Aktiviere sie nur für vertrauenswürdige, von dir verwaltete Ziele.",
+        "data": {
+          "active_probes": "Aktive Erreichbarkeitsprüfung",
+          "probe_interval": "Prüfintervall"
+        },
+        "data_description": {
+          "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
+          "probe_interval": "Sekunden zwischen Prüfungen (30–3600)."
+        }
       }
     }
   }

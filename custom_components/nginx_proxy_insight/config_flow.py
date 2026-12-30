@@ -14,7 +14,17 @@ from .api import (
     TwoFactorRequired,
     normalize_base_url,
 )
-from .const import CONF_ALLOW_HTTP, CONF_AUTO_CLEANUP, CONF_CERTIFICATES, DOMAIN
+from .const import (
+    CONF_ACTIVE_PROBES,
+    CONF_ALLOW_HTTP,
+    CONF_AUTO_CLEANUP,
+    CONF_CERTIFICATES,
+    CONF_PROBE_INTERVAL,
+    DEFAULT_PROBE_INTERVAL,
+    DOMAIN,
+    MAX_PROBE_INTERVAL,
+    MIN_PROBE_INTERVAL,
+)
 from .coordinator import make_api, validate_access
 from .models import InvalidResponse
 
@@ -23,6 +33,12 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Configure a NPM server using its origin and read-capable credentials."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        """Expose active probe settings independently of API authentication."""
+        return NpmOptionsFlow()
 
     @staticmethod
     @callback
@@ -151,4 +167,45 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="reconfigure",
             data_schema=self._schema(user_input or dict(entry.data)),
             errors=errors,
+        )
+
+
+class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
+    """Set up optional active monitoring without changing credentials."""
+
+    async def async_step_init(self, user_input=None):
+        """Configure the probe cadence independently of API polling."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data={
+                    CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
+                    CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
+                },
+            )
+        options = self.config_entry.options
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_ACTIVE_PROBES,
+                        default=options.get(CONF_ACTIVE_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_PROBE_INTERVAL,
+                        default=options.get(
+                            CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL
+                        ),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=MIN_PROBE_INTERVAL,
+                            max=MAX_PROBE_INTERVAL,
+                            step=1,
+                            mode=selector.NumberSelectorMode.BOX,
+                            unit_of_measurement="s",
+                        )
+                    ),
+                }
+            ),
         )

@@ -1,0 +1,199 @@
+"""Network observations tested locally with synthetic destinations."""
+
+import asyncio
+import unittest
+from dataclasses import replace
+from unittest.mock import AsyncMock, patch
+
+import aiohttp
+from aiohttp import web
+from yarl import URL
+
+from custom_components.nginx_proxy_insight.models import ProxyHost
+from custom_components.nginx_proxy_insight.probe import (
+    HostObservation,
+    HttpResult,
+    ProbeRunner,
+    ProbeTarget,
+    current_observation,
+    literal_host,
+    probe_host,
+    probe_http,
+    probe_tcp,
+)
+
+
+def host(resource_id=1, **fields):
+    """Create one synthetic configured proxy host."""
+    return ProxyHost.from_json(
+        {
+            "id": resource_id,
+            "domain_names": ["app.example.test"],
+            "forward_host": "upstream.example.test",
+            "forward_port": 8080,
+            "enabled": True,
+            "certificate_id": 0,
+            **fields,
+        }
+    )
+
+
+class TestTargets(unittest.TestCase):
+    def test_strict_host_validation(self):
+        for value in (
+            "http://example.test",
+            "user@example.test",
+            "example.test:80",
+            "*.example.test",
+            "example.test/path",
+            "foo?x",
+            "[example.test]",
+            "example.test..",
+            "example.test\n",
+            "fe80::1%eth0",
+            "",
+            None,
+        ):
+            with self.subTest(value=value):
+                self.assertIsNone(literal_host(value))
+        self.assertEqual(literal_host("Example.test"), "example.test")
+        self.assertEqual(literal_host("[2001:db8::1]"), "2001:db8::1")
+
+    def test_target_scheme_and_disabled_hosts(self):
+        self.assertEqual(
+            ProbeTarget.from_host(host()).url, URL("http://app.example.test/")
+        )
+        self.assertEqual(
+            ProbeTarget.from_host(host(certificate_id=4)).url,
+            URL("https://app.example.test/"),
+        )
+        self.assertIsNone(ProbeTarget.from_host(host(certificate_id=None)).url)
+        self.assertIsNone(ProbeTarget.from_host(host(enabled=False)))
+        self.assertIsNone(ProbeTarget.from_host(host(enabled=None)))
+        target = ProbeTarget.from_host(host(domain_names=["*.example.test"]))
+        self.assertIsNone(target.url)
+        self.assertEqual(target.tcp_host, "upstream.example.test")
+
+    def test_stale_results_rejected_only_for_changed_targets(self):
+        original = host()
+        result = HostObservation(
+            ProbeTarget.from_host(original), HttpResult(True, 200, 1.0), True
+        )
+        data = {original.id: result}
+        self.assertIs(current_observation(original, data), result)
+        self.assertIs(
+            current_observation(replace(original, nginx_online=False), data), result
+        )
+        self.assertIsNone(current_observation(replace(original, enabled=False), data))
+        self.assertIsNone(
+            current_observation(replace(original, forward_port=8000), data)
+        )
+        self.assertIsNone(current_observation(None, data))
+
+
+class TestNetwork(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.requests = []
+
+        async def handler(request):
+            self.requests.append((request.method, request.path, dict(request.headers)))
+            if request.path == "/redirect":
+                return web.Response(status=302, headers={"Location": "/forbidden"})
+            if request.path == "/error":
+                return web.Response(status=502)
+            if request.path == "/auth":
+                return web.Response(status=401)
+            if request.path == "/method":
+                return web.Response(status=405)
+            return web.Response(status=200, headers={"Set-Cookie": "synthetic=secret"})
+
+        app = web.Application()
+        app.router.add_route("*", "/{path:.*}", handler)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        self.addAsyncCleanup(runner.cleanup)
+        server = await asyncio.get_running_loop().create_server(
+            runner.server, "127.0.0.1", 0
+        )
+        self.addCleanup(server.close)
+        self.port = server.sockets[0].getsockname()[1]
+        self.url = URL.build(scheme="http", host="127.0.0.1", port=self.port)
+        self.session = aiohttp.ClientSession(cookie_jar=aiohttp.DummyCookieJar())
+        self.addAsyncCleanup(self.session.close)
+
+    async def test_http_code_latency_and_no_redirects_or_credentials(self):
+        for path, code, reachable in (
+            ("/", 200, True),
+            ("/auth", 401, True),
+            ("/redirect", 302, True),
+            ("/error", 502, False),
+            ("/method", 405, True),
+        ):
+            result = await probe_http(self.session, self.url.with_path(path))
+            self.assertEqual(result.status, code)
+            self.assertIs(result.reachable, reachable)
+            self.assertGreaterEqual(result.response_ms, 0)
+        self.assertEqual(len(self.requests), 5)
+        for method, path, headers in self.requests:
+            self.assertEqual(method, "HEAD")
+            self.assertNotEqual(path, "/forbidden")
+            self.assertNotIn("Authorization", headers)
+            self.assertNotIn("Cookie", headers)
+
+    async def test_tcp_and_http_are_independent(self):
+        self.assertTrue(await probe_tcp("127.0.0.1", self.port))
+        target = ProbeTarget(self.url.with_path("/error"), "127.0.0.1", self.port)
+        result = await probe_host(self.session, target)
+        self.assertFalse(result.http.reachable)
+        self.assertEqual(result.http.status, 502)
+        self.assertTrue(result.tcp_reachable)
+        with patch(
+            "custom_components.nginx_proxy_insight.probe.asyncio.open_connection",
+            side_effect=OSError("synthetic connection failure"),
+        ):
+            result = await probe_host(self.session, replace(target, url=self.url))
+        self.assertTrue(result.http.reachable)
+        self.assertFalse(result.tcp_reachable)
+
+    async def test_unavailable_and_unknown_measurements(self):
+        with patch.object(
+            self.session, "head", side_effect=aiohttp.ClientConnectionError("test")
+        ):
+            self.assertEqual(
+                await probe_http(self.session, self.url), HttpResult(False)
+            )
+        self.assertEqual(await probe_http(self.session, None), HttpResult())
+        self.assertIsNone(await probe_tcp(None, self.port))
+        with patch.object(self.session, "head", side_effect=TimeoutError):
+            self.assertEqual(
+                await probe_http(self.session, self.url), HttpResult(False)
+            )
+
+    async def test_round_bound_and_rotation(self):
+        runner = ProbeRunner(self.session)
+        hosts = {i: host(i) for i in range(1, 13)}
+        started = []
+
+        async def slow_probe(session, target):
+            started.append(target)
+            await asyncio.sleep(10)
+
+        with (
+            patch("custom_components.nginx_proxy_insight.probe.ROUND_TIMEOUT", 0.02),
+            patch(
+                "custom_components.nginx_proxy_insight.probe.probe_host",
+                side_effect=slow_probe,
+            ),
+        ):
+            self.assertEqual(await runner.scan(hosts), {})
+            self.assertEqual(len(started), 4)
+            self.assertEqual(runner._offset, 1)
+        with patch(
+            "custom_components.nginx_proxy_insight.probe.probe_host",
+            new_callable=AsyncMock,
+        ) as probe:
+            probe.return_value = HostObservation(
+                ProbeTarget.from_host(host()), HttpResult(True, 200, 1.0), True
+            )
+            results = await runner.scan({1: host(), 2: host(2, enabled=False)})
+            self.assertEqual(set(results), {1})

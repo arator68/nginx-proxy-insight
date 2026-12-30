@@ -112,6 +112,21 @@
       },
       "expires_on": {
         "name": "Certificate expiry"
+      },
+      "proxy_http_status": {
+        "name": "HTTP status code"
+      },
+      "proxy_response_time": {
+        "name": "HTTP response time"
+      },
+      "proxy_reachable_count": {
+        "name": "HTTP reachable proxy hosts"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP unreachable or server error"
+      },
+      "proxy_unverified_count": {
+        "name": "Unverified proxy hosts"
       }
     },
     "binary_sensor": {
@@ -120,6 +135,28 @@
       },
       "nginx_online": {
         "name": "NPM nginx configuration status"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP reachable (no server error)"
+      },
+      "target_tcp_reachable": {
+        "name": "Target port reachable"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Reachability monitoring",
+        "description": "Active checks run from Home Assistant. Enable only for trusted destinations you manage.",
+        "data": {
+          "active_probes": "Active reachability checks",
+          "probe_interval": "Check interval"
+        },
+        "data_description": {
+          "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
+          "probe_interval": "Seconds between checks (30–3600)."
+        }
       }
     }
   }

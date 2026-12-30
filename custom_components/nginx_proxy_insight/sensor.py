@@ -9,6 +9,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
+from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -17,6 +18,8 @@ from homeassistant.helpers.typing import StateType
 from .coordinator import NpmConfigEntry, Snapshot
 from .entity import NpmEntity, track_resources
 from .models import Certificate, ProxyHost
+from .probe import current_observation
+from .probe_entity import NpmProbeEntity
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -179,6 +182,82 @@ class NpmResourceSensor(NpmEntity, SensorEntity):
         return None
 
 
+PROBE_HOST_SENSORS = (
+    SensorEntityDescription(key="proxy_http_status"),
+    SensorEntityDescription(
+        key="proxy_response_time",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MILLISECONDS,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=1,
+    ),
+)
+
+PROBE_COUNT_SENSORS = (
+    SensorEntityDescription(
+        key="proxy_reachable_count", state_class=SensorStateClass.MEASUREMENT
+    ),
+    SensorEntityDescription(
+        key="proxy_unreachable_count", state_class=SensorStateClass.MEASUREMENT
+    ),
+    SensorEntityDescription(
+        key="proxy_unverified_count", state_class=SensorStateClass.MEASUREMENT
+    ),
+)
+
+
+class NpmProbeHostSensor(NpmProbeEntity, SensorEntity):
+    """Expose the actual response code and time, unknown on connection failure."""
+
+    def __init__(
+        self,
+        entry: NpmConfigEntry,
+        resource_id: int,
+        description: SensorEntityDescription,
+    ) -> None:
+        self.entity_description = description
+        super().__init__(entry, description.key, "proxy_host", resource_id)
+
+    @property
+    def native_value(self) -> int | float | None:
+        observation = self.observation
+        if observation is None:
+            return None
+        if self.entity_description.key == "proxy_http_status":
+            return observation.http.status
+        return observation.http.response_ms
+
+
+class NpmProbeCountSensor(NpmProbeEntity, SensorEntity):
+    """Count known HTTP results separately from unverified enabled hosts."""
+
+    def __init__(
+        self, entry: NpmConfigEntry, description: SensorEntityDescription
+    ) -> None:
+        self.entity_description = description
+        super().__init__(entry, description.key)
+
+    @property
+    def native_value(self) -> int | None:
+        observations = self.coordinator.probes.data
+        if observations is None:
+            return None
+        expected = {
+            "proxy_reachable_count": True,
+            "proxy_unreachable_count": False,
+            "proxy_unverified_count": None,
+        }[self.entity_description.key]
+        count = 0
+        for host in self.coordinator.data.hosts.values():
+            if host.enabled is False:
+                continue
+            observation = current_observation(host, observations)
+            value = observation.http.reachable if observation else None
+            if value is expected:
+                count += 1
+        return count
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: NpmConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -190,14 +269,26 @@ async def async_setup_entry(
         NpmInstanceSensor(entry, description) for description in descriptions
     )
 
+    if entry.runtime_data.probes is not None:
+        async_add_entities(
+            NpmProbeCountSensor(entry, description)
+            for description in PROBE_COUNT_SENSORS
+        )
+
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
         resource_descriptions = (
             PROXY_SENSORS if kind == "proxy_host" else CERTIFICATE_SENSORS
         )
-        return [
+        entities: list[NpmEntity] = [
             NpmResourceSensor(entry, kind, resource_id, description)
             for description in resource_descriptions
         ]
+        if kind == "proxy_host" and entry.runtime_data.probes is not None:
+            entities.extend(
+                NpmProbeHostSensor(entry, resource_id, description)
+                for description in PROBE_HOST_SENSORS
+            )
+        return entities
 
     track_resources(
         entry,

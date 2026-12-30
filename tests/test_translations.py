@@ -7,6 +7,8 @@ from custom_components.nginx_proxy_insight.sensor import (
     CERTIFICATE_COUNT,
     CERTIFICATE_SENSORS,
     INSTANCE_SENSORS,
+    PROBE_COUNT_SENSORS,
+    PROBE_HOST_SENSORS,
     PROXY_SENSORS,
 )
 
@@ -37,10 +39,21 @@ def test_native_translation_key_parity():
             CERTIFICATE_COUNT,
             *PROXY_SENSORS,
             *CERTIFICATE_SENSORS,
+            *PROBE_COUNT_SENSORS,
+            *PROBE_HOST_SENSORS,
         ):
             assert sensors[description.key]["name"]
             if description.options:
                 assert set(description.options) == set(
                     sensors[description.key]["state"]
                 )
-        assert set(translated["entity"]["binary_sensor"]) == {"enabled", "nginx_online"}
+        assert set(translated["entity"]["binary_sensor"]) == {
+            "enabled",
+            "nginx_online",
+            "proxy_http_reachable",
+            "target_tcp_reachable",
+        }
+        assert set(translated["options"]["step"]["init"]["data"]) == {
+            "active_probes",
+            "probe_interval",
+        }

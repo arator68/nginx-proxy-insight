@@ -1,12 +1,16 @@
 """Read-only boolean configuration and reported nginx status."""
 
-from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import NpmConfigEntry
 from .entity import NpmEntity, track_resources
 from .models import ProxyHost
+from .probe_entity import NpmProbeEntity
 
 
 class NpmHostBinarySensor(NpmEntity, BinarySensorEntity):
@@ -26,16 +30,41 @@ class NpmHostBinarySensor(NpmEntity, BinarySensorEntity):
         return resource.nginx_online
 
 
+class NpmProbeBinarySensor(NpmProbeEntity, BinarySensorEntity):
+    """Report observed HTTP/TCP connectivity, not the configured flags."""
+
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+
+    def __init__(self, entry: NpmConfigEntry, resource_id: int, key: str) -> None:
+        self.key = key
+        super().__init__(entry, key, "proxy_host", resource_id)
+
+    @property
+    def is_on(self) -> bool | None:
+        observation = self.observation
+        if observation is None:
+            return None
+        if self.key == "proxy_http_reachable":
+            return observation.http.reachable
+        return observation.tcp_reachable
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: NpmConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Add the reported configuration flags for all discovered proxy hosts."""
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
-        return [
+        entities: list[NpmEntity] = [
             NpmHostBinarySensor(entry, resource_id, key)
             for key in ("enabled", "nginx_online")
         ]
+        if entry.runtime_data.probes is not None:
+            entities.extend(
+                NpmProbeBinarySensor(entry, resource_id, key)
+                for key in ("proxy_http_reachable", "target_tcp_reachable")
+            )
+        return entities
 
     track_resources(
         entry,

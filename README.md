@@ -14,11 +14,11 @@ Independent Home Assistant integration for read-only monitoring of Nginx Proxy M
 - Central polling every 60 seconds, native English and German translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
 
-NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. The integration does not probe upstream services or change NPM configuration.
+NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration does not change NPM configuration.
 
 ## Setup
 
-Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; real NPM testing is still required.
+Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; initial installation and inventory reading were tested against this version; active monitoring requires deployment testing.
 
 For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` as a custom integration repository and select the development pre-release, if available. A Marketplace catalog listing is not required. If the first repository registration does not accept a pre-release-only repository, use the manual test package until repository registration is resolved.
 
@@ -33,3 +33,31 @@ Automatic cleanup is disabled by default; enabling it permits HA device/entity r
 Changes go through a dedicated feature or fix branch and pull request into `develop`. The `main` branch is reserved for explicitly approved releases. Passing tests do not constitute permission to publish.
 
 See [API contract](docs/api-contract.md) and [development rules](CONTRIBUTING.md). The project uses the MIT license. The pinned development harness runs real Home Assistant Core with mocked NPM API responses plus independent mock HTTP tests.
+
+### Optional active reachability monitoring
+
+Open the integration's options (Configure) to enable active checks and set their
+interval (30–3600 seconds, default 60). They are off by default, including for
+existing entries. Enable only for trusted NPM instances and destinations that
+you manage; checks originate from the Home Assistant network.
+
+- The primary configured domain is checked using an unauthenticated HEAD request
+  to its root, HTTPS when a certificate ID is assigned and HTTP otherwise.
+  Redirects are not followed, TLS certificates are verified, and response bodies
+  are not read. A 2xx, 3xx or 4xx response indicates HTTP connectivity without a
+  server error (including access-denied or method-not-allowed responses); a 5xx
+  response, DNS/connection/TLS error or timeout does not. This does not prove a
+  particular application or redirect destination is healthy.
+- A separate TCP connection to the configured forwarding host and port tests
+  reachability from HA, not from the NPM container. Docker-only names, firewall
+  rules or different network routes can therefore produce different results.
+  No application data is sent to the target.
+- Each host has HTTP connectivity, target TCP connectivity, HTTP status code
+  and response time to headers. Disabled hosts, missing/malformed destinations,
+  and checks that have not completed have unknown values rather than fabricated
+  zeros. Central counts distinguish reachable, failed, and unverified hosts.
+- Checks run independently of the 60-second API update schedule, with up to
+  four hosts concurrently, five-second connection/request timeouts and a
+  20-second round budget. Large inventories rotate priority across rounds.
+  Results are not used to modify NPM, infer inventory completeness or delete
+  devices. Config changes invalidate earlier observations of changed targets.

@@ -50,6 +50,7 @@ jobs:
         run: |
           python -m unittest discover -s tests -p 'test_api.py' -v
           python -m unittest discover -s tests -p 'test_models.py' -v
+          python -m unittest discover -s tests -p 'test_probe.py' -v
       - name: Native Home Assistant tests
         run: python -m pytest -q tests/test_ha_integration.py tests/test_translations.py
       - name: Validate with hassfest
