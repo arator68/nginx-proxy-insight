@@ -1,6 +1,7 @@
 """Exercise native Home Assistant setup, registry, polling and config flow."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
@@ -1769,3 +1770,132 @@ async def test_coupled_redirection_ambiguous_disable_and_revision_guard(
     assert hass.states.get(switch).state == STATE_ON
     assert api.set_redirection_enabled.await_count == 2
     api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_redirection_history_statistics_gaps_and_reload(hass, entry, api):
+    """Correctness, not target reachability; isolate same-ID proxy history."""
+    redirect = redirection()
+    api.redirection_hosts.return_value = (redirect,)
+    target = RedirectionTarget.from_host(redirect)
+    ok = RedirectionObservation(target, True, 301, 12.0)
+    wrong = RedirectionObservation(target, False, 302, 6.0)
+    failed = RedirectionObservation(target, False)
+    proxy_ok = HostObservation(
+        ProbeTarget.from_host(host()), HttpResult(True, 200, 30.0), True
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_REDIRECTION_PROBES: True,
+            CONF_PROBE_INTERVAL: 60,
+        },
+    )
+    start = 1_800_000_000
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: proxy_ok},
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.redirection_coordinator.RedirectionRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: ok},
+        ) as scan,
+        patch(
+            "custom_components.nginx_proxy_insight.history_store.time",
+            return_value=start,
+        ) as clock,
+    ):
+        await setup_entry(hass, entry)
+        probes = entry.runtime_data.redirection_probes
+        uptime = entity_id(hass, entry, "sensor", "redirection_host:3:availability_24h")
+        downtime = entity_id(hass, entry, "sensor", "redirection_host:3:downtime_24h")
+        count = entity_id(hass, entry, "sensor", "redirection_host:3:outages_24h")
+        last = entity_id(hass, entry, "sensor", "redirection_host:3:last_outage")
+        switch = entity_id(hass, entry, "switch", "redirection_host:3:maintenance")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        proxy_uptime = entity_id(hass, entry, "sensor", "proxy_host:3:availability_24h")
+        assert uptime != proxy_uptime
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+
+        async def sample(offset, results):
+            clock.return_value = start + offset
+            scan.return_value = results
+            await entry.runtime_data.redirection_probes.async_refresh()
+            await hass.async_block_till_done()
+
+        await sample(60, {3: wrong})
+        await sample(120, {3: failed})
+        await sample(180, {3: ok})
+        assert float(hass.states.get(uptime).state) == 33.33
+        assert float(hass.states.get(downtime).state) == 120
+        assert hass.states.get(count).state == "1"
+        assert hass.states.get(last).state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+        for period in ("7d", "30d"):
+            sensor = entity_id(
+                hass, entry, "sensor", f"redirection_host:3:availability_{period}"
+            )
+            assert float(hass.states.get(sensor).state) == 33.33
+        view = hass.states.get(overview).attributes["overview"]
+        stats = view["redirections"]["hosts"][0]["statistics"]
+        assert stats["periods"]["24h"]["checks"] == 4
+        assert stats["latency"][-1]["response_ms"] == 10.0
+        assert stats["latency"][-1]["failed_checks"] == 2
+        assert stats["last_outage_seconds"] == 120
+        assert view["hosts"][0]["statistics"]["periods"]["24h"]["checks"] == 1
+
+        # A local pause breaks continuity even when no scheduled round runs.
+        clock.return_value = start + 190
+        await set_maintenance(hass, switch, True)
+        await set_maintenance(hass, switch, False)
+        await sample(240, {3: ok})
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+        # A missed result and temporary loss of the optional inventory are gaps.
+        await sample(300, {})
+        await sample(360, {3: ok})
+        api.redirection_hosts.side_effect = PermissionDenied("synthetic")
+        await refresh(hass, entry)
+        assert hass.states.get(uptime).state == STATE_UNAVAILABLE
+        api.redirection_hosts.side_effect = None
+        await refresh(hass, entry)
+        await sample(420, {3: ok})
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+
+        # Reload persists aggregates and does not bridge the unobserved time.
+        clock.return_value = start + 450
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert (
+            entity_id(hass, entry, "sensor", "redirection_host:3:availability_24h")
+            == uptime
+        )
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+        assert float(hass.states.get(downtime).state) == 120
+        assert hass.states.get(count).state == "1"
+        assert hass.states.get(proxy_uptime).state == STATE_UNKNOWN
+
+        # Same numeric ID with a changed expected code starts a new series.
+        changed = replace(redirect, forward_http_code=302)
+        api.redirection_hosts.return_value = (changed,)
+        await refresh(hass, entry)
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+        await sample(
+            510,
+            {
+                3: RedirectionObservation(
+                    RedirectionTarget.from_host(changed), True, 302, 7.0
+                )
+            },
+        )
+        stats = hass.states.get(overview).attributes["overview"]["redirections"][
+            "hosts"
+        ][0]["statistics"]
+        assert stats["periods"]["24h"]["checks"] == 1
+        assert stats["periods"]["24h"]["observed_seconds"] == 0
+        assert stats["last_outage"] is None
+        assert hass.states.get(count).state == "0"
+        assert probes is not entry.runtime_data.redirection_probes
+        api.set_redirection_enabled.assert_not_awaited()

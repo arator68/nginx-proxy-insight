@@ -82,5 +82,8 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             ),
             probes_enabled=redirections is not None,
             maintenance=self.coordinator.redirection_maintenance_ids,
+            history_view=(
+                redirections.history.view if redirections is not None else None
+            ),
         )
         return attrs

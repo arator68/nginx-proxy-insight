@@ -298,7 +298,7 @@ class NginxProxyInsightCard extends HTMLElement {
       </div>
     </details>`;
   }
-  _redirection(host, openHosts) {
+  _redirection(host, openHosts, probesEnabled = false) {
     const id = `redirect-${host.id}`;
     const paused = host.maintenance === true;
     const badge = paused ? `<span class="tag idle">${this._t("host_maintenance")}</span>`
@@ -328,6 +328,7 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("preserve_path", this._tag(host.preserve_path, "config_on", "config_off"))}
           ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
         </div>
+        ${probesEnabled && (host.enabled === true || paused) ? this._history(host.statistics) : ""}
       </div>
     </details>`;
   }
@@ -348,7 +349,7 @@ class NginxProxyInsightCard extends HTMLElement {
       <div class="grid">${tiles}</div>${!view?.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}</section>`;
   }
   _redirectionHosts(view, openHosts, showSummary) {
-    const hosts = Array.isArray(view?.hosts) ? view.hosts.map(host => this._redirection(host, openHosts)).join("") : "";
+    const hosts = Array.isArray(view?.hosts) ? view.hosts.map(host => this._redirection(host, openHosts, view.probes_enabled)).join("") : "";
     const hint = Array.isArray(view?.hosts) ? "no_redirections" : "redirections_unavailable";
     return `<section class="section" data-section="redirections"><h3>${this._t("redirection_hosts")}</h3>
       ${!showSummary && !view?.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}${hosts || `<div class="empty">${this._t(hint)}</div>`}</section>`;

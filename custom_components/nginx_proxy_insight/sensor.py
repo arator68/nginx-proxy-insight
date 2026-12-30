@@ -291,6 +291,10 @@ async def async_setup_entry(
                     RedirectionProbeSensor(entry, resource_id, description)
                     for description in REDIRECTION_PROBE_SENSORS
                 )
+                redirects.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
             return redirects
         resource_descriptions = (
             PROXY_SENSORS if kind == "proxy_host" else CERTIFICATE_SENSORS

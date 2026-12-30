@@ -517,3 +517,28 @@ assert.match(redirectListContent.innerHTML, /<summary class="host-summary">[\s\S
 assert.ok(!redirectListContent.innerHTML.includes(dictionaries.de.redirection_mismatch));
 assert.ok(!redirectListContent.innerHTML.includes("8,2 ms"));
 console.log("Redirection maintenance display and count passed.");
+
+
+// Render identical backend statistics for redirects, without creating any data.
+const redirectHistory = structuredClone(redirectExample);
+redirectHistory.attributes.overview.redirections.hosts[0].statistics =
+  structuredClone(historical.attributes.overview.hosts[0].statistics);
+redirectListCard.hass = hass("de-DE", {[example.entity_id]:redirectHistory});
+assert.ok(redirectListContent.innerHTML.includes("75,5 %"));
+assert.ok(redirectListContent.innerHTML.includes("14,7 min"));
+assert.ok(redirectListContent.innerHTML.includes("history-bar missing"));
+assert.ok(redirectListContent.innerHTML.includes("history-bar failed"));
+assert.equal((redirectListContent.innerHTML.match(/<i style="height:/g) || []).length, 1);
+assert.ok(redirectListContent.rows[0].open);
+const redirectHistoryPaused = structuredClone(redirectHistory);
+Object.assign(redirectHistoryPaused.attributes.overview.redirections.hosts[0], {
+  maintenance:true, enabled:false, matches:null, response_ms:null, http_status:null
+});
+redirectListCard.hass = hass("de-DE", {[example.entity_id]:redirectHistoryPaused});
+assert.ok(redirectListContent.innerHTML.includes("75,5 %"));
+assert.ok(redirectListContent.innerHTML.includes(dictionaries.de.host_maintenance));
+const redirectHistoryDisabled = structuredClone(redirectHistoryPaused);
+redirectHistoryDisabled.attributes.overview.redirections.probes_enabled = false;
+redirectListCard.hass = hass("de-DE", {[example.entity_id]:redirectHistoryDisabled});
+assert.ok(!redirectListContent.innerHTML.includes('class="history-table"'));
+console.log("Redirection history parity, missing samples, maintenance and disabled checks passed.");

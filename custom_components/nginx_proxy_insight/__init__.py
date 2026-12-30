@@ -10,7 +10,7 @@ from .const import CONF_ACTIVE_PROBES, CONF_REDIRECTION_PROBES, DOMAIN, PLATFORM
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
 from .health_store import HealthTracker, health_store
-from .history_store import history_store
+from .history_store import history_store, redirection_history_store
 from .maintenance import maintenance_store, redirection_maintenance_store
 from .probe_coordinator import ProbeCoordinator
 from .redirection_coordinator import RedirectionCoordinator
@@ -45,6 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         await coordinator.probes.async_refresh()
     if entry.options.get(CONF_REDIRECTION_PROBES, False):
         coordinator.redirection_probes = RedirectionCoordinator(coordinator, entry)
+        await coordinator.redirection_probes.history.async_load()
         await coordinator.redirection_probes.async_refresh()
     coordinator.health_tracker = HealthTracker(coordinator, entry)
     await coordinator.health_tracker.async_start()
@@ -68,6 +69,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
         redirection_maintenance.closing = False
     if unloaded and entry.runtime_data.probes is not None:
         await entry.runtime_data.probes.history.async_flush()
+    if unloaded and entry.runtime_data.redirection_probes is not None:
+        await entry.runtime_data.redirection_probes.history.async_flush()
     if unloaded:
         await entry.runtime_data.health_tracker.async_flush()
     return unloaded
@@ -78,6 +81,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None
     await maintenance_store(hass, entry.entry_id).async_remove()
     await redirection_maintenance_store(hass, entry.entry_id).async_remove()
     await history_store(hass, entry.entry_id).async_remove()
+    await redirection_history_store(hass, entry.entry_id).async_remove()
     await health_store(hass, entry.entry_id).async_remove()
     if not any(
         item.entry_id != entry.entry_id

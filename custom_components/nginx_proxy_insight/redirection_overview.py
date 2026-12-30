@@ -1,6 +1,6 @@
 """Shared, backend-owned redirection counts and dashboard data."""
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 
 from .models import RedirectionHost
 from .redirection_probe import RedirectionObservation, current_redirection
@@ -66,6 +66,7 @@ def redirection_view(
     *,
     probes_enabled: bool,
     maintenance: Collection[int] = (),
+    history_view: Callable[[RedirectionHost], dict | None] | None = None,
 ) -> dict:
     """Isolate the new card section; expose only configured and measured fields."""
     rows = None
@@ -91,6 +92,7 @@ def redirection_view(
                     "matches": result.matches if result else None,
                     "http_status": result.status if result else None,
                     "response_ms": result.response_ms if result else None,
+                    "statistics": history_view(host) if history_view else None,
                 }
             )
     return {

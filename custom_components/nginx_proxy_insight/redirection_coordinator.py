@@ -1,4 +1,4 @@
-"""Independent redirection checks; no changes to proxy health or history."""
+"""Independent redirection checks and observed-time history."""
 
 import logging
 from datetime import timedelta
@@ -9,6 +9,8 @@ from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL, DOMAIN
+from .history_store import RedirectionHistory
+from .probe import ROUND_TIMEOUT
 from .redirection_probe import (
     RedirectionObservation,
     RedirectionRunner,
@@ -33,6 +35,12 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             always_update=True,
         )
         self.inventory = inventory
+        self.history = RedirectionHistory(inventory.hass, entry.entry_id)
+        self.max_history_gap = (
+            entry.options.get(CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL)
+            + ROUND_TIMEOUT
+            + 10
+        )
         self._generations: dict[int, int] = {}
         self._targets = self._current_targets()
         self.runner = RedirectionRunner(
@@ -59,11 +67,21 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
 
     @callback
     def async_inventory_changed(self) -> None:
+        hosts = (
+            self.inventory.data.redirections
+            if self.inventory.last_update_success
+            else None
+        )
+        if hosts is None:
+            self.history.interrupt()
+        else:
+            self.history.inventory_changed(hosts)
         targets = self._current_targets()
         if targets != self._targets:
             for key in targets.keys() | self._targets.keys():
                 if targets.get(key) != self._targets.get(key):
                     self._generations[key] = self._generations.get(key, 0) + 1
+                    self.history.interrupt_host(key)
             self._targets = targets
             if self.data:
                 self.async_set_updated_data(
@@ -78,14 +96,26 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
     async def _async_update_data(self) -> dict[int, RedirectionObservation]:
         targets = self._current_targets()
         generations = dict(self._generations)
-        results = await self.runner.scan(targets)
-        if not self.inventory.last_update_success:
+        try:
+            results = await self.runner.scan(targets)
+        except Exception:
+            self.history.interrupt()
+            raise
+        hosts = (
+            self.inventory.data.redirections
+            if self.inventory.last_update_success
+            else None
+        )
+        if hosts is None:
+            self.history.interrupt()
             return {}
         current = self._current_targets()
-        return {
+        observations = {
             key: result
             for key, result in results.items()
             if key in targets
             and result.target == targets[key] == current.get(key)
             and generations.get(key, 0) == self._generations.get(key, 0)
         }
+        self.history.record(hosts, observations, self.max_history_gap)
+        return observations
