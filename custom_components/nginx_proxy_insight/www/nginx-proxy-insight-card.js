@@ -474,8 +474,8 @@ class NginxProxyInsightCard extends HTMLElement {
     const certificates = showCertificates && Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
     this._content.innerHTML = header(api) + `
-      ${showSummary ? `<div data-section="summary"><div class="grid">${tiles}</div>
-      <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div></div>` : ""}
+      ${showSummary ? `<section class="section" data-section="summary"><h3>${this._t("proxy_summary")}</h3>
+      <div class="grid">${tiles}</div><div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div></section>` : ""}
       ${healthPanel()}
       ${showHosts ? `<section class="section" data-section="hosts"><h3>${this._t("proxy_hosts")}</h3>${!showSummary && !view.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
       ${showRedirectionSummary ? this._redirectionSummary(view.redirections) : ""}

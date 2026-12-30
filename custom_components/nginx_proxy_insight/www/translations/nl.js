@@ -16,6 +16,7 @@ export default {
   "cert_unavailable": "Certificaatinventaris niet beschikbaar.",
   "no_hosts": "Geen zichtbare proxyhosts.",
   "no_certificates": "Geen zichtbare SSL-certificaten.",
+  "proxy_summary": "Proxyoverzicht",
   "proxy_hosts": "Proxyhosts",
   "certificates": "SSL-certificaten",
   "configuration": "NPM-configuratie",

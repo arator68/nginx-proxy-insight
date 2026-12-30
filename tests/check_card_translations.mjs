@@ -314,6 +314,7 @@ for (let mask = 0; mask < (1 << sectionOptions.length); mask++) {
   const html = content.innerHTML;
   assert.equal(html.includes('class="heading"'), config.show_header, "header " + mask);
   assert.equal(html.includes('data-section="summary"'), config.show_summary, "summary " + mask);
+  assert.equal(html.includes(`<h3>${dictionaries.de.proxy_summary}</h3>`), config.show_summary, "proxy summary heading " + mask);
   assert.equal(html.includes('class="health-counts"'), config.show_health, "health " + mask);
   assert.equal(html.includes(dictionaries.de.incident_http), config.show_incidents, "incidents " + mask);
   assert.equal(html.includes(dictionaries.de.health_recent), config.show_incidents, "recent " + mask);
@@ -542,3 +543,13 @@ redirectHistoryDisabled.attributes.overview.redirections.probes_enabled = false;
 redirectListCard.hass = hass("de-DE", {[example.entity_id]:redirectHistoryDisabled});
 assert.ok(!redirectListContent.innerHTML.includes('class="history-table"'));
 console.log("Redirection history parity, missing samples, maintenance and disabled checks passed.");
+
+
+// Both independently configured summary cards use localized section headings.
+for (const lang of expected) {
+  card.setConfig(sectionConfig("show_summary", "show_redirection_summary"));
+  card.hass = hass(lang, {[example.entity_id]:redirectExample});
+  assert.ok(content.innerHTML.includes(`<section class="section" data-section="summary"><h3>${dictionaries[lang].proxy_summary}</h3>`));
+  assert.ok(content.innerHTML.includes(`<section class="section" data-section="redirection-summary"><h3>${dictionaries[lang].redirection_summary}</h3>`));
+}
+console.log("Matching localized proxy and redirection summary headings passed.");

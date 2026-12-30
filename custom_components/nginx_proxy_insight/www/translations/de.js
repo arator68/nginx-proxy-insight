@@ -16,6 +16,7 @@ export default {
   "cert_unavailable": "Zertifikatsdaten nicht verfügbar.",
   "no_hosts": "Keine sichtbaren Proxy-Hosts.",
   "no_certificates": "Keine sichtbaren SSL-Zertifikate.",
+  "proxy_summary": "Proxy-Übersicht",
   "proxy_hosts": "Proxy-Hosts",
   "certificates": "SSL-Zertifikate",
   "configuration": "NPM-Konfiguration",

@@ -16,6 +16,7 @@ export default {
   "cert_unavailable": "Inventario de certificados no disponible.",
   "no_hosts": "No hay hosts proxy visibles.",
   "no_certificates": "No hay certificados SSL visibles.",
+  "proxy_summary": "Resumen de hosts proxy",
   "proxy_hosts": "Hosts proxy",
   "certificates": "Certificados SSL",
   "configuration": "Configuración de NPM",
