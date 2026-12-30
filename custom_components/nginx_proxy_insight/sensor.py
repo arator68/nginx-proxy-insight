@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import StateType
 
 from .coordinator import NpmConfigEntry, Snapshot
 from .entity import NpmEntity, track_resources
+from .history_sensor import HISTORY_SENSORS, NpmHistorySensor
 from .models import Certificate, ProxyHost
 from .overview import enabled_count, nginx_count, probe_counts
 from .overview_sensor import NpmOverviewSensor
@@ -265,6 +266,10 @@ async def async_setup_entry(
             entities.extend(
                 NpmProbeHostSensor(entry, resource_id, description)
                 for description in PROBE_HOST_SENSORS
+            )
+            entities.extend(
+                NpmHistorySensor(entry, resource_id, description)
+                for description in HISTORY_SENSORS
             )
         return entities
 

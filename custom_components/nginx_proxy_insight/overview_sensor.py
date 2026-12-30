@@ -49,6 +49,7 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             "instance_name": self._entry.title,
         }
         if not self.coordinator.last_update_success:
+            attrs["inventory_unavailable"] = True
             return attrs
         probes = self.coordinator.probes
         attrs["overview"] = build_overview(
@@ -56,5 +57,6 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             probes.data if probes is not None and probes.last_update_success else None,
             probes_enabled=probes is not None,
             certificates_enabled=self.coordinator.monitor_certificates,
+            history_view=probes.history.view if probes is not None else None,
         )
         return attrs

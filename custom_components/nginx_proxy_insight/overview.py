@@ -1,6 +1,6 @@
 """Language-neutral presentation data shared by sensors and the dashboard."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from .models import ProxyHost
@@ -48,12 +48,30 @@ def probe_counts(
     return counts
 
 
+def observed_failure(observation: HostObservation | None) -> str | None:
+    """Describe independent failed observations, never diagnose a root cause."""
+    if observation is None or observation.http.reachable is not False:
+        return None
+    if observation.http.status is not None:
+        return (
+            "http_error_and_tcp_failure"
+            if observation.tcp_reachable is False
+            else "http_error"
+        )
+    return (
+        "http_connection_and_tcp_failure"
+        if observation.tcp_reachable is False
+        else "http_connection_failure"
+    )
+
+
 def build_overview(
     snapshot: "Snapshot",
     observations: Mapping[int, HostObservation] | None,
     *,
     probes_enabled: bool,
     certificates_enabled: bool,
+    history_view: Callable[[ProxyHost], dict | None] | None = None,
 ) -> dict:
     """Publish only allowlisted current fields, with unknown distinct from zero."""
     counts = {
@@ -93,6 +111,8 @@ def build_overview(
                 "http_status": result.http.status if result else None,
                 "response_ms": result.http.response_ms if result else None,
                 "tcp_reachable": result.tcp_reachable if result else None,
+                "statistics": history_view(host) if history_view else None,
+                "failure_kind": observed_failure(result),
             }
         )
     certificates = None
