@@ -284,7 +284,7 @@ class NginxProxyInsightCard extends HTMLElement {
     this._previousEntity = entity;
     this._previousMetadata = metadata;
     const signature = JSON.stringify([metadata, entity?.entity_id, entity?.state, attributes?.instance_name,
-      attributes?.nginx_proxy_insight_dashboard, attributes?.inventory_unavailable, view]);
+      attributes?.nginx_proxy_insight_dashboard, view]);
     if (signature === this._signature) return;
     this._signature = signature;
     // Capture the browser's native disclosure state before replacing any markup.
@@ -303,7 +303,7 @@ class NginxProxyInsightCard extends HTMLElement {
     if (!entity || (this._config.entity && attributes?.nginx_proxy_insight_dashboard !== true)) {
       error = this._config.entity ? "missing_instance" : all.length > 1 ? "multiple_instances" : "no_instance";
     } else if (entity.state === "unavailable" || entity.state === "unknown" || !view) {
-      error = attributes?.inventory_unavailable === true ? "inventory_unavailable" : "unavailable";
+      error = entity.state === "unavailable" ? "inventory_unavailable" : "unavailable";
     } else if (view.schema_version !== 1) {
       error = "unsupported_schema";
     }

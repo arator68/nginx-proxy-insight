@@ -43,13 +43,17 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         return "ready"
 
     @property
-    def extra_state_attributes(self) -> dict:
-        attrs = {
+    def capability_attributes(self) -> dict:
+        """Keep the dashboard identity even when HA removes state attributes."""
+        return {
+            **(super().capability_attributes or {}),
             "nginx_proxy_insight_dashboard": True,
-            "instance_name": self._entry.title,
         }
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = {"instance_name": self._entry.title}
         if not self.coordinator.last_update_success:
-            attrs["inventory_unavailable"] = True
             return attrs
         probes = self.coordinator.probes
         attrs["overview"] = build_overview(

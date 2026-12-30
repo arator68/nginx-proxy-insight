@@ -699,7 +699,7 @@ async def test_history_native_sensors_api_gap_and_reload(hass, entry, api):
         api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
         await refresh(hass, entry)
         assert hass.states.get(overview).state == STATE_UNAVAILABLE
-        assert hass.states.get(overview).attributes["inventory_unavailable"]
+        assert hass.states.get(overview).attributes["nginx_proxy_insight_dashboard"]
         api.proxy_hosts.side_effect = None
         clock.return_value = start + 150
         await refresh(hass, entry)
