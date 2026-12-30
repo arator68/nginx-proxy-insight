@@ -250,7 +250,7 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
             ).matches
         )
         self.assertEqual(len(self.requests), 4)
-        for method, path, headers in self.requests:
+        for method, _path, headers in self.requests:
             self.assertEqual(method, "HEAD")
             self.assertNotIn("Authorization", headers)
             self.assertNotIn("Cookie", headers)
