@@ -32,6 +32,8 @@ from .redirection_entity import (
     RedirectionCountSensor,
     RedirectionProbeSensor,
 )
+from .stream_entity import STREAM_COUNTS, STREAM_SENSORS, StreamConfigSensor, StreamCountSensor, StreamTimeSensor
+from .stream_overview import PROBE_COUNT_KEYS as STREAM_PROBE_COUNT_KEYS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -277,7 +279,26 @@ async def async_setup_entry(
         )
     )
 
+    async_add_entities(
+        StreamCountSensor(entry, description)
+        for description in STREAM_COUNTS
+        if entry.runtime_data.stream_probes is not None
+        or description.key not in STREAM_PROBE_COUNT_KEYS
+    )
+
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "stream":
+            streams: list[NpmEntity] = [
+                StreamConfigSensor(entry, resource_id, description)
+                for description in STREAM_SENSORS
+            ]
+            if entry.runtime_data.stream_probes is not None:
+                streams.append(StreamTimeSensor(entry, resource_id))
+                streams.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
+            return streams
         if kind == "redirection_host":
             redirects: list[NpmEntity] = [
                 NpmResourceSensor(entry, kind, resource_id, PROXY_SENSORS[0]),
@@ -324,4 +345,5 @@ async def async_setup_entry(
         platform="sensor",
         representative_key="primary_domain",
         include_redirections=True,
+        include_streams=True,
     )

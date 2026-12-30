@@ -211,6 +211,60 @@
       },
       "redirection_maintenance_count": {
         "name": "Hosts de redirección en mantenimiento"
+      },
+      "stream_count": {
+        "name": "Streams"
+      },
+      "stream_enabled_count": {
+        "name": "Streams – Habilitados"
+      },
+      "stream_disabled_count": {
+        "name": "Streams – Deshabilitados"
+      },
+      "stream_online_count": {
+        "name": "Streams – NPM en línea"
+      },
+      "stream_maintenance_count": {
+        "name": "Streams – En mantenimiento"
+      },
+      "stream_reachable_count": {
+        "name": "Streams – TCP accesible"
+      },
+      "stream_failed_count": {
+        "name": "Streams – Fallo TCP"
+      },
+      "stream_unverified_count": {
+        "name": "Streams – Sin comprobar"
+      },
+      "stream_incoming_port": {
+        "name": "Puerto de entrada"
+      },
+      "stream_forwarding_host": {
+        "name": "Destino de reenvío"
+      },
+      "stream_forwarding_port": {
+        "name": "Puerto de destino"
+      },
+      "stream_connection_time": {
+        "name": "Tiempo de conexión TCP"
+      },
+      "stream_availability_24h": {
+        "name": "Disponibilidad TCP 24 h"
+      },
+      "stream_availability_7d": {
+        "name": "Disponibilidad TCP 7 días"
+      },
+      "stream_availability_30d": {
+        "name": "Disponibilidad TCP 30 días"
+      },
+      "stream_outages_24h": {
+        "name": "Fallos TCP observados 24 h"
+      },
+      "stream_downtime_24h": {
+        "name": "Tiempo de caída TCP estimado 24 h"
+      },
+      "stream_last_outage": {
+        "name": "Último fallo TCP observado"
       }
     },
     "binary_sensor": {
@@ -237,6 +291,18 @@
       },
       "redirection_matches": {
         "name": "Redirección correcta"
+      },
+      "tcp_forwarding": {
+        "name": "Reenvío TCP"
+      },
+      "udp_forwarding": {
+        "name": "Reenvío UDP"
+      },
+      "stream_tcp_reachable": {
+        "name": "TCP de entrada"
+      },
+      "stream_target_tcp_reachable": {
+        "name": "TCP de destino"
       }
     },
     "switch": {
@@ -252,7 +318,8 @@
         "menu_options": {
           "global_settings": "Valores globales predeterminados",
           "select_host": "Configurar un host proxy",
-          "select_redirection_host": "Configurar un host de redirección"
+          "select_redirection_host": "Configurar un host de redirección",
+          "select_stream": "Configurar un stream"
         }
       },
       "global_settings": {
@@ -263,14 +330,18 @@
           "probe_interval": "Intervalo de comprobación",
           "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas",
           "failure_count": "Comprobaciones fallidas consecutivas",
-          "active_redirection_probes": "Comprobaciones activas de redirección"
+          "active_redirection_probes": "Comprobaciones activas de redirección",
+          "active_stream_probes": "Comprobaciones TCP activas de streams",
+          "stream_probe_host": "Dirección de comprobación"
         },
         "data_description": {
           "active_probes": "Solicitud HTTP HEAD al dominio principal y conexión TCP al puerto de destino. Sin autenticación ni redirecciones. Se verifican los certificados HTTPS.",
           "probe_interval": "Segundos entre comprobaciones (30–3600).",
           "slow_response_ms": "Las respuestas HTTP accesibles superiores al umbral generan una advertencia. 0 desactiva los avisos de latencia.",
           "failure_count": "Número de comprobaciones fallidas consecutivas necesarias para una alarma o advertencia (1–10). Las mediciones sin procesar siguen siendo inmediatas.",
-          "active_redirection_probes": "Las comprobaciones de redirección usan HEAD en el dominio de origen principal y comparan el estado y el destino sin seguir la redirección."
+          "active_redirection_probes": "Las comprobaciones de redirección usan HEAD en el dominio de origen principal y comparan el estado y el destino sin seguir la redirección.",
+          "active_stream_probes": "La conexión TCP no demuestra el reenvío ni el funcionamiento TLS. UDP no se comprueba activamente.",
+          "stream_probe_host": "Nombre de host o IP opcional de NPM para comprobar el puerto de entrada. Si está vacío, se usa el host de la URL de la API."
         }
       },
       "select_host": {
@@ -314,18 +385,39 @@
           "maintenance": "Pausa comprobaciones y alarmas. Con control NPM, usa el interruptor del dispositivo.",
           "maintenance_npm": "Requiere NPM 2.17.1 con permisos de gestión de hosts de redirección. Usa el interruptor de mantenimiento para controlar NPM. El estado de activación anterior se restaura cuando es seguro."
         }
+      },
+      "select_stream": {
+        "title": "Seleccionar un stream",
+        "data": {
+          "host_id": "Streams"
+        }
+      },
+      "stream_settings": {
+        "title": "Ajustes del stream",
+        "description": "Ajustes de mantenimiento para {host}. La vinculación con NPM es opcional.",
+        "data": {
+          "maintenance": "Modo de mantenimiento",
+          "maintenance_npm": "Desactivar también el stream en NPM durante el mantenimiento"
+        },
+        "data_description": {
+          "maintenance": "Pausa comprobaciones y alarmas. Con control NPM, usa el interruptor del dispositivo.",
+          "maintenance_npm": "Requiere NPM 2.17.1 y permisos de gestión de streams. Usa el interruptor de mantenimiento; el estado anterior se restaura cuando es seguro."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "No hay hosts proxy actuales disponibles. Vuelve a intentarlo cuando el inventario NPM esté disponible.",
       "maintenance_busy": "Hay una acción de mantenimiento en curso. Inténtalo más tarde.",
-      "no_current_redirections": "No hay hosts de redirección disponibles. Reintenta cuando el inventario de NPM esté disponible."
+      "no_current_redirections": "No hay hosts de redirección disponibles. Reintenta cuando el inventario de NPM esté disponible.",
+      "no_current_streams": "No hay streams actuales. Reintenta cuando el inventario esté disponible."
     },
     "error": {
       "host_unavailable": "El host proxy seleccionado ya no está disponible.",
       "use_maintenance_switch": "Usa el interruptor de mantenimiento del dispositivo.",
       "maintenance_coupling_locked": "Finaliza el mantenimiento antes de cambiar el control NPM.",
-      "redirection_host_unavailable": "El host de redirección seleccionado ya no está disponible."
+      "redirection_host_unavailable": "El host de redirección seleccionado ya no está disponible.",
+      "stream_unavailable": "El stream seleccionado ya no está disponible.",
+      "invalid_stream_probe_host": "Introduce un nombre de host o una IP válidos."
     }
   },
   "exceptions": {

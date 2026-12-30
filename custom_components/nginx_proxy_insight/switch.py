@@ -20,6 +20,7 @@ async def async_setup_entry(
         lambda kind, resource_id: [NpmMaintenanceSwitch(entry, resource_id, kind)],
         include_certificates=False,
         include_redirections=True,
+        include_streams=True,
         platform="switch",
         representative_key="maintenance",
     )
@@ -37,6 +38,8 @@ class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
 
     @property
     def controller(self):
+        if self.kind == "stream":
+            return self.coordinator.stream_maintenance
         return (
             self.coordinator.redirection_maintenance
             if self.kind == "redirection_host"

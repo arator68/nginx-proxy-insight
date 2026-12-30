@@ -12,13 +12,14 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .history import HostHistory
-from .models import ProxyHost, RedirectionHost
+from .models import ProxyHost, RedirectionHost, Stream
 from .probe import HostObservation, ProbeTarget, current_observation
 from .redirection_probe import (
     RedirectionObservation,
     RedirectionTarget,
     current_redirection,
 )
+from .stream_probe import StreamObservation, StreamTarget, current_stream
 
 _LOGGER = logging.getLogger(__name__)
 SAVE_DELAY = 300
@@ -87,8 +88,8 @@ def _redirection_sample(
 
 
 class ObservationHistory[
-    HostT: (ProxyHost, RedirectionHost),
-    ObservationT: (HostObservation, RedirectionObservation),
+    HostT: (ProxyHost, RedirectionHost, Stream),
+    ObservationT: (HostObservation, RedirectionObservation, StreamObservation),
 ]:
     """Collect history once per round and cache the published presentation."""
 
@@ -235,3 +236,26 @@ class RedirectionHistory(ObservationHistory[RedirectionHost, RedirectionObservat
             _redirection_fingerprint,
             _redirection_sample,
         )
+
+def stream_history_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Independent 30-day history namespace for layer-four resources."""
+    return Store(hass, 1, f"{DOMAIN}.stream_history.{entry_id}", atomic_writes=True)
+
+
+class StreamHistory(ObservationHistory[Stream, StreamObservation]):
+    """Only listener TCP reachability and connection time form this series."""
+
+    def __init__(self, hass: HomeAssistant, entry_id: str, listener_host: str | None) -> None:
+        def fingerprint(host: Stream) -> str | None:
+            target = StreamTarget.from_host(replace(host, enabled=True), listener_host)
+            return hashlib.sha256(repr(target).encode()).hexdigest() if target else None
+
+        def sample(host: Stream, observations: Mapping[int, StreamObservation]):
+            observation = current_stream(host, observations, listener_host)
+            return (
+                (observation.reachable, observation.response_ms)
+                if observation is not None
+                else (None, None)
+            )
+
+        super().__init__(stream_history_store(hass, entry_id), fingerprint, sample)

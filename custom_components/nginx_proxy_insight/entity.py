@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import NpmConfigEntry, NpmCoordinator
-from .models import Certificate, ProxyHost, RedirectionHost, resource_identity
+from .models import Certificate, ProxyHost, RedirectionHost, Stream, resource_identity
 from .monitoring import monitoring_signal
 
 
@@ -29,6 +29,11 @@ def proxy_name(host: ProxyHost) -> str:
 def redirection_name(host: RedirectionHost) -> str:
     """Use a reported domain while keeping the resource ID stable."""
     return host.domain_names[0] if host.domain_names else f"Redirection host {host.id}"
+
+
+def stream_name(host: Stream) -> str:
+    """Streams have no domain name; use the configured listener port."""
+    return f"Stream {host.incoming_port}" if host.incoming_port is not None else f"Stream #{host.id}"
 
 
 def certificate_name(cert: Certificate) -> str:
@@ -75,13 +80,16 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
     @property
-    def resource(self) -> ProxyHost | Certificate | RedirectionHost | None:
+    def resource(self) -> ProxyHost | Certificate | RedirectionHost | Stream | None:
         """Resolve the current observed record; never expose stale values."""
         if self.kind == "proxy_host":
             return self.coordinator.data.hosts.get(self.resource_id)
         if self.kind == "redirection_host":
             redirects = self.coordinator.data.redirections
             return redirects.get(self.resource_id) if redirects is not None else None
+        if self.kind == "stream":
+            streams = self.coordinator.data.streams
+            return streams.get(self.resource_id) if streams is not None else None
         if self.kind == "certificate":
             certs = self.coordinator.data.certificates
             return certs.get(self.resource_id) if certs is not None else None
@@ -102,6 +110,8 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             name, model = proxy_name(resource), "Proxy host"
         elif isinstance(resource, RedirectionHost):
             name, model = redirection_name(resource), "Redirection host"
+        elif isinstance(resource, Stream):
+            name, model = stream_name(resource), "Stream"
         else:
             name, model = certificate_name(resource), "SSL certificate"
         parent = dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
@@ -130,6 +140,7 @@ def track_resources(
     platform: str,
     representative_key: str,
     include_redirections: bool = False,
+    include_streams: bool = False,
 ) -> None:
     """Add newly observed resources; keep absent ones unavailable until verified."""
     known: set[tuple[str, int]] = set()
@@ -146,13 +157,17 @@ def track_resources(
         if include_redirections and coordinator.data.redirections is not None:
             groups.append(("redirection_host", coordinator.data.redirections))
 
+        if include_streams and coordinator.data.streams is not None:
+            groups.append(("stream", coordinator.data.streams))
+
         new: list[NpmEntity] = []
         for kind, records in groups:
             for resource_id in records:
                 identity = (kind, resource_id)
+                key = "stream_incoming_port" if kind == "stream" and representative_key == "primary_domain" else representative_key
                 unique_id = (
                     f"{resource_identity(entry.entry_id, kind, resource_id)}"
-                    f":{representative_key}"
+                    f":{key}"
                 )
                 registered = er.async_get(coordinator.hass).async_get_entity_id(
                     platform, DOMAIN, unique_id
@@ -193,6 +208,8 @@ def track_device_metadata(entry: NpmConfigEntry) -> None:
             groups.append(
                 ("redirection_host", coordinator.data.redirections, redirection_name)
             )
+        if coordinator.data.streams is not None:
+            groups.append(("stream", coordinator.data.streams, stream_name))
         for kind, records, name_func in groups:
             for resource_id, record in records.items():
                 device = registry.async_get_device_by_identifier(

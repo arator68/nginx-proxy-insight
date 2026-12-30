@@ -17,6 +17,7 @@ from .redirection_entity import (
     RedirectionFlag,
     RedirectionMatch,
 )
+from .stream_entity import STREAM_FLAGS, STREAM_PROBE_FLAGS, StreamFlag, StreamProbeFlag
 
 
 class NpmHostBinarySensor(NpmEntity, BinarySensorEntity):
@@ -61,6 +62,11 @@ async def async_setup_entry(
     """Add the reported configuration flags for all discovered proxy hosts."""
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "stream":
+            streams: list[NpmEntity] = [StreamFlag(entry, resource_id, key) for key in STREAM_FLAGS]
+            if entry.runtime_data.stream_probes is not None:
+                streams.extend(StreamProbeFlag(entry, resource_id, key) for key in STREAM_PROBE_FLAGS)
+            return streams
         if kind == "redirection_host":
             redirects: list[NpmEntity] = [
                 RedirectionFlag(entry, resource_id, key)
@@ -91,4 +97,5 @@ async def async_setup_entry(
         platform="binary_sensor",
         representative_key="enabled",
         include_redirections=True,
+        include_streams=True,
     )

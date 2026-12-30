@@ -296,7 +296,7 @@ console.log("Health rendering, API gaps, incident recovery and instance isolatio
 
 // Each block can be selected independently, including health without incidents
 // and incidents without health counters. Missing options preserve the old card.
-const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts"];
+const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts", "show_stream_summary", "show_streams"];
 const sectionConfig = (...enabled) => Object.fromEntries(sectionOptions.map((key) => [key, enabled.includes(key)]));
 const bothHealth = structuredClone(health);
 bothHealth.attributes.health.recent = resolved.attributes.health.recent;
@@ -306,7 +306,7 @@ card.setConfig({});
 assert.equal(content.rows.length, 1);
 assert.ok(content.innerHTML.includes(dictionaries.de.health_title));
 assert.ok(content.innerHTML.includes(dictionaries.de.health_recent));
-assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions.filter(key => !key.startsWith("show_redirection_"))));
+assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions.filter(key => !key.startsWith("show_redirection_") && !key.startsWith("show_stream"))));
 for (let mask = 0; mask < (1 << sectionOptions.length); mask++) {
   const enabled = sectionOptions.filter((_,index) => mask & (1 << index));
   const config = sectionConfig(...enabled);
@@ -322,6 +322,8 @@ for (let mask = 0; mask < (1 << sectionOptions.length); mask++) {
   assert.equal(html.includes('data-section="certificates"'), config.show_certificates, "certificates " + mask);
   assert.equal(html.includes('data-section="redirections"'), config.show_redirection_hosts, "redirections " + mask);
   assert.equal(html.includes('data-section="redirection-summary"'), config.show_redirection_summary, "redirection summary " + mask);
+  assert.equal(html.includes('data-section="stream-summary"'), config.show_stream_summary, "stream summary " + mask);
+  assert.equal(html.includes('data-section="streams"'), config.show_streams, "streams " + mask);
   assert.equal(html.includes(dictionaries.de.no_sections), mask === 0, "empty configuration " + mask);
 }
 const healthCard = new (registry.get("nginx-proxy-insight-card"))();
@@ -388,7 +390,7 @@ summaryToggle.checked = false;
 summaryToggle.change();
 assert.deepEqual(editor.lastEvent.detail.config, {show_summary:false});
 assert.equal(editor.lastEvent.type, "config-changed");
-console.log("All 256 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
+console.log("All 1024 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
 
 // A paused host is explicitly identified without adding another panel or
 // relying on a calculation in the card. Per-host overrides appear in details.
@@ -553,3 +555,38 @@ for (const lang of expected) {
   assert.ok(content.innerHTML.includes(`<section class="section" data-section="redirection-summary"><h3>${dictionaries[lang].redirection_summary}</h3>`));
 }
 console.log("Matching localized proxy and redirection summary headings passed.");
+
+const streamExample = structuredClone(redirectExample);
+streamExample.attributes.overview.streams = {
+  probes_enabled:true,listener_host:"npm.example.test",
+  counts:{stream_count:2,stream_enabled_count:2,stream_disabled_count:0,stream_online_count:2,stream_maintenance_count:0,stream_reachable_count:1,stream_failed_count:0,stream_unverified_count:1},
+  hosts:[
+    {id:1,incoming_port:12345,forwarding_host:"<target>",forwarding_port:8080,tcp_forwarding:true,udp_forwarding:false,enabled:true,nginx_online:true,certificate_id:0,reachable:true,target_reachable:false,response_ms:8.2,statistics:historical.attributes.overview.hosts[0].statistics},
+    {id:2,incoming_port:5353,forwarding_host:"dns.test",forwarding_port:53,tcp_forwarding:false,udp_forwarding:true,enabled:true,nginx_online:true,certificate_id:0,reachable:null,target_reachable:null,response_ms:null}
+  ],
+};
+card.setConfig(sectionConfig("show_hosts","show_redirection_hosts","show_stream_summary","show_streams"));
+card.hass = hass("de-DE", {[example.entity_id]:streamExample});
+assert.deepEqual(content.rows.map(row=>row.dataset.hostId), ["1","redirect-1","stream-1","stream-2"]);
+assert.ok(content.innerHTML.includes(dictionaries.de.stream_summary));
+assert.ok(content.innerHTML.includes(dictionaries.de.stream_udp_unverified));
+assert.ok(content.innerHTML.includes(dictionaries.de.stream_history));
+assert.ok(content.innerHTML.includes("75,5 %"));
+assert.ok(content.innerHTML.includes("&lt;target&gt;"));
+assert.ok(!content.innerHTML.includes("<target>"));
+card.setConfig(sectionConfig("show_streams"));
+assert.ok(!content.innerHTML.includes('data-section="stream-summary"'));
+assert.equal(content.rows.length,2);
+assert.equal((content.innerHTML.match(/class="history-table"/g)||[]).length,1,"UDP-only stream has no invented stats");
+content.rows[0].open=true;
+const pausedStream=structuredClone(streamExample);
+Object.assign(pausedStream.attributes.overview.streams.hosts[0],{maintenance:true,enabled:false,reachable:null,target_reachable:null,response_ms:null});
+card.hass=hass("de-DE",{[example.entity_id]:pausedStream});
+assert.ok(content.innerHTML.includes(dictionaries.de.host_maintenance));
+assert.ok(content.rows[0].open);
+assert.ok(content.innerHTML.includes("75,5 %"));
+const hiddenStream = structuredClone(pausedStream);
+hiddenStream.attributes.overview.streams.hosts = null;
+card.hass=hass("de-DE",{[example.entity_id]:hiddenStream});
+assert.ok(content.innerHTML.includes(dictionaries.de.streams_unavailable));
+console.log("Streams: independent cards, TCP history, UDP unknown, maintenance and stale inventory passed.");

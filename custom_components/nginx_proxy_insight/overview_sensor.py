@@ -11,6 +11,7 @@ from .coordinator import NpmConfigEntry
 from .entity import NpmEntity
 from .overview import build_overview
 from .redirection_overview import redirection_view
+from .stream_overview import stream_view
 
 OVERVIEW_DESCRIPTION = SensorEntityDescription(
     key="dashboard_overview",
@@ -42,6 +43,12 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         if redirections is not None:
             self.async_on_remove(
                 redirections.async_add_listener(self._handle_coordinator_update)
+            )
+
+        streams = self.coordinator.stream_probes
+        if streams is not None:
+            self.async_on_remove(
+                streams.async_add_listener(self._handle_coordinator_update)
             )
 
     @property
@@ -85,5 +92,14 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             history_view=(
                 redirections.history.view if redirections is not None else None
             ),
+        )
+        streams = self.coordinator.stream_probes
+        attrs["overview"]["streams"] = stream_view(
+            self.coordinator.data.streams,
+            streams.data if streams is not None and streams.last_update_success else None,
+            probes_enabled=streams is not None,
+            listener_host=streams.listener_host if streams is not None else None,
+            maintenance=self.coordinator.stream_maintenance_ids,
+            history_view=streams.history.view if streams is not None else None,
         )
         return attrs

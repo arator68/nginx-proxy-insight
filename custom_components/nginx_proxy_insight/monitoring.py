@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 CONF_HOST_SETTINGS = "host_settings"
 CONF_REDIRECTION_SETTINGS = "redirection_host_settings"
+CONF_STREAM_SETTINGS = "stream_settings"
 CONF_FAILURE_COUNT = "failure_count"
 CONF_HOST_MONITORING = "host_monitoring"
 CONF_MAINTENANCE = "maintenance"
@@ -132,8 +133,10 @@ class RedirectionPolicy:
     maintenance_npm: bool = False
 
     @classmethod
-    def from_options(cls, options: Mapping, host_id: int) -> "RedirectionPolicy":
-        overrides = options.get(CONF_REDIRECTION_SETTINGS)
+    def from_options(
+        cls, options: Mapping, host_id: int, settings_key: str = CONF_REDIRECTION_SETTINGS
+    ) -> "RedirectionPolicy":
+        overrides = options.get(settings_key)
         raw = overrides.get(str(host_id)) if isinstance(overrides, Mapping) else None
         raw = raw if isinstance(raw, Mapping) else {}
         return cls(
@@ -143,10 +146,11 @@ class RedirectionPolicy:
 
 
 def with_redirection_options(
-    options: Mapping, host_id: int, policy: RedirectionPolicy
+    options: Mapping, host_id: int, policy: RedirectionPolicy,
+    settings_key: str = CONF_REDIRECTION_SETTINGS,
 ) -> dict:
     """Replace only one redirection policy; never reuse proxy host IDs."""
-    raw = options.get(CONF_REDIRECTION_SETTINGS)
+    raw = options.get(settings_key)
     overrides = dict(raw) if isinstance(raw, Mapping) else {}
     if policy == RedirectionPolicy():
         overrides.pop(str(host_id), None)
@@ -155,4 +159,4 @@ def with_redirection_options(
             CONF_MAINTENANCE: policy.maintenance,
             CONF_MAINTENANCE_NPM: policy.maintenance_npm,
         }
-    return {**options, CONF_REDIRECTION_SETTINGS: overrides}
+    return {**options, settings_key: overrides}

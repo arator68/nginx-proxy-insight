@@ -30,9 +30,11 @@ from .models import (
     InvalidResponse,
     ProxyHost,
     RedirectionHost,
+    Stream,
 )
 from .monitoring import (
     CONF_MAINTENANCE,
+    CONF_STREAM_SETTINGS,
     MonitoringSettings,
     RedirectionPolicy,
     monitoring_signal,
@@ -41,6 +43,7 @@ from .monitoring import (
 )
 from .probe_coordinator import ProbeCoordinator
 from .redirection_coordinator import RedirectionCoordinator
+from .stream_coordinator import StreamCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +57,7 @@ class Snapshot:
     certificates: Mapping[int, Certificate] | None
     scope: AccountScope | None = None
     redirections: Mapping[int, RedirectionHost] | None = None
+    streams: Mapping[int, Stream] | None = None
 
 
 def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
@@ -94,6 +98,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
         self._redirection_failed = False
+        self._stream_failed = False
+        self.stream_probes: StreamCoordinator | None = None
         self.redirection_probes: RedirectionCoordinator | None = None
         self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
@@ -102,6 +108,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.redirection_maintenance = MaintenanceController(
             self, entry, redirection=True
         )
+        self.stream_maintenance = MaintenanceController(self, entry, stream=True)
 
     @callback
     def persist_local_maintenance(self, host_id: int, enabled: bool) -> None:
@@ -138,7 +145,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
 
     @property
     def maintenance_busy(self) -> bool:
-        return self.maintenance.busy or self.redirection_maintenance.busy
+        return self.maintenance.busy or self.redirection_maintenance.busy or self.stream_maintenance.busy
 
     @property
     def redirection_maintenance_ids(self) -> frozenset[int]:
@@ -181,6 +188,39 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             self.hass, monitoring_signal(self.redirection_maintenance.entry.entry_id)
         )
 
+    @property
+    def stream_maintenance_ids(self) -> frozenset[int]:
+        return frozenset(
+            key for key in (self.data.streams or {})
+            if self.stream_maintenance.policy(key).maintenance
+        )
+
+    @callback
+    def persist_stream_maintenance(self, host_id: int, enabled: bool) -> None:
+        entry = self.stream_maintenance.entry
+        policy = self.stream_maintenance.policy(host_id)
+        if policy.maintenance is enabled:
+            return
+        self.hass.config_entries.async_update_entry(
+            entry, options=with_redirection_options(
+                entry.options, host_id, replace(policy, maintenance=enabled),
+                CONF_STREAM_SETTINGS,
+            ),
+        )
+        self.publish_stream_maintenance(host_id)
+
+    @callback
+    def publish_stream_maintenance(self, host_id: int, observed: Stream | None = None) -> None:
+        if observed is not None and self.data.streams is not None:
+            self.data = replace(
+                self.data, streams=MappingProxyType({**self.data.streams, host_id: observed})
+            )
+        if self.stream_probes is not None:
+            self.stream_probes.async_inventory_changed()
+        async_dispatcher_send(
+            self.hass, monitoring_signal(self.stream_maintenance.entry.entry_id)
+        )
+
     async def _read_scope(self) -> AccountScope | None:
         try:
             return await self.api.account_scope()
@@ -219,6 +259,20 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
                 if self._redirection_failed:
                     _LOGGER.info("NPM redirection host inventory is available again")
                 self._redirection_failed = False
+            streams = None
+            try:
+                observed_streams = await self.api.streams()
+                streams = MappingProxyType({item.id: item for item in observed_streams})
+            except AuthenticationFailed:
+                raise
+            except (NpmError, InvalidResponse):
+                if not self._stream_failed:
+                    _LOGGER.warning("NPM stream inventory is unavailable")
+                self._stream_failed = True
+            else:
+                if self._stream_failed:
+                    _LOGGER.info("NPM stream inventory is available again")
+                self._stream_failed = False
             certs = None
             if self.monitor_certificates:
                 try:
@@ -274,6 +328,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             certificates=certs,
             scope=scope,
             redirections=redirections,
+            streams=streams,
         )
 
 

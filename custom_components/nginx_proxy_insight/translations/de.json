@@ -211,6 +211,60 @@
       },
       "redirection_maintenance_count": {
         "name": "Weiterleitungs-Hosts in Wartung"
+      },
+      "stream_count": {
+        "name": "Streams"
+      },
+      "stream_enabled_count": {
+        "name": "Streams – Aktiv"
+      },
+      "stream_disabled_count": {
+        "name": "Streams – Deaktiviert"
+      },
+      "stream_online_count": {
+        "name": "Streams – NPM online"
+      },
+      "stream_maintenance_count": {
+        "name": "Streams – In Wartung"
+      },
+      "stream_reachable_count": {
+        "name": "Streams – TCP erreichbar"
+      },
+      "stream_failed_count": {
+        "name": "Streams – TCP-Ausfälle"
+      },
+      "stream_unverified_count": {
+        "name": "Streams – Nicht geprüft"
+      },
+      "stream_incoming_port": {
+        "name": "Eingangsport"
+      },
+      "stream_forwarding_host": {
+        "name": "Weiterleitungsziel"
+      },
+      "stream_forwarding_port": {
+        "name": "Zielport"
+      },
+      "stream_connection_time": {
+        "name": "TCP-Verbindungszeit"
+      },
+      "stream_availability_24h": {
+        "name": "TCP-Verfügbarkeit 24 h"
+      },
+      "stream_availability_7d": {
+        "name": "TCP-Verfügbarkeit 7 Tage"
+      },
+      "stream_availability_30d": {
+        "name": "TCP-Verfügbarkeit 30 Tage"
+      },
+      "stream_outages_24h": {
+        "name": "Beobachtete TCP-Ausfälle 24 h"
+      },
+      "stream_downtime_24h": {
+        "name": "Geschätzte TCP-Ausfalldauer 24 h"
+      },
+      "stream_last_outage": {
+        "name": "Letzter beobachteter TCP-Ausfall"
       }
     },
     "binary_sensor": {
@@ -237,6 +291,18 @@
       },
       "redirection_matches": {
         "name": "Weiterleitung korrekt"
+      },
+      "tcp_forwarding": {
+        "name": "TCP-Weiterleitung"
+      },
+      "udp_forwarding": {
+        "name": "UDP-Weiterleitung"
+      },
+      "stream_tcp_reachable": {
+        "name": "Eingangs-TCP"
+      },
+      "stream_target_tcp_reachable": {
+        "name": "Ziel-TCP"
       }
     },
     "switch": {
@@ -252,7 +318,8 @@
         "menu_options": {
           "global_settings": "Globale Vorgaben",
           "select_host": "Proxy-Host konfigurieren",
-          "select_redirection_host": "Weiterleitungs-Host konfigurieren"
+          "select_redirection_host": "Weiterleitungs-Host konfigurieren",
+          "select_stream": "Stream konfigurieren"
         }
       },
       "global_settings": {
@@ -263,14 +330,18 @@
           "probe_interval": "Prüfintervall",
           "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
           "failure_count": "Aufeinanderfolgende Fehlprüfungen",
-          "active_redirection_probes": "Aktive Weiterleitungsprüfungen"
+          "active_redirection_probes": "Aktive Weiterleitungsprüfungen",
+          "active_stream_probes": "Aktive Stream-TCP-Prüfungen",
+          "stream_probe_host": "Prüfadresse"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
           "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
           "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen.",
           "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar.",
-          "active_redirection_probes": "Weiterleitungsprüfungen senden eine HEAD-Anfrage an die primäre Quelldomain und vergleichen Status und Ziel, ohne der Weiterleitung zu folgen."
+          "active_redirection_probes": "Weiterleitungsprüfungen senden eine HEAD-Anfrage an die primäre Quelldomain und vergleichen Status und Ziel, ohne der Weiterleitung zu folgen.",
+          "active_stream_probes": "TCP-Verbindungsprüfung, kein Nachweis der Weiterleitung oder TLS-Funktion. UDP wird nicht aktiv geprüft.",
+          "stream_probe_host": "Optionaler NPM-Hostname oder IP-Adresse für Eingangsport-Prüfungen. Leer verwendet den Hostnamen der API-URL."
         }
       },
       "select_host": {
@@ -314,18 +385,39 @@
           "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Weiterleitungs-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
         }
+      },
+      "select_stream": {
+        "title": "Stream auswählen",
+        "data": {
+          "host_id": "Streams"
+        }
+      },
+      "stream_settings": {
+        "title": "Stream-Einstellungen",
+        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional.",
+        "data": {
+          "maintenance": "Wartungsmodus",
+          "maintenance_npm": "Stream während der Wartung auch in NPM deaktivieren"
+        },
+        "data_description": {
+          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
+          "maintenance_npm": "Erfordert NPM 2.17.1 und Stream-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Keine aktuellen Proxy-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
       "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut.",
-      "no_current_redirections": "Keine aktuellen Weiterleitungs-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist."
+      "no_current_redirections": "Keine aktuellen Weiterleitungs-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
+      "no_current_streams": "Keine aktuellen Streams vorhanden. Versuche es erneut, sobald das Inventar verfügbar ist."
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",
       "use_maintenance_switch": "Verwende den Wartungsschalter des Geräts, um den gekoppelten Wartungsmodus zu ändern.",
       "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst.",
-      "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar."
+      "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar.",
+      "stream_unavailable": "Der ausgewählte Stream ist nicht mehr verfügbar.",
+      "invalid_stream_probe_host": "Gib einen gültigen Hostnamen oder eine IP-Adresse ein."
     }
   },
   "exceptions": {

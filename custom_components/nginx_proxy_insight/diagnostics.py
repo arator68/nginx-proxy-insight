@@ -41,6 +41,11 @@ async def async_get_config_entry_diagnostics(
             and snapshot.redirections is not None
             else None
         ),
+        "visible_streams": (
+            len(snapshot.streams)
+            if snapshot and coordinator.last_update_success and snapshot.streams is not None
+            else None
+        ),
         "visible_certificates": (
             len(snapshot.certificates)
             if snapshot
