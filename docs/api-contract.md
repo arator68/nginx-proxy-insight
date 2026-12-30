@@ -8,6 +8,7 @@ The first foundation follows the upstream [API schema](https://github.com/NginxP
 | POST /api/tokens | Authenticate with identity and secret |
 | GET /api/tokens | Refresh an existing bearer token |
 | GET /api/nginx/proxy-hosts | Visible configured proxy hosts (`proxy_hosts.view`) |
+| GET /api/nginx/redirection-hosts | Visible configured redirection hosts (`redirection_hosts.view`); independent read-only inventory |
 | GET /api/nginx/certificates | Visible certificate metadata (`certificates.view`) |
 | GET /api/users/me?expand=permissions | Positive evidence of the current account's visibility and resource view rights (only when cleanup is enabled) |
 
@@ -32,3 +33,9 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 ## Not in this phase
 
 No interactive two-factor flow or stable release. Live validation of optional NPM control is pending.
+
+## Redirection hosts (development)
+
+The [NPM 2.17.1 redirection schema](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/schema/components/redirection-host-object.json) specifies `forward_domain_name`, `forward_scheme` (`auto`, `http`, `https`), `forward_http_code` (300–308), `preserve_path`, enabled, certificate and configuration status. Only these allowlisted fields, resource ID and domains are retained. The list is optional: denied/failed inventory is unknown, not empty, and never authorizes registry cleanup. Existing proxy/certificate monitoring continues. Redirection identities are scoped independently even for matching numeric IDs.
+
+Opt-in redirection checks use an unauthenticated HEAD on the primary literal source domain at `/`, with certificate verification, no cookies and no redirect following. The configured status and expected absolute Location must both match. `auto` follows the source protocol; expected root path is appended only when configured. Missing/unsupported destinations and disabled hosts are not probed. No returned Location, response body or redirect target connectivity is collected. Root check does not verify arbitrary paths or additional aliases. Proxy health, history, maintenance and cleanup remain proxy-only in this phase.

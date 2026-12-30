@@ -175,6 +175,39 @@
           "monitoring_disabled": "Monitorowanie wyłączone",
           "maintenance": "Konserwacja"
         }
+      },
+      "redirection_host_count": {
+        "name": "Widoczne hosty przekierowań"
+      },
+      "redirection_enabled_count": {
+        "name": "Aktywne hosty przekierowań"
+      },
+      "redirection_online_count": {
+        "name": "Hosty przekierowań online w NPM"
+      },
+      "redirection_match_count": {
+        "name": "Poprawne przekierowania"
+      },
+      "redirection_failed_count": {
+        "name": "Nieudane przekierowania"
+      },
+      "redirection_unverified_count": {
+        "name": "Niesprawdzone przekierowania"
+      },
+      "forward_domain_name": {
+        "name": "Cel przekierowania"
+      },
+      "redirection_forward_scheme": {
+        "name": "Schemat przekierowania"
+      },
+      "forward_http_code": {
+        "name": "Oczekiwany status HTTP"
+      },
+      "redirection_http_status": {
+        "name": "Zmierzony status HTTP"
+      },
+      "redirection_response_time": {
+        "name": "Czas odpowiedzi przekierowania"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Potwierdzona awaria"
+      },
+      "preserve_path": {
+        "name": "Zachowaj ścieżkę"
+      },
+      "redirection_matches": {
+        "name": "Przekierowanie poprawne"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Aktywne kontrole dostępności",
           "probe_interval": "Interwał kontroli",
           "slow_response_ms": "Próg ostrzegania o wolnych odpowiedziach HTTP",
-          "failure_count": "Kolejne nieudane sprawdzenia"
+          "failure_count": "Kolejne nieudane sprawdzenia",
+          "active_redirection_probes": "Aktywne kontrole przekierowań"
         },
         "data_description": {
           "active_probes": "Żądanie HTTP HEAD do domeny głównej i połączenie TCP z portem docelowym. Bez uwierzytelniania i przekierowań. Certyfikaty HTTPS są weryfikowane.",
           "probe_interval": "Sekundy między kontrolami (30–3600).",
           "slow_response_ms": "Osiągalne odpowiedzi HTTP powyżej progu generują ostrzeżenie. 0 wyłącza ostrzeżenia o opóźnieniu.",
-          "failure_count": "Liczba kolejnych nieudanych sprawdzeń wymagana do alarmu lub ostrzeżenia (1–10). Surowe pomiary są widoczne od razu."
+          "failure_count": "Liczba kolejnych nieudanych sprawdzeń wymagana do alarmu lub ostrzeżenia (1–10). Surowe pomiary są widoczne od razu.",
+          "active_redirection_probes": "Kontrola przekierowań używa HEAD dla głównej domeny źródłowej i porównuje status oraz cel bez podążania za przekierowaniem."
         }
       },
       "select_host": {

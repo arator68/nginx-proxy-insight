@@ -175,6 +175,39 @@
           "monitoring_disabled": "Supervisión desactivada",
           "maintenance": "Mantenimiento"
         }
+      },
+      "redirection_host_count": {
+        "name": "Hosts de redirección visibles"
+      },
+      "redirection_enabled_count": {
+        "name": "Hosts de redirección activos"
+      },
+      "redirection_online_count": {
+        "name": "Hosts de redirección en línea en NPM"
+      },
+      "redirection_match_count": {
+        "name": "Redirecciones correctas"
+      },
+      "redirection_failed_count": {
+        "name": "Redirecciones fallidas"
+      },
+      "redirection_unverified_count": {
+        "name": "Redirecciones sin verificar"
+      },
+      "forward_domain_name": {
+        "name": "Destino de redirección"
+      },
+      "redirection_forward_scheme": {
+        "name": "Esquema de redirección"
+      },
+      "forward_http_code": {
+        "name": "Estado HTTP esperado"
+      },
+      "redirection_http_status": {
+        "name": "Estado HTTP observado"
+      },
+      "redirection_response_time": {
+        "name": "Tiempo de respuesta de redirección"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Fallo confirmado"
+      },
+      "preserve_path": {
+        "name": "Conservar la ruta"
+      },
+      "redirection_matches": {
+        "name": "Redirección correcta"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Comprobaciones activas de accesibilidad",
           "probe_interval": "Intervalo de comprobación",
           "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas",
-          "failure_count": "Comprobaciones fallidas consecutivas"
+          "failure_count": "Comprobaciones fallidas consecutivas",
+          "active_redirection_probes": "Comprobaciones activas de redirección"
         },
         "data_description": {
           "active_probes": "Solicitud HTTP HEAD al dominio principal y conexión TCP al puerto de destino. Sin autenticación ni redirecciones. Se verifican los certificados HTTPS.",
           "probe_interval": "Segundos entre comprobaciones (30–3600).",
           "slow_response_ms": "Las respuestas HTTP accesibles superiores al umbral generan una advertencia. 0 desactiva los avisos de latencia.",
-          "failure_count": "Número de comprobaciones fallidas consecutivas necesarias para una alarma o advertencia (1–10). Las mediciones sin procesar siguen siendo inmediatas."
+          "failure_count": "Número de comprobaciones fallidas consecutivas necesarias para una alarma o advertencia (1–10). Las mediciones sin procesar siguen siendo inmediatas.",
+          "active_redirection_probes": "Las comprobaciones de redirección usan HEAD en el dominio de origen principal y comparan el estado y el destino sin seguir la redirección."
         }
       },
       "select_host": {

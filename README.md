@@ -86,8 +86,8 @@ automatically. For multiple instances, select the desired sensor in the visual
 editor or set `entity` to its actual entity ID. Optional `title` and `appearance` customize presentation. Under **Visible
 sections** in the visual editor, the header (title/API status/version),
 summary counters, health summary, incidents and their history, proxy hosts,
-and SSL certificates can be independently switched on or off. All six
-sections default to on, preserving existing card configurations. You can
+SSL certificates and redirection hosts can be independently switched on or off. The six existing
+sections default to on; redirection hosts default to off, preserving existing card configurations. You can
 place several cards for the same NPM instance on a dashboard, each with its
 own section selection, title, appearance and expanded details. For example,
 use a dedicated proxy host list:
@@ -267,3 +267,9 @@ backfill. Delayed writes (up to five minutes), normal unload flushes and
 graceful shutdown behavior are the same as for HTTP statistics. Removing the
 instance removes its health history. Detailed incident data is excluded from
 Recorder and never included in exported diagnostics.
+
+### Redirection hosts
+
+The visible redirection inventory is read independently with NPM `redirection_hosts.view` permission. A device per host exposes its configured destination, protocol, expected status, path preservation, activation and NPM configuration state. Enable **Active redirection checks** in the integration's global settings to verify the exact HTTP status and destination from HA without following redirects. This setting defaults to off, independent of proxy active checks. The root path of the primary source domain is tested; arbitrary paths, alternate aliases and destination availability are not tested. No NPM write controls, outage history or automatic device cleanup are added for this resource type yet.
+
+Enable `show_redirections: true` in the card editor for the separate counts and collapsible list. The original six sections and counts remain unchanged. Redirection observations are not included in the existing proxy-host health overview.

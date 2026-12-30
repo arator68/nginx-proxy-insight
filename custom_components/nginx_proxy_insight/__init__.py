@@ -6,13 +6,14 @@ from homeassistant.helpers import device_registry as dr
 
 from .card_resources import async_remove_card_resource, async_setup_card
 from .cleanup import track_cleanup
-from .const import CONF_ACTIVE_PROBES, DOMAIN, PLATFORMS
+from .const import CONF_ACTIVE_PROBES, CONF_REDIRECTION_PROBES, DOMAIN, PLATFORMS
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
 from .health_store import HealthTracker, health_store
 from .history_store import history_store
 from .maintenance import maintenance_store
 from .probe_coordinator import ProbeCoordinator
+from .redirection_coordinator import RedirectionCoordinator
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -41,6 +42,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         coordinator.probes = ProbeCoordinator(coordinator, entry)
         await coordinator.probes.history.async_load()
         await coordinator.probes.async_refresh()
+    if entry.options.get(CONF_REDIRECTION_PROBES, False):
+        coordinator.redirection_probes = RedirectionCoordinator(coordinator, entry)
+        await coordinator.redirection_probes.async_refresh()
     coordinator.health_tracker = HealthTracker(coordinator, entry)
     await coordinator.health_tracker.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

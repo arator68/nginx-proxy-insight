@@ -34,6 +34,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_PROBE_INTERVAL,
+    CONF_REDIRECTION_PROBES,
     CONF_SLOW_RESPONSE_MS,
     DOMAIN,
 )
@@ -47,6 +48,7 @@ from custom_components.nginx_proxy_insight.models import (
     InvalidResponse,
     ProxyHost,
     ProxyHostControl,
+    RedirectionHost,
 )
 from custom_components.nginx_proxy_insight.monitoring import (
     CONF_FAILURE_COUNT,
@@ -59,6 +61,10 @@ from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
     HttpResult,
     ProbeTarget,
+)
+from custom_components.nginx_proxy_insight.redirection_probe import (
+    RedirectionObservation,
+    RedirectionTarget,
 )
 
 DATA = {
@@ -109,6 +115,7 @@ def api():
         instance = api_mock.return_value
         instance.health = AsyncMock(return_value=Health("OK", True, "2.17.1"))
         instance.proxy_hosts = AsyncMock(return_value=(host(),))
+        instance.redirection_hosts = AsyncMock(return_value=())
         instance.certificates = AsyncMock(return_value=(certificate(),))
         instance.account_scope = AsyncMock(return_value=AccountScope(1, True, True))
         yield instance
@@ -1419,3 +1426,88 @@ async def test_coupled_maintenance_external_revision_and_version_guard(
         await set_maintenance(hass, switch, False)
     api.set_proxy_enabled.assert_awaited_once_with(3, False)
     assert entry.runtime_data.monitoring.host(3).maintenance
+
+
+@pytest.mark.asyncio
+async def test_redirection_devices_inventory_and_permission_isolation(hass, entry, api):
+    redirect = RedirectionHost.from_json({
+        "id": 3, "domain_names": ["redirect.example.test"],
+        "forward_domain_name": "target.example.test", "forward_http_code": 301,
+        "forward_scheme": "https", "preserve_path": True, "certificate_id": 0,
+        "enabled": True, "meta": {"nginx_online": True},
+    })
+    api.redirection_hosts.return_value = (redirect,)
+    await setup_entry(hass, entry)
+    central = entity_id(hass, entry, "sensor", "instance:redirection_host_count")
+    proxy = entity_id(hass, entry, "sensor", "proxy_host:3:primary_domain")
+    domain = entity_id(hass, entry, "sensor", "redirection_host:3:primary_domain")
+    target = entity_id(hass, entry, "sensor", "redirection_host:3:forward_domain_name")
+    assert proxy != domain
+    assert hass.states.get(central).state == "1"
+    assert hass.states.get(target).state == "target.example.test"
+    assert entry.runtime_data.redirection_probes is None
+    registry = dr.async_get(hass)
+    assert registry.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}:redirection_host:3"), entry.entry_id).id != registry.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}:proxy_host:3"), entry.entry_id).id
+    api.redirection_hosts.side_effect = PermissionDenied("synthetic")
+    await refresh(hass, entry)
+    assert hass.states.get(central).state == STATE_UNAVAILABLE
+    assert hass.states.get(target).state == STATE_UNAVAILABLE
+    assert hass.states.get(proxy).state == "app.example.test"
+    assert entry.runtime_data.last_update_success
+    api.redirection_hosts.side_effect = None
+    api.redirection_hosts.return_value = ()
+    await refresh(hass, entry)
+    assert hass.states.get(central).state == "0"
+    assert hass.states.get(target).state == STATE_UNAVAILABLE
+    assert er.async_get(hass).async_get(target) is not None
+    api.redirection_hosts.return_value = (redirect,)
+    await refresh(hass, entry)
+    assert hass.states.get(target).state == "target.example.test"
+    assert entity_id(hass, entry, "sensor", "redirection_host:3:primary_domain") == domain
+
+
+@pytest.mark.asyncio
+async def test_redirection_independent_active_observations(hass, entry, api):
+    redirect = RedirectionHost.from_json({
+        "id": 3, "domain_names": ["redirect.example.test"],
+        "forward_domain_name": "destination.example.test", "forward_http_code": 301,
+        "forward_scheme": "http", "preserve_path": True, "certificate_id": 0,
+        "enabled": True, "meta": {"nginx_online": True},
+    })
+    api.redirection_hosts.return_value = (redirect,)
+    target = RedirectionTarget.from_host(redirect)
+    observation = RedirectionObservation(target, True, 301, 12.3)
+    hass.config_entries.async_update_entry(entry, options={CONF_REDIRECTION_PROBES: True})
+    with patch(
+        "custom_components.nginx_proxy_insight.redirection_coordinator.RedirectionRunner.scan",
+        new_callable=AsyncMock, return_value={3: observation},
+    ) as scan:
+        await setup_entry(hass, entry)
+        assert entry.runtime_data.probes is None
+        probe = entry.runtime_data.redirection_probes
+        result = entity_id(hass, entry, "binary_sensor", "redirection_host:3:redirection_matches")
+        status = entity_id(hass, entry, "sensor", "redirection_host:3:redirection_http_status")
+        count = entity_id(hass, entry, "sensor", "instance:redirection_match_count")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        assert hass.states.get(result).state == STATE_ON
+        assert hass.states.get(status).state == "301"
+        assert hass.states.get(count).state == "1"
+        view = hass.states.get(overview).attributes["overview"]
+        assert view["redirections"]["counts"]["redirection_match_count"] == 1
+        assert view["counts"]["proxy_reachable_count"] is None
+        scan.return_value = {3: RedirectionObservation(target, False, 302, 2.0)}
+        await probe.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(result).state == STATE_OFF
+        assert hass.states.get(count).state == "0"
+        api.redirection_hosts.return_value = ()
+        await refresh(hass, entry)
+        api.redirection_hosts.return_value = (redirect,)
+        await refresh(hass, entry)
+        assert hass.states.get(result).state == STATE_UNKNOWN
+        assert hass.states.get(status).state == STATE_UNKNOWN
+        assert hass.states.get(count).state == "0"
+        api.redirection_hosts.side_effect = PermissionDenied("synthetic")
+        await refresh(hass, entry)
+        assert hass.states.get(result).state == STATE_UNAVAILABLE
+        assert entry.runtime_data.last_update_success

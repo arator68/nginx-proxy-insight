@@ -9,6 +9,7 @@ from custom_components.nginx_proxy_insight.models import (
     Health,
     InvalidResponse,
     ProxyHost,
+    RedirectionHost,
     parse_inventory,
     resource_identity,
 )
@@ -77,6 +78,35 @@ class TestModels(unittest.TestCase):
         ):
             with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
                 ProxyHost.from_json({"id": 1, **fields})
+
+    def test_redirection_model_and_identity(self):
+        data = {
+            "id": 7,
+            "domain_names": ["redirect.example.test"],
+            "forward_domain_name": "destination.example.test/path",
+            "forward_http_code": 302,
+            "forward_scheme": "auto",
+            "preserve_path": False,
+            "certificate_id": 0,
+            "enabled": True,
+            "meta": {"nginx_online": False, "nginx_err": "private"},
+            "advanced_config": "private configuration",
+        }
+        redirect = RedirectionHost.from_json(data)
+        self.assertEqual(redirect.forward_http_code, 302)
+        self.assertEqual(redirect.forward_domain_name, data["forward_domain_name"])
+        self.assertFalse(redirect.preserve_path)
+        self.assertFalse(redirect.nginx_online)
+        self.assertNotIn("private", repr(redirect))
+        self.assertIsNone(RedirectionHost.from_json({"id": 7}).enabled)
+        self.assertEqual(resource_identity("entry", "redirection_host", 7), "entry:redirection_host:7")
+        self.assertNotEqual(resource_identity("entry", "proxy_host", 7), resource_identity("entry", "redirection_host", 7))
+        self.assertEqual(parse_inventory([], RedirectionHost), ())
+        for fields in ({"forward_http_code": 200}, {"forward_scheme": "ftp"}, {"preserve_path": "true"}):
+            with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
+                RedirectionHost.from_json({**data, **fields})
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([data, data], RedirectionHost)
 
     def test_inventory_is_atomic(self):
         with self.assertRaises(InvalidResponse):

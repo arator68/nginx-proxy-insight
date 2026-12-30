@@ -296,7 +296,7 @@ console.log("Health rendering, API gaps, incident recovery and instance isolatio
 
 // Each block can be selected independently, including health without incidents
 // and incidents without health counters. Missing options preserve the old card.
-const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates"];
+const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirections"];
 const sectionConfig = (...enabled) => Object.fromEntries(sectionOptions.map((key) => [key, enabled.includes(key)]));
 const bothHealth = structuredClone(health);
 bothHealth.attributes.health.recent = resolved.attributes.health.recent;
@@ -306,8 +306,8 @@ card.setConfig({});
 assert.equal(content.rows.length, 1);
 assert.ok(content.innerHTML.includes(dictionaries.de.health_title));
 assert.ok(content.innerHTML.includes(dictionaries.de.health_recent));
-assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions));
-for (let mask = 0; mask < 64; mask++) {
+assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions.filter(key => key !== "show_redirections")));
+for (let mask = 0; mask < 128; mask++) {
   const enabled = sectionOptions.filter((_,index) => mask & (1 << index));
   const config = sectionConfig(...enabled);
   card.setConfig(config);
@@ -319,6 +319,7 @@ for (let mask = 0; mask < 64; mask++) {
   assert.equal(html.includes(dictionaries.de.health_recent), config.show_incidents, "recent " + mask);
   assert.equal(html.includes('data-section="hosts"'), config.show_hosts, "hosts " + mask);
   assert.equal(html.includes('data-section="certificates"'), config.show_certificates, "certificates " + mask);
+  assert.equal(html.includes('data-section="redirections"'), config.show_redirections, "redirections " + mask);
   assert.equal(html.includes(dictionaries.de.no_sections), mask === 0, "empty configuration " + mask);
 }
 const healthCard = new (registry.get("nginx-proxy-insight-card"))();
@@ -385,7 +386,7 @@ summaryToggle.checked = false;
 summaryToggle.change();
 assert.deepEqual(editor.lastEvent.detail.config, {show_summary:false});
 assert.equal(editor.lastEvent.type, "config-changed");
-console.log("All 64 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
+console.log("All 128 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
 
 // A paused host is explicitly identified without adding another panel or
 // relying on a calculation in the card. Per-host overrides appear in details.
@@ -425,3 +426,33 @@ hostsCard.hass = hass("de", {...maintenanceStates, [stoppedView.entity_id]:stopp
 assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_monitoring_disabled));
 assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.host_maintenance));
 console.log("Maintenance, local monitoring exclusion and inherited defaults render correctly.");
+
+// Redirection data and disclosure state stay separate, including equal resource IDs.
+const redirectExample = structuredClone(example);
+redirectExample.attributes.overview.redirections = {
+  counts:{redirection_host_count:1,redirection_enabled_count:1,redirection_online_count:1,redirection_match_count:1,redirection_failed_count:0,redirection_unverified_count:0}, probes_enabled:true,
+  hosts:[{id:1,domain_names:["redirect.test"],forward_domain_name:"<img target>",forward_scheme:"https",forward_http_code:301,preserve_path:true,enabled:true,nginx_online:true,certificate_id:0,matches:true,http_status:301,response_ms:8.2}],
+};
+card.setConfig({});
+card.hass = hass("de", {[example.entity_id]:redirectExample});
+assert.ok(!content.innerHTML.includes('data-section="redirections"'));
+const onlyProxyWrites = content.writes;
+const nextRedirect = structuredClone(redirectExample);
+nextRedirect.attributes.overview.redirections.hosts[0].response_ms = 9.2;
+card.hass = hass("de", {[example.entity_id]:nextRedirect});
+assert.equal(content.writes, onlyProxyWrites);
+card.setConfig(sectionConfig("show_hosts", "show_redirections"));
+assert.ok(content.innerHTML.includes(dictionaries.de.redirection_matches));
+assert.ok(content.innerHTML.includes("&lt;img target&gt;"));
+assert.ok(!content.innerHTML.includes("<img target>"));
+assert.deepEqual(content.rows.map(row => row.dataset.hostId), ["1", "redirect-1"]);
+content.rows[1].open = true;
+card.setConfig(sectionConfig("show_hosts"));
+card.setConfig(sectionConfig("show_redirections"));
+assert.equal(content.rows[0].open, true);
+assert.ok(!content.innerHTML.includes('data-section="hosts"'));
+const lostRedirect = structuredClone(nextRedirect);
+lostRedirect.attributes.overview.redirections.hosts = null;
+card.hass = hass("de", {[example.entity_id]:lostRedirect});
+assert.ok(content.innerHTML.includes(dictionaries.de.redirections_unavailable));
+console.log("Redirection section, independent expansion and hidden updates passed.");

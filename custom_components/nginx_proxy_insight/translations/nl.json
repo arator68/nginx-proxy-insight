@@ -175,6 +175,39 @@
           "monitoring_disabled": "Bewaking uitgeschakeld",
           "maintenance": "Onderhoud"
         }
+      },
+      "redirection_host_count": {
+        "name": "Zichtbare omleidingshosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Actieve omleidingshosts"
+      },
+      "redirection_online_count": {
+        "name": "Omleidingshosts online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Correcte omleidingen"
+      },
+      "redirection_failed_count": {
+        "name": "Mislukte omleidingen"
+      },
+      "redirection_unverified_count": {
+        "name": "Ongecontroleerde omleidingen"
+      },
+      "forward_domain_name": {
+        "name": "Omleidingsdoel"
+      },
+      "redirection_forward_scheme": {
+        "name": "Omleidingsschema"
+      },
+      "forward_http_code": {
+        "name": "Verwachte HTTP-status"
+      },
+      "redirection_http_status": {
+        "name": "Gemeten HTTP-status"
+      },
+      "redirection_response_time": {
+        "name": "Reactietijd omleiding"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Bevestigde storing"
+      },
+      "preserve_path": {
+        "name": "Pad behouden"
+      },
+      "redirection_matches": {
+        "name": "Omleiding correct"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Actieve bereikbaarheidscontroles",
           "probe_interval": "Controle-interval",
           "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
-          "failure_count": "Opeenvolgende mislukte controles"
+          "failure_count": "Opeenvolgende mislukte controles",
+          "active_redirection_probes": "Actieve omleidingscontroles"
         },
         "data_description": {
           "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
           "probe_interval": "Seconden tussen controles (30–3600).",
           "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit.",
-          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar."
+          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar.",
+          "active_redirection_probes": "Omleidingscontroles gebruiken HEAD op het primaire brondomein en vergelijken status en doel zonder de omleiding te volgen."
         }
       },
       "select_host": {

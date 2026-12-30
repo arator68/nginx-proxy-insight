@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import NpmConfigEntry, NpmCoordinator
-from .models import Certificate, ProxyHost, resource_identity
+from .models import Certificate, ProxyHost, RedirectionHost, resource_identity
 from .monitoring import monitoring_signal
 
 
@@ -24,6 +24,11 @@ def instance_identity(entry: NpmConfigEntry) -> str:
 def proxy_name(host: ProxyHost) -> str:
     """Prefer a reported domain while retaining an ID-based fallback."""
     return host.domain_names[0] if host.domain_names else f"Proxy host {host.id}"
+
+
+def redirection_name(host: RedirectionHost) -> str:
+    """Use a reported domain while keeping the resource ID stable."""
+    return host.domain_names[0] if host.domain_names else f"Redirection host {host.id}"
 
 
 def certificate_name(cert: Certificate) -> str:
@@ -70,10 +75,13 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
     @property
-    def resource(self) -> ProxyHost | Certificate | None:
+    def resource(self) -> ProxyHost | Certificate | RedirectionHost | None:
         """Resolve the current observed record; never expose stale values."""
         if self.kind == "proxy_host":
             return self.coordinator.data.hosts.get(self.resource_id)
+        if self.kind == "redirection_host":
+            redirects = self.coordinator.data.redirections
+            return redirects.get(self.resource_id) if redirects is not None else None
         if self.kind == "certificate":
             certs = self.coordinator.data.certificates
             return certs.get(self.resource_id) if certs is not None else None
@@ -90,11 +98,12 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
         resource = self.resource
-        name = (
-            proxy_name(resource)
-            if isinstance(resource, ProxyHost)
-            else certificate_name(resource)
-        )
+        if isinstance(resource, ProxyHost):
+            name, model = proxy_name(resource), "Proxy host"
+        elif isinstance(resource, RedirectionHost):
+            name, model = redirection_name(resource), "Redirection host"
+        else:
+            name, model = certificate_name(resource), "SSL certificate"
         parent = dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
             (DOMAIN, instance_identity(self._entry)), self._entry.entry_id
         )
@@ -102,7 +111,7 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             identifiers={(DOMAIN, device_id)},
             name=name,
             via_device_id=parent.id,
-            model="Proxy host" if self.kind == "proxy_host" else "SSL certificate",
+            model=model,
         )
 
     @property
@@ -120,6 +129,7 @@ def track_resources(
     include_certificates: bool,
     platform: str,
     representative_key: str,
+    include_redirections: bool = False,
 ) -> None:
     """Add newly observed resources; keep absent ones unavailable until verified."""
     known: set[tuple[str, int]] = set()
@@ -132,6 +142,9 @@ def track_resources(
         groups: list[tuple[str, Mapping]] = [("proxy_host", coordinator.data.hosts)]
         if include_certificates and coordinator.data.certificates is not None:
             groups.append(("certificate", coordinator.data.certificates))
+
+        if include_redirections and coordinator.data.redirections is not None:
+            groups.append(("redirection_host", coordinator.data.redirections))
 
         new: list[NpmEntity] = []
         for kind, records in groups:
@@ -175,6 +188,10 @@ def track_device_metadata(entry: NpmConfigEntry) -> None:
         if coordinator.data.certificates is not None:
             groups.append(
                 ("certificate", coordinator.data.certificates, certificate_name)
+            )
+        if coordinator.data.redirections is not None:
+            groups.append(
+                ("redirection_host", coordinator.data.redirections, redirection_name)
             )
         for kind, records, name_func in groups:
             for resource_id, record in records.items():

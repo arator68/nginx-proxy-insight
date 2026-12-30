@@ -175,6 +175,39 @@
           "monitoring_disabled": "Überwachung deaktiviert",
           "maintenance": "Wartung"
         }
+      },
+      "redirection_host_count": {
+        "name": "Sichtbare Weiterleitungs-Hosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Aktive Weiterleitungs-Hosts"
+      },
+      "redirection_online_count": {
+        "name": "Weiterleitungs-Hosts in NPM online"
+      },
+      "redirection_match_count": {
+        "name": "Korrekte Weiterleitungen"
+      },
+      "redirection_failed_count": {
+        "name": "Fehlerhafte Weiterleitungen"
+      },
+      "redirection_unverified_count": {
+        "name": "Ungeprüfte Weiterleitungen"
+      },
+      "forward_domain_name": {
+        "name": "Weiterleitungsziel"
+      },
+      "redirection_forward_scheme": {
+        "name": "Weiterleitungsprotokoll"
+      },
+      "forward_http_code": {
+        "name": "Erwarteter HTTP-Status"
+      },
+      "redirection_http_status": {
+        "name": "Gemessener HTTP-Status"
+      },
+      "redirection_response_time": {
+        "name": "Antwortzeit der Weiterleitung"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Bestätigter Ausfall"
+      },
+      "preserve_path": {
+        "name": "Pfad beibehalten"
+      },
+      "redirection_matches": {
+        "name": "Weiterleitung korrekt"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Aktive Erreichbarkeitsprüfung",
           "probe_interval": "Prüfintervall",
           "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
-          "failure_count": "Aufeinanderfolgende Fehlprüfungen"
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen",
+          "active_redirection_probes": "Aktive Weiterleitungsprüfungen"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
           "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
           "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen.",
-          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar."
+          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar.",
+          "active_redirection_probes": "Weiterleitungsprüfungen senden eine HEAD-Anfrage an die primäre Quelldomain und vergleichen Status und Ziel, ohne der Weiterleitung zu folgen."
         }
       },
       "select_host": {

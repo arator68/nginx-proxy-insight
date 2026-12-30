@@ -141,6 +141,44 @@ class ProxyHost:
 
 
 @dataclass(frozen=True, slots=True)
+class RedirectionHost:
+    """Allowlisted redirection configuration from the NPM API."""
+
+    id: int
+    domain_names: tuple[str, ...] | None
+    forward_domain_name: str | None
+    forward_scheme: str | None
+    forward_http_code: int | None
+    preserve_path: bool | None
+    enabled: bool | None
+    nginx_online: bool | None
+    certificate_id: int | None
+
+    @classmethod
+    def from_json(cls, value: object) -> "RedirectionHost":
+        data = object_value(value)
+        meta = data.get("meta")
+        if meta is not None:
+            meta = object_value(meta)
+        scheme = optional_string(data.get("forward_scheme"))
+        if scheme is not None and scheme not in ("http", "https", "auto"):
+            raise InvalidResponse("Invalid redirection scheme")
+        return cls(
+            id=integer(data.get("id"), 1),
+            domain_names=domains(data.get("domain_names")),
+            forward_domain_name=optional_string(data.get("forward_domain_name")),
+            forward_scheme=scheme,
+            forward_http_code=optional_integer(data.get("forward_http_code"), 300, 308),
+            preserve_path=optional_boolean(data.get("preserve_path")),
+            enabled=optional_boolean(data.get("enabled")),
+            nginx_online=optional_boolean(
+                meta.get("nginx_online") if meta is not None else None
+            ),
+            certificate_id=optional_integer(data.get("certificate_id"), 0),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ProxyHostControl:
     """Fresh, strictly identified resource evidence for a maintenance action."""
 
@@ -215,7 +253,7 @@ class Certificate:
         )
 
 
-def parse_inventory[Record: (ProxyHost, Certificate)](
+def parse_inventory[Record: (ProxyHost, Certificate, RedirectionHost)](
     payload: object, model: type[Record]
 ) -> tuple[Record, ...]:
     """Accept a valid list atomically; reject duplicate resource identifiers."""
@@ -230,7 +268,11 @@ def parse_inventory[Record: (ProxyHost, Certificate)](
 
 def resource_identity(entry_id: str, resource_kind: str, resource_id: int) -> str:
     """Scope immutable NPM IDs to the Home Assistant config entry and resource."""
-    if not entry_id or resource_kind not in ("proxy_host", "certificate"):
+    if not entry_id or resource_kind not in (
+        "proxy_host",
+        "certificate",
+        "redirection_host",
+    ):
         raise ValueError("Invalid resource identity")
     return f"{entry_id}:{resource_kind}:{integer(resource_id, 1)}"
 

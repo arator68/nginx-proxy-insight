@@ -175,6 +175,39 @@
           "monitoring_disabled": "Monitoraggio disabilitato",
           "maintenance": "Manutenzione"
         }
+      },
+      "redirection_host_count": {
+        "name": "Host di reindirizzamento visibili"
+      },
+      "redirection_enabled_count": {
+        "name": "Host di reindirizzamento attivi"
+      },
+      "redirection_online_count": {
+        "name": "Host di reindirizzamento online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Reindirizzamenti corretti"
+      },
+      "redirection_failed_count": {
+        "name": "Reindirizzamenti non riusciti"
+      },
+      "redirection_unverified_count": {
+        "name": "Reindirizzamenti non verificati"
+      },
+      "forward_domain_name": {
+        "name": "Destinazione del reindirizzamento"
+      },
+      "redirection_forward_scheme": {
+        "name": "Schema di reindirizzamento"
+      },
+      "forward_http_code": {
+        "name": "Stato HTTP previsto"
+      },
+      "redirection_http_status": {
+        "name": "Stato HTTP rilevato"
+      },
+      "redirection_response_time": {
+        "name": "Tempo di risposta del reindirizzamento"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Interruzione confermata"
+      },
+      "preserve_path": {
+        "name": "Mantieni percorso"
+      },
+      "redirection_matches": {
+        "name": "Reindirizzamento corretto"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Controlli attivi della raggiungibilità",
           "probe_interval": "Intervallo di controllo",
           "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
-          "failure_count": "Controlli falliti consecutivi"
+          "failure_count": "Controlli falliti consecutivi",
+          "active_redirection_probes": "Verifiche attive dei reindirizzamenti"
         },
         "data_description": {
           "active_probes": "Richiesta HTTP HEAD al dominio principale e connessione TCP alla porta di destinazione. Nessuna autenticazione o reindirizzamento. I certificati HTTPS vengono verificati.",
           "probe_interval": "Secondi tra i controlli (30–3600).",
           "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza.",
-          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate."
+          "failure_count": "Numero di controlli falliti consecutivi per un allarme o un avviso (1–10). Le misurazioni grezze restano immediate.",
+          "active_redirection_probes": "Le verifiche di reindirizzamento usano HEAD sul dominio sorgente principale e confrontano stato e destinazione senza seguire il reindirizzamento."
         }
       },
       "select_host": {

@@ -175,6 +175,39 @@
           "monitoring_disabled": "Monitoring disabled",
           "maintenance": "Maintenance"
         }
+      },
+      "redirection_host_count": {
+        "name": "Visible redirection hosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Enabled redirection hosts"
+      },
+      "redirection_online_count": {
+        "name": "Redirection hosts online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Matching redirections"
+      },
+      "redirection_failed_count": {
+        "name": "Failed redirections"
+      },
+      "redirection_unverified_count": {
+        "name": "Unverified redirections"
+      },
+      "forward_domain_name": {
+        "name": "Redirection destination"
+      },
+      "redirection_forward_scheme": {
+        "name": "Redirection scheme"
+      },
+      "forward_http_code": {
+        "name": "Expected HTTP status"
+      },
+      "redirection_http_status": {
+        "name": "Observed HTTP status"
+      },
+      "redirection_response_time": {
+        "name": "Redirection response time"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Confirmed outage"
+      },
+      "preserve_path": {
+        "name": "Preserve path"
+      },
+      "redirection_matches": {
+        "name": "Redirection matches"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Active reachability checks",
           "probe_interval": "Check interval",
           "slow_response_ms": "Slow HTTP response threshold",
-          "failure_count": "Consecutive failed checks"
+          "failure_count": "Consecutive failed checks",
+          "active_redirection_probes": "Active redirection checks"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
           "probe_interval": "Seconds between checks (30–3600).",
           "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings.",
-          "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate."
+          "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate.",
+          "active_redirection_probes": "Redirection checks use HEAD on their primary source domain and compare the expected status and destination without following the redirect."
         }
       },
       "select_host": {

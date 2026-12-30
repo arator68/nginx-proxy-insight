@@ -175,6 +175,39 @@
           "monitoring_disabled": "Surveillance désactivée",
           "maintenance": "Maintenance"
         }
+      },
+      "redirection_host_count": {
+        "name": "Hôtes de redirection visibles"
+      },
+      "redirection_enabled_count": {
+        "name": "Hôtes de redirection actifs"
+      },
+      "redirection_online_count": {
+        "name": "Hôtes de redirection en ligne dans NPM"
+      },
+      "redirection_match_count": {
+        "name": "Redirections correctes"
+      },
+      "redirection_failed_count": {
+        "name": "Redirections en échec"
+      },
+      "redirection_unverified_count": {
+        "name": "Redirections non vérifiées"
+      },
+      "forward_domain_name": {
+        "name": "Destination de redirection"
+      },
+      "redirection_forward_scheme": {
+        "name": "Schéma de redirection"
+      },
+      "forward_http_code": {
+        "name": "Statut HTTP attendu"
+      },
+      "redirection_http_status": {
+        "name": "Statut HTTP mesuré"
+      },
+      "redirection_response_time": {
+        "name": "Temps de réponse de redirection"
       }
     },
     "binary_sensor": {
@@ -195,6 +228,12 @@
       },
       "host_problem": {
         "name": "Panne confirmée"
+      },
+      "preserve_path": {
+        "name": "Conserver le chemin"
+      },
+      "redirection_matches": {
+        "name": "Redirection correcte"
       }
     },
     "switch": {
@@ -219,13 +258,15 @@
           "active_probes": "Contrôles actifs de l’accessibilité",
           "probe_interval": "Intervalle de contrôle",
           "slow_response_ms": "Seuil d’avertissement des réponses HTTP lentes",
-          "failure_count": "Échecs consécutifs"
+          "failure_count": "Échecs consécutifs",
+          "active_redirection_probes": "Vérifications actives des redirections"
         },
         "data_description": {
           "active_probes": "Requête HTTP HEAD vers le domaine principal et connexion TCP au port de destination. Sans authentification ni redirection. Les certificats HTTPS sont vérifiés.",
           "probe_interval": "Secondes entre les contrôles (30–3600).",
           "slow_response_ms": "Les réponses HTTP accessibles dépassant ce seuil déclenchent un avertissement. 0 désactive les avertissements de latence.",
-          "failure_count": "Nombre de contrôles échoués consécutifs requis pour une alerte ou un avertissement (1–10). Les mesures brutes restent immédiates."
+          "failure_count": "Nombre de contrôles échoués consécutifs requis pour une alerte ou un avertissement (1–10). Les mesures brutes restent immédiates.",
+          "active_redirection_probes": "Les vérifications de redirection utilisent HEAD sur le domaine source principal et comparent le statut et la destination sans suivre la redirection."
         }
       },
       "select_host": {

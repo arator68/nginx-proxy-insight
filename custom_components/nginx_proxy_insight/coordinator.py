@@ -23,7 +23,14 @@ from .const import (
 )
 from .health_store import HealthTracker
 from .maintenance import MaintenanceController
-from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
+from .models import (
+    AccountScope,
+    Certificate,
+    Health,
+    InvalidResponse,
+    ProxyHost,
+    RedirectionHost,
+)
 from .monitoring import (
     CONF_MAINTENANCE,
     MonitoringSettings,
@@ -31,6 +38,7 @@ from .monitoring import (
     with_host_options,
 )
 from .probe_coordinator import ProbeCoordinator
+from .redirection_coordinator import RedirectionCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +51,7 @@ class Snapshot:
     hosts: Mapping[int, ProxyHost]
     certificates: Mapping[int, Certificate] | None
     scope: AccountScope | None = None
+    redirections: Mapping[int, RedirectionHost] | None = None
 
 
 def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
@@ -82,6 +91,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
+        self._redirection_failed = False
+        self.redirection_probes: RedirectionCoordinator | None = None
         self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
@@ -142,6 +153,22 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
                 else None
             )
             hosts = await self.api.proxy_hosts()
+            redirections = None
+            try:
+                observed_redirects = await self.api.redirection_hosts()
+                redirections = MappingProxyType(
+                    {item.id: item for item in observed_redirects}
+                )
+            except AuthenticationFailed:
+                raise
+            except (NpmError, InvalidResponse):
+                if not self._redirection_failed:
+                    _LOGGER.warning("NPM redirection host inventory is unavailable")
+                self._redirection_failed = True
+            else:
+                if self._redirection_failed:
+                    _LOGGER.info("NPM redirection host inventory is available again")
+                self._redirection_failed = False
             certs = None
             if self.monitor_certificates:
                 try:
@@ -196,6 +223,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             hosts=MappingProxyType({item.id: item for item in hosts}),
             certificates=certs,
             scope=scope,
+            redirections=redirections,
         )
 
 

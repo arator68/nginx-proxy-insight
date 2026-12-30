@@ -20,6 +20,7 @@ from .const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_PROBE_INTERVAL,
+    CONF_REDIRECTION_PROBES,
     CONF_SLOW_RESPONSE_MS,
     DEFAULT_PROBE_INTERVAL,
     DEFAULT_SLOW_RESPONSE_MS,
@@ -218,6 +219,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 data={
                     **self.config_entry.options,
                     CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
+                    CONF_REDIRECTION_PROBES: user_input.get(
+                        CONF_REDIRECTION_PROBES,
+                        self.config_entry.options.get(CONF_REDIRECTION_PROBES, False),
+                    ),
                     CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
                     CONF_SLOW_RESPONSE_MS: int(
                         user_input.get(CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS)
@@ -236,6 +241,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     vol.Required(
                         CONF_ACTIVE_PROBES,
                         default=options.get(CONF_ACTIVE_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_REDIRECTION_PROBES,
+                        default=options.get(CONF_REDIRECTION_PROBES, False),
                     ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_PROBE_INTERVAL,

@@ -14,6 +14,7 @@ from .models import (
     InvalidResponse,
     ProxyHost,
     ProxyHostControl,
+    RedirectionHost,
     integer,
     object_value,
     parse_inventory,
@@ -118,6 +119,11 @@ class NpmApi:
         """Fetch and validate the visible proxy-host inventory."""
         data = await self._authenticated_get("/api/nginx/proxy-hosts")
         return parse_inventory(data, ProxyHost)
+
+    async def redirection_hosts(self) -> tuple[RedirectionHost, ...]:
+        """Fetch only visible redirection-host configuration."""
+        data = await self._authenticated_get("/api/nginx/redirection-hosts")
+        return parse_inventory(data, RedirectionHost)
 
     async def proxy_host_control(self, host_id: int) -> ProxyHostControl:
         """Read the exact target and its revision immediately before a control."""

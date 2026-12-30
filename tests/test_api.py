@@ -60,6 +60,8 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.host_payload = [{"id": 4, "enabled": True}]
         self.host_redirect = False
         self.certificate_status = 200
+        self.redirection_status = 200
+        self.redirection_payload = [{"id": 4, "forward_http_code": 301}]
         self.reject_tokens = set()
         self.reject_every_token = False
         self.host_delay = 0
@@ -81,6 +83,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         app.router.add_post("/api/tokens", self._login)
         app.router.add_get("/api/tokens", self._refresh)
         app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
+        app.router.add_get("/api/nginx/redirection-hosts", self._redirections)
         app.router.add_get("/api/nginx/proxy-hosts/4", self._control_read)
         app.router.add_post("/api/nginx/proxy-hosts/4/{action}", self._control_write)
         app.router.add_get("/api/nginx/certificates", self._certificates)
@@ -156,6 +159,23 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         if self.host_status != 200:
             return web.Response(status=self.host_status, text="sensitive body")
         return web.json_response(self.host_payload)
+
+    async def _redirections(self, request):
+        self._record(request)
+        if self.redirection_status != 200:
+            return web.Response(status=self.redirection_status)
+        return web.json_response(self.redirection_payload)
+
+    async def test_redirection_inventory_read_only(self):
+        records = await self.client.redirection_hosts()
+        self.assertEqual(records[0].forward_http_code, 301)
+        self.assertEqual(self.calls[-1], ("GET", "/api/nginx/redirection-hosts", "Bearer token-1"))
+        self.redirection_payload = []
+        self.assertEqual(await self.client.redirection_hosts(), ())
+        self.redirection_status = 403
+        with self.assertRaises(PermissionDenied):
+            await self.client.redirection_hosts()
+        self.assertEqual((await self.client.proxy_hosts())[0].id, 4)
 
     async def _control_read(self, request):
         self._record(request)

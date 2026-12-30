@@ -1,0 +1,75 @@
+"""Independent redirection checks; no changes to proxy health or history."""
+
+import logging
+from datetime import timedelta
+
+from aiohttp import DummyCookieJar
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+
+from .const import CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL, DOMAIN
+from .redirection_probe import (
+    RedirectionObservation,
+    RedirectionRunner,
+    RedirectionTarget,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+
+class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservation]]):
+    """Check current redirection configuration with its own observations."""
+
+    def __init__(self, inventory, entry) -> None:
+        super().__init__(
+            inventory.hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN}_redirections",
+            update_interval=timedelta(
+                seconds=entry.options.get(CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL)
+            ),
+            always_update=True,
+        )
+        self.inventory = inventory
+        self._epoch = 0
+        self._targets = self._current_targets()
+        self.runner = RedirectionRunner(
+            async_create_clientsession(
+                inventory.hass, cookie_jar=DummyCookieJar(), trust_env=False
+            )
+        )
+        entry.async_on_unload(inventory.async_add_listener(self._inventory_changed))
+
+    def _current_targets(self) -> dict[int, RedirectionTarget]:
+        if not self.inventory.last_update_success:
+            return {}
+        hosts = self.inventory.data.redirections or {}
+        return {
+            key: target
+            for key, host in hosts.items()
+            if (target := RedirectionTarget.from_host(host)) is not None
+        }
+
+    @callback
+    def _inventory_changed(self) -> None:
+        targets = self._current_targets()
+        if targets != self._targets:
+            self._epoch += 1
+            self._targets = targets
+            if self.data:
+                self.async_set_updated_data(
+                    {
+                        key: result
+                        for key, result in self.data.items()
+                        if self.last_update_success and targets.get(key) == result.target
+                    }
+                )
+
+    async def _async_update_data(self) -> dict[int, RedirectionObservation]:
+        epoch = self._epoch
+        results = await self.runner.scan(self._current_targets())
+        if epoch != self._epoch or not self.inventory.last_update_success:
+            return {}
+        return results
