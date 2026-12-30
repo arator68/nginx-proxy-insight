@@ -296,7 +296,7 @@ console.log("Health rendering, API gaps, incident recovery and instance isolatio
 
 // Each block can be selected independently, including health without incidents
 // and incidents without health counters. Missing options preserve the old card.
-const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirections"];
+const sectionOptions = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts"];
 const sectionConfig = (...enabled) => Object.fromEntries(sectionOptions.map((key) => [key, enabled.includes(key)]));
 const bothHealth = structuredClone(health);
 bothHealth.attributes.health.recent = resolved.attributes.health.recent;
@@ -306,8 +306,8 @@ card.setConfig({});
 assert.equal(content.rows.length, 1);
 assert.ok(content.innerHTML.includes(dictionaries.de.health_title));
 assert.ok(content.innerHTML.includes(dictionaries.de.health_recent));
-assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions.filter(key => key !== "show_redirections")));
-for (let mask = 0; mask < 128; mask++) {
+assert.deepEqual(registry.get("nginx-proxy-insight-card").getStubConfig(), sectionConfig(...sectionOptions.filter(key => !key.startsWith("show_redirection_"))));
+for (let mask = 0; mask < (1 << sectionOptions.length); mask++) {
   const enabled = sectionOptions.filter((_,index) => mask & (1 << index));
   const config = sectionConfig(...enabled);
   card.setConfig(config);
@@ -319,7 +319,8 @@ for (let mask = 0; mask < 128; mask++) {
   assert.equal(html.includes(dictionaries.de.health_recent), config.show_incidents, "recent " + mask);
   assert.equal(html.includes('data-section="hosts"'), config.show_hosts, "hosts " + mask);
   assert.equal(html.includes('data-section="certificates"'), config.show_certificates, "certificates " + mask);
-  assert.equal(html.includes('data-section="redirections"'), config.show_redirections, "redirections " + mask);
+  assert.equal(html.includes('data-section="redirections"'), config.show_redirection_hosts, "redirections " + mask);
+  assert.equal(html.includes('data-section="redirection-summary"'), config.show_redirection_summary, "redirection summary " + mask);
   assert.equal(html.includes(dictionaries.de.no_sections), mask === 0, "empty configuration " + mask);
 }
 const healthCard = new (registry.get("nginx-proxy-insight-card"))();
@@ -386,7 +387,7 @@ summaryToggle.checked = false;
 summaryToggle.change();
 assert.deepEqual(editor.lastEvent.detail.config, {show_summary:false});
 assert.equal(editor.lastEvent.type, "config-changed");
-console.log("All 128 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
+console.log("All 256 section combinations, independent card instances, hidden updates and localized editor toggles passed.");
 
 // A paused host is explicitly identified without adding another panel or
 // relying on a calculation in the card. Per-host overrides appear in details.
@@ -441,18 +442,66 @@ const nextRedirect = structuredClone(redirectExample);
 nextRedirect.attributes.overview.redirections.hosts[0].response_ms = 9.2;
 card.hass = hass("de", {[example.entity_id]:nextRedirect});
 assert.equal(content.writes, onlyProxyWrites);
-card.setConfig(sectionConfig("show_hosts", "show_redirections"));
+card.setConfig(sectionConfig("show_hosts", "show_redirection_summary", "show_redirection_hosts"));
 assert.ok(content.innerHTML.includes(dictionaries.de.redirection_matches));
 assert.ok(content.innerHTML.includes("&lt;img target&gt;"));
 assert.ok(!content.innerHTML.includes("<img target>"));
 assert.deepEqual(content.rows.map(row => row.dataset.hostId), ["1", "redirect-1"]);
 content.rows[1].open = true;
 card.setConfig(sectionConfig("show_hosts"));
-card.setConfig(sectionConfig("show_redirections"));
+card.setConfig(sectionConfig("show_redirection_hosts"));
 assert.equal(content.rows[0].open, true);
 assert.ok(!content.innerHTML.includes('data-section="hosts"'));
 const lostRedirect = structuredClone(nextRedirect);
 lostRedirect.attributes.overview.redirections.hosts = null;
 card.hass = hass("de", {[example.entity_id]:lostRedirect});
 assert.ok(content.innerHTML.includes(dictionaries.de.redirections_unavailable));
-console.log("Redirection section, independent expansion and hidden updates passed.");
+// Both dev.13 sections stay visible with the legacy flag, and explicit
+// new settings override only their respective section.
+card.hass = hass("de", {[example.entity_id]:redirectExample});
+card.setConfig({show_redirections:true});
+assert.ok(content.innerHTML.includes('data-section="redirections"'));
+assert.ok(content.innerHTML.includes('data-section="redirection-summary"'));
+card.setConfig({show_redirections:true,show_redirection_hosts:false});
+assert.ok(!content.innerHTML.includes('data-section="redirections"'));
+assert.ok(content.innerHTML.includes('data-section="redirection-summary"'));
+card.setConfig({show_redirections:true,show_redirection_summary:false});
+assert.ok(content.innerHTML.includes('data-section="redirections"'));
+assert.ok(!content.innerHTML.includes('data-section="redirection-summary"'));
+// Separate cards only consume their own backend fields (no cross-render).
+const redirectSummaryCard = new (registry.get("nginx-proxy-insight-card"))();
+const redirectSummaryContent = contents.at(-1);
+const redirectListCard = new (registry.get("nginx-proxy-insight-card"))();
+const redirectListContent = contents.at(-1);
+redirectSummaryCard.setConfig(sectionConfig("show_redirection_summary"));
+redirectListCard.setConfig(sectionConfig("show_redirection_hosts"));
+redirectSummaryCard.hass = redirectListCard.hass = hass("de", {[example.entity_id]:redirectExample});
+assert.equal(redirectSummaryContent.rows.length, 0);
+assert.equal(redirectListContent.rows.length, 1);
+assert.ok(!redirectListContent.innerHTML.includes('class="tile"'));
+assert.ok(!redirectSummaryContent.innerHTML.includes("redirect.test"));
+assert.ok(redirectListContent.innerHTML.includes('class="details redirection-details"'));
+assert.ok(redirectListContent.innerHTML.includes("HTTPS"));
+redirectListContent.rows[0].open = true;
+const summaryBefore = redirectSummaryContent.writes;
+const listBefore = redirectListContent.writes;
+redirectSummaryCard.hass = redirectListCard.hass = hass("de", {[example.entity_id]:nextRedirect});
+assert.equal(redirectSummaryContent.writes, summaryBefore, "summary ignores latency-only changes");
+assert.ok(redirectListContent.writes > listBefore);
+assert.ok(redirectListContent.rows[0].open);
+const changedCounts = structuredClone(nextRedirect);
+changedCounts.attributes.overview.redirections.counts.redirection_host_count = 2;
+const listAfter = redirectListContent.writes;
+redirectSummaryCard.hass = redirectListCard.hass = hass("de", {[example.entity_id]:changedCounts});
+assert.ok(redirectSummaryContent.writes > summaryBefore);
+assert.equal(redirectListContent.writes, listAfter, "list ignores count-only changes");
+// Visual editor separates toggles, including an old configuration.
+editor.setConfig({show_redirections:true});
+assert.match(editor.shadowRoot.innerHTML, /id="show_redirection_summary" type="checkbox" checked/);
+assert.match(editor.shadowRoot.innerHTML, /id="show_redirection_hosts" type="checkbox" checked/);
+const redirectionHostToggle = editor.shadowRoot.getElementById("show_redirection_hosts");
+redirectionHostToggle.type = "checkbox";
+redirectionHostToggle.checked = false;
+redirectionHostToggle.change();
+assert.deepEqual(editor.lastEvent.detail.config, {show_redirections:true,show_redirection_hosts:false});
+console.log("Separate redirection summary/list, legacy configuration, independent expansion and hidden updates passed.");

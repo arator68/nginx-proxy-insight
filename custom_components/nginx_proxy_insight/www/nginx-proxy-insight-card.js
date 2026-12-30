@@ -3,8 +3,14 @@ import { language, locale, localize } from "./localize.js";
 
 const TAG = "nginx-proxy-insight-card";
 const EDITOR = TAG + "-editor";
-const SECTIONS = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirections"];
-const isShown = (config, key) => key === "show_redirections" ? config[key] === true : config[key] !== false;
+const SECTIONS = ["show_header", "show_summary", "show_health", "show_incidents", "show_hosts", "show_certificates", "show_redirection_summary", "show_redirection_hosts"];
+const isShown = (config, key) => {
+  if (key === "show_redirection_summary" || key === "show_redirection_hosts") {
+    // dev.13 used one flag for both sections. Explicit new flags take precedence.
+    return (config[key] ?? config.show_redirections) === true;
+  }
+  return config[key] !== false;
+};
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
 const candidates = (hass) => Object.values(hass?.states ?? {})
@@ -107,6 +113,7 @@ const STYLES = `
   .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
   .good { color: var(--npi-ok); } .bad { color: var(--npi-error); } .idle { color: var(--npi-idle); }
   .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
+  .redirection-details { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
   .detail { min-width: 0; }
   .value { display: block; font-size: var(--npi-body-size); font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: var(--npi-small-size); line-height: 1.45; }
@@ -165,7 +172,7 @@ class NginxProxyInsightCard extends HTMLElement {
   set hass(hass) { this._hass = hass; this._render(); }
   getCardSize() {
     // A presentation-only estimate for masonry layouts, not monitoring data.
-    const sizes = [1, 3, 2, 1, 3, 2, 3];
+    const sizes = [1, 3, 2, 1, 3, 2, 2, 3];
     return Math.max(1, SECTIONS.reduce((total, key, index) => total + (isShown(this._config, key) ? sizes[index] : 0), 0));
   }
   _t(key) { return escapeHtml(localize(this._hass, key)); }
@@ -295,27 +302,34 @@ class NginxProxyInsightCard extends HTMLElement {
     const id = `redirect-${host.id}`;
     const badge = host.enabled === false ? this._settingTag(false)
       : this._tag(host.matches, "redirection_matches", "redirection_mismatch", "not_checked");
-    const status = Number.isFinite(host.http_status) ? this._number(host.http_status) : "–";
-    const time = Number.isFinite(host.response_ms) ? this._number(host.response_ms, 1) + " ms" : "–";
+    const code = Number.isFinite(host.http_status) ? ` · ${this._number(host.http_status)}` : "";
+    const measuredTime = Number.isFinite(host.response_ms);
+    const time = measuredTime ? this._number(host.response_ms, 1) + " ms" : this._t("unknown");
     const target = this._text(host.forward_domain_name);
-    const names = Array.isArray(host.domain_names) ? host.domain_names.map(escapeHtml).join(", ") : "";
+    const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
+    const compactStatus = host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
-      <summary class="host-summary"><span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
-        <span class="host-metrics"><span class="summary-http">${badge}</span><span class="http-code">${status}</span><span class="latency">${time}</span></span><i class="chevron"></i></summary>
-      <div class="host-body">${names ? `<div class="sub">${names}</div>` : ""}
-        <div class="details">
-          ${this._detail("target", target)}
-          ${this._detail("redirection_forward_scheme", this._text(host.forward_scheme))}
+      <summary class="host-summary">
+        <span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
+        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._t("redirection_response_time")}">${measuredTime ? time : "—"}</span></span>
+        <span class="chevron" aria-hidden="true"></span>
+      </summary>
+      <div class="host-body">
+        ${aliases ? `<div class="sub">${aliases}</div>` : ""}
+        <div class="details redirection-details">
+          ${this._detail("target", `<span>${target}</span><div class="sub">${this._t("redirection_forward_scheme")}: ${this._text(host.forward_scheme?.toUpperCase())}</div>`)}
           ${this._detail("forward_http_code", this._number(host.forward_http_code))}
-          ${this._detail("preserve_path", this._tag(host.preserve_path, "config_on", "config_off"))}
           ${this._detail("enabled", this._settingTag(host.enabled))}
           ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
-          ${this._detail("http", badge + " · " + status)}
-          ${this._detail("proxy_response_time", time)}
+          ${this._detail("http", badge + code)}
+          ${this._detail("redirection_response_time", time)}
+          ${this._detail("preserve_path", this._tag(host.preserve_path, "config_on", "config_off"))}
           ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
-        </div></div></details>`;
+        </div>
+      </div>
+    </details>`;
   }
-  _redirections(view, openHosts) {
+  _redirectionSummary(view) {
     const counts = view?.counts ?? {};
     const tiles = [
       this._tile("redirection_host_count", counts.redirection_host_count),
@@ -327,11 +341,14 @@ class NginxProxyInsightCard extends HTMLElement {
         this._tile("redirection_unverified_count", counts.redirection_unverified_count),
       ] : []),
     ].join("");
+    return `<section class="section" data-section="redirection-summary"><h3>${this._t("redirection_summary")}</h3>
+      <div class="grid">${tiles}</div>${!view?.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}</section>`;
+  }
+  _redirectionHosts(view, openHosts, showSummary) {
     const hosts = Array.isArray(view?.hosts) ? view.hosts.map(host => this._redirection(host, openHosts)).join("") : "";
     const hint = Array.isArray(view?.hosts) ? "no_redirections" : "redirections_unavailable";
     return `<section class="section" data-section="redirections"><h3>${this._t("redirection_hosts")}</h3>
-      <div class="grid">${tiles}</div>${!view?.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}
-      ${hosts || `<div class="empty">${this._t(hint)}</div>`}</section>`;
+      ${!showSummary && !view?.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}${hosts || `<div class="empty">${this._t(hint)}</div>`}</section>`;
   }
   _certificate(cert) {
     const names = Array.isArray(cert.domain_names) ? cert.domain_names.map(escapeHtml).join(", ") : "";
@@ -374,7 +391,7 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _render() {
     if (!this._hass) return;
-    const [showHeader, showSummary, showHealth, showIncidents, showHosts, showCertificates, showRedirections] = SECTIONS.map((key) => isShown(this._config, key));
+    const [showHeader, showSummary, showHealth, showIncidents, showHosts, showCertificates, showRedirectionSummary, showRedirectionHosts] = SECTIONS.map((key) => isShown(this._config, key));
     const all = this._config.entity ? [] : candidates(this._hass);
     const entity = this._config.entity ? this._hass.states?.[this._config.entity] : (all.length === 1 ? all[0] : null);
     const attributes = entity?.attributes;
@@ -398,7 +415,8 @@ class NginxProxyInsightCard extends HTMLElement {
       showSummary ? [view?.counts, view?.probes_enabled] : null,
       showHosts ? [view?.hosts, view?.probes_enabled] : null,
       showCertificates ? [view?.certificates, view?.certificates_enabled] : null,
-      showRedirections ? view?.redirections : null,
+      showRedirectionSummary ? [view?.redirections?.counts, view?.redirections?.probes_enabled] : null,
+      showRedirectionHosts ? [view?.redirections?.hosts, view?.redirections?.probes_enabled] : null,
       health?.state,
       showHealth ? [health?.counts, health?.threshold_ms, health?.failure_count] : null,
       showIncidents ? [health?.active, health?.recent] : null]);
@@ -456,8 +474,9 @@ class NginxProxyInsightCard extends HTMLElement {
       <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div></div>` : ""}
       ${healthPanel()}
       ${showHosts ? `<section class="section" data-section="hosts"><h3>${this._t("proxy_hosts")}</h3>${!showSummary && !view.probes_enabled ? `<div class="hint">${this._t("checks_disabled")}</div>` : ""}${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
-      ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}
-      ${showRedirections ? this._redirections(view.redirections, openHosts) : ""}`;
+      ${showRedirectionSummary ? this._redirectionSummary(view.redirections) : ""}
+      ${showRedirectionHosts ? this._redirectionHosts(view.redirections, openHosts, showRedirectionSummary) : ""}
+      ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
     if (restoreFocus && focusedId !== null) {
       const row = [...this._content.querySelectorAll("details[data-host-id]")]
         .find((item) => item.dataset.hostId === focusedId);
