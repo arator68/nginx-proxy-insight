@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Próg wolnej odpowiedzi",
   "health_no_incidents": "Nie zarejestrowano aktywnych incydentów.",
   "health_recent": "Ostatnie incydenty (30 dni, maks. 50)",
-  "health_duration_note": "Czas jest szacowany między prawidłowymi kontrolami; luki pomiarowe są pomijane."
+  "health_duration_note": "Czas jest szacowany między prawidłowymi kontrolami; luki pomiarowe są pomijane.",
+  "visible_sections": "Widoczne sekcje",
+  "show_header": "Pokaż tytuł i stan API",
+  "show_summary": "Pokaż liczniki podsumowania",
+  "show_health": "Pokaż przegląd stanu",
+  "show_incidents": "Pokaż incydenty i historię",
+  "incidents_title": "Incydenty",
+  "no_sections": "Wybierz co najmniej jedną sekcję w edytorze karty.",
+  "health_data_unavailable": "Dane o stanie niedostępne."
 };

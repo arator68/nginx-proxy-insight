@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Slow response threshold",
   "health_no_incidents": "No recorded active incidents.",
   "health_recent": "Recent incidents (30 days, max. 50)",
-  "health_duration_note": "Durations estimate intervals between valid checks; unobserved gaps are excluded."
+  "health_duration_note": "Durations estimate intervals between valid checks; unobserved gaps are excluded.",
+  "visible_sections": "Visible sections",
+  "show_header": "Show title and API status",
+  "show_summary": "Show summary counters",
+  "show_health": "Show health summary",
+  "show_incidents": "Show incidents and history",
+  "incidents_title": "Incidents",
+  "no_sections": "Select at least one section in the card editor.",
+  "health_data_unavailable": "Health data unavailable."
 };

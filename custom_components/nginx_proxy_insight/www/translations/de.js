@@ -114,5 +114,13 @@ export default {
   "health_threshold": "Warnschwelle Antwortzeit",
   "health_no_incidents": "Keine aufgezeichneten aktiven Störungen.",
   "health_recent": "Letzte Störungen (30 Tage, max. 50)",
-  "health_duration_note": "Die Dauer wird zwischen gültigen Prüfungen geschätzt; Messlücken zählen nicht."
+  "health_duration_note": "Die Dauer wird zwischen gültigen Prüfungen geschätzt; Messlücken zählen nicht.",
+  "visible_sections": "Angezeigte Bereiche",
+  "show_header": "Titel und API-Status anzeigen",
+  "show_summary": "Kennzahlen anzeigen",
+  "show_health": "Gesundheitsübersicht anzeigen",
+  "show_incidents": "Störungen und Verlauf anzeigen",
+  "incidents_title": "Störungen",
+  "no_sections": "Wähle mindestens einen Bereich im Karteneditor aus.",
+  "health_data_unavailable": "Gesundheitsdaten nicht verfügbar."
 };
