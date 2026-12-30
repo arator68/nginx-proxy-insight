@@ -7,7 +7,13 @@ from dataclasses import dataclass
 from time import monotonic
 
 from .models import Stream
-from .probe import CONCURRENT_HOSTS, PROBE_TIMEOUT, ROUND_TIMEOUT, literal_host, probe_tcp
+from .probe import (
+    CONCURRENT_HOSTS,
+    PROBE_TIMEOUT,
+    ROUND_TIMEOUT,
+    literal_host,
+    probe_tcp,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,7 +25,9 @@ class StreamTarget:
     certificate_id: int | None
 
     @classmethod
-    def from_host(cls, host: Stream, listener_host: str | None) -> "StreamTarget | None":
+    def from_host(
+        cls, host: Stream, listener_host: str | None
+    ) -> "StreamTarget | None":
         """UDP has no generic connection test. Never guess its availability."""
         name = literal_host(listener_host)
         if (
@@ -30,8 +38,11 @@ class StreamTarget:
         ):
             return None
         return cls(
-            name, host.incoming_port, literal_host(host.forwarding_host),
-            host.forwarding_port, host.certificate_id,
+            name,
+            host.incoming_port,
+            literal_host(host.forwarding_host),
+            host.forwarding_port,
+            host.certificate_id,
         )
 
 
@@ -49,7 +60,9 @@ async def _connect(target: StreamTarget) -> tuple[bool, float | None]:
     started = monotonic()
     try:
         async with asyncio.timeout(PROBE_TIMEOUT):
-            _, writer = await asyncio.open_connection(target.listener_host, target.incoming_port)
+            _, writer = await asyncio.open_connection(
+                target.listener_host, target.incoming_port
+            )
     except (OSError, TimeoutError, ValueError):
         return False, None
     elapsed = round((monotonic() - started) * 1000, 1)
@@ -63,18 +76,22 @@ async def _connect(target: StreamTarget) -> tuple[bool, float | None]:
 async def probe_stream(target: StreamTarget) -> StreamObservation:
     """A TCP handshake does not prove forwarding, TLS or application health."""
     (reachable, elapsed), downstream = await asyncio.gather(
-        _connect(target), probe_tcp(target.forwarding_host, target.forwarding_port),
+        _connect(target),
+        probe_tcp(target.forwarding_host, target.forwarding_port),
     )
     return StreamObservation(target, reachable, elapsed, downstream)
 
 
 def current_stream(
-    host: Stream | None, observations: Mapping[int, StreamObservation],
+    host: Stream | None,
+    observations: Mapping[int, StreamObservation],
     listener_host: str | None,
 ) -> StreamObservation | None:
     if host is None or (result := observations.get(host.id)) is None:
         return None
-    return result if result.target == StreamTarget.from_host(host, listener_host) else None
+    return (
+        result if result.target == StreamTarget.from_host(host, listener_host) else None
+    )
 
 
 class StreamRunner:
@@ -84,7 +101,9 @@ class StreamRunner:
         self.can_probe = can_probe
         self._offset = 0
 
-    async def scan(self, targets: Mapping[int, StreamTarget]) -> dict[int, StreamObservation]:
+    async def scan(
+        self, targets: Mapping[int, StreamTarget]
+    ) -> dict[int, StreamObservation]:
         ordered = sorted(targets.items())
         if not ordered:
             self._offset = 0

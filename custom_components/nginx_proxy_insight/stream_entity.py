@@ -1,8 +1,14 @@
 """Native stream configuration, TCP observations and independent inventory counts."""
 
-from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
 from homeassistant.components.sensor import (
-    SensorDeviceClass, SensorEntity, SensorEntityDescription, SensorStateClass,
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import UnitOfTime
 
@@ -40,14 +46,18 @@ class StreamEntity(NpmEntity):
         await super().async_added_to_hass()
         probes = self.coordinator.stream_probes
         if probes is not None:
-            self.async_on_remove(probes.async_add_listener(self._handle_coordinator_update))
+            self.async_on_remove(
+                probes.async_add_listener(self._handle_coordinator_update)
+            )
 
     @property
     def observations(self):
         probes = self.coordinator.stream_probes
         if (
-            probes is None or not probes.last_update_success
-            or not self.coordinator.last_update_success or self.coordinator.data.streams is None
+            probes is None
+            or not probes.last_update_success
+            or not self.coordinator.last_update_success
+            or self.coordinator.data.streams is None
         ):
             return None
         return probes.data
@@ -60,13 +70,18 @@ class StreamEntity(NpmEntity):
     @property
     def observation(self):
         resource = self.resource
-        if not isinstance(resource, Stream) or resource.id in self.coordinator.stream_maintenance_ids:
+        if (
+            not isinstance(resource, Stream)
+            or resource.id in self.coordinator.stream_maintenance_ids
+        ):
             return None
         return current_stream(resource, self.observations or {}, self.listener_host)
 
 
 class StreamCountSensor(StreamEntity, SensorEntity):
-    def __init__(self, entry: NpmConfigEntry, description: SensorEntityDescription) -> None:
+    def __init__(
+        self, entry: NpmConfigEntry, description: SensorEntityDescription
+    ) -> None:
         self.entity_description = description
         super().__init__(entry, description.key)
 
@@ -77,13 +92,20 @@ class StreamCountSensor(StreamEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         return stream_counts(
-            self.coordinator.data.streams, self.observations, self.listener_host,
+            self.coordinator.data.streams,
+            self.observations,
+            self.listener_host,
             self.coordinator.stream_maintenance_ids,
         )[self.entity_description.key]
 
 
 class StreamConfigSensor(NpmEntity, SensorEntity):
-    def __init__(self, entry: NpmConfigEntry, resource_id: int, description: SensorEntityDescription) -> None:
+    def __init__(
+        self,
+        entry: NpmConfigEntry,
+        resource_id: int,
+        description: SensorEntityDescription,
+    ) -> None:
         self.entity_description = description
         super().__init__(entry, description.key, "stream", resource_id)
 
@@ -119,7 +141,11 @@ class StreamProbeFlag(StreamEntity, BinarySensorEntity):
         result = self.observation
         if result is None:
             return None
-        return result.reachable if self.key == "stream_tcp_reachable" else result.target_reachable
+        return (
+            result.reachable
+            if self.key == "stream_tcp_reachable"
+            else result.target_reachable
+        )
 
 
 class StreamTimeSensor(StreamEntity, SensorEntity):

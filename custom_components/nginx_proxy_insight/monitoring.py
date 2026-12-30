@@ -134,7 +134,10 @@ class RedirectionPolicy:
 
     @classmethod
     def from_options(
-        cls, options: Mapping, host_id: int, settings_key: str = CONF_REDIRECTION_SETTINGS
+        cls,
+        options: Mapping,
+        host_id: int,
+        settings_key: str = CONF_REDIRECTION_SETTINGS,
     ) -> "RedirectionPolicy":
         overrides = options.get(settings_key)
         raw = overrides.get(str(host_id)) if isinstance(overrides, Mapping) else None
@@ -146,7 +149,9 @@ class RedirectionPolicy:
 
 
 def with_redirection_options(
-    options: Mapping, host_id: int, policy: RedirectionPolicy,
+    options: Mapping,
+    host_id: int,
+    policy: RedirectionPolicy,
     settings_key: str = CONF_REDIRECTION_SETTINGS,
 ) -> dict:
     """Replace only one redirection policy; never reuse proxy host IDs."""

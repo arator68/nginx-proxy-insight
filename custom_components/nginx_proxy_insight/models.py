@@ -224,8 +224,13 @@ class StreamControl:
         data = object_value(value)
         host = Stream.from_json(data)
         if None in (
-            host.incoming_port, host.forwarding_host, host.forwarding_port,
-            host.tcp_forwarding, host.udp_forwarding, host.enabled, host.certificate_id,
+            host.incoming_port,
+            host.forwarding_host,
+            host.forwarding_port,
+            host.tcp_forwarding,
+            host.udp_forwarding,
+            host.enabled,
+            host.certificate_id,
         ):
             raise InvalidResponse("Incomplete stream configuration")
 
@@ -239,12 +244,20 @@ class StreamControl:
             return value.isoformat()
 
         identity = sha256(
-            repr((
-                "stream", host.id, revision_value("created_on"),
-                integer(data.get("owner_user_id"), 1),
-                host.incoming_port, host.forwarding_host, host.forwarding_port,
-                host.tcp_forwarding, host.udp_forwarding, host.certificate_id,
-            )).encode()
+            repr(
+                (
+                    "stream",
+                    host.id,
+                    revision_value("created_on"),
+                    integer(data.get("owner_user_id"), 1),
+                    host.incoming_port,
+                    host.forwarding_host,
+                    host.forwarding_port,
+                    host.tcp_forwarding,
+                    host.udp_forwarding,
+                    host.certificate_id,
+                )
+            ).encode()
         ).hexdigest()
         return cls(host, identity, revision_value("modified_on"))
 

@@ -82,7 +82,10 @@ class NpmHistorySensor(NpmEntity, SensorEntity):
     def _view(self) -> dict | None:
         resource = self.resource
         probes = self._probes
-        if not isinstance(resource, (ProxyHost, RedirectionHost, Stream)) or probes is None:
+        if (
+            not isinstance(resource, (ProxyHost, RedirectionHost, Stream))
+            or probes is None
+        ):
             return None
         return probes.history.view(resource)
 

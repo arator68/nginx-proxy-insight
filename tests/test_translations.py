@@ -23,7 +23,11 @@ from custom_components.nginx_proxy_insight.sensor import (
     PROBE_HOST_SENSORS,
     PROXY_SENSORS,
 )
-from custom_components.nginx_proxy_insight.stream_entity import STREAM_COUNTS, STREAM_SENSORS, STREAM_TIME
+from custom_components.nginx_proxy_insight.stream_entity import (
+    STREAM_COUNTS,
+    STREAM_SENSORS,
+    STREAM_TIME,
+)
 
 ROOT = Path(__file__).parents[1] / "custom_components/nginx_proxy_insight"
 LANGUAGES = ("de", "en", "nl", "it", "fr", "pl", "es")
@@ -129,5 +133,6 @@ def test_native_translation_key_parity():
             "maintenance_npm",
         }
         assert set(translated["options"]["step"]["stream_settings"]["data"]) == {
-            "maintenance", "maintenance_npm",
+            "maintenance",
+            "maintenance_npm",
         }

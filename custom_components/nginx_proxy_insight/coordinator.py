@@ -145,7 +145,11 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
 
     @property
     def maintenance_busy(self) -> bool:
-        return self.maintenance.busy or self.redirection_maintenance.busy or self.stream_maintenance.busy
+        return (
+            self.maintenance.busy
+            or self.redirection_maintenance.busy
+            or self.stream_maintenance.busy
+        )
 
     @property
     def redirection_maintenance_ids(self) -> frozenset[int]:
@@ -191,7 +195,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
     @property
     def stream_maintenance_ids(self) -> frozenset[int]:
         return frozenset(
-            key for key in (self.data.streams or {})
+            key
+            for key in (self.data.streams or {})
             if self.stream_maintenance.policy(key).maintenance
         )
 
@@ -202,18 +207,24 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         if policy.maintenance is enabled:
             return
         self.hass.config_entries.async_update_entry(
-            entry, options=with_redirection_options(
-                entry.options, host_id, replace(policy, maintenance=enabled),
+            entry,
+            options=with_redirection_options(
+                entry.options,
+                host_id,
+                replace(policy, maintenance=enabled),
                 CONF_STREAM_SETTINGS,
             ),
         )
         self.publish_stream_maintenance(host_id)
 
     @callback
-    def publish_stream_maintenance(self, host_id: int, observed: Stream | None = None) -> None:
+    def publish_stream_maintenance(
+        self, host_id: int, observed: Stream | None = None
+    ) -> None:
         if observed is not None and self.data.streams is not None:
             self.data = replace(
-                self.data, streams=MappingProxyType({**self.data.streams, host_id: observed})
+                self.data,
+                streams=MappingProxyType({**self.data.streams, host_id: observed}),
             )
         if self.stream_probes is not None:
             self.stream_probes.async_inventory_changed()

@@ -7,7 +7,12 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from yarl import URL
 
-from .const import CONF_PROBE_INTERVAL, CONF_STREAM_PROBE_HOST, DEFAULT_PROBE_INTERVAL, DOMAIN
+from .const import (
+    CONF_PROBE_INTERVAL,
+    CONF_STREAM_PROBE_HOST,
+    DEFAULT_PROBE_INTERVAL,
+    DOMAIN,
+)
 from .history_store import StreamHistory
 from .probe import ROUND_TIMEOUT
 from .stream_probe import StreamObservation, StreamRunner, StreamTarget
@@ -30,7 +35,9 @@ class StreamCoordinator(DataUpdateCoordinator[dict[int, StreamObservation]]):
             always_update=True,
         )
         self.inventory = inventory
-        self.listener_host = entry.options.get(CONF_STREAM_PROBE_HOST) or URL(entry.data["url"]).host
+        self.listener_host = (
+            entry.options.get(CONF_STREAM_PROBE_HOST) or URL(entry.data["url"]).host
+        )
         self.history = StreamHistory(inventory.hass, entry.entry_id, self.listener_host)
         self.max_history_gap = (
             entry.options.get(CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL)
@@ -61,9 +68,7 @@ class StreamCoordinator(DataUpdateCoordinator[dict[int, StreamObservation]]):
     @callback
     def async_inventory_changed(self) -> None:
         hosts = (
-            self.inventory.data.streams
-            if self.inventory.last_update_success
-            else None
+            self.inventory.data.streams if self.inventory.last_update_success else None
         )
         if hosts is None:
             self.history.interrupt()
@@ -95,9 +100,7 @@ class StreamCoordinator(DataUpdateCoordinator[dict[int, StreamObservation]]):
             self.history.interrupt()
             raise
         hosts = (
-            self.inventory.data.streams
-            if self.inventory.last_update_success
-            else None
+            self.inventory.data.streams if self.inventory.last_update_success else None
         )
         if hosts is None:
             self.history.interrupt()

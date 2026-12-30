@@ -9,7 +9,11 @@ import aiohttp
 from aiohttp import web
 from yarl import URL
 
-from custom_components.nginx_proxy_insight.models import ProxyHost, RedirectionHost, Stream
+from custom_components.nginx_proxy_insight.models import (
+    ProxyHost,
+    RedirectionHost,
+    Stream,
+)
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
     HttpResult,
@@ -31,8 +35,16 @@ from custom_components.nginx_proxy_insight.redirection_probe import (
     current_redirection,
     probe_redirection,
 )
-from custom_components.nginx_proxy_insight.stream_overview import stream_counts, stream_view
-from custom_components.nginx_proxy_insight.stream_probe import StreamObservation, StreamRunner, StreamTarget, probe_stream
+from custom_components.nginx_proxy_insight.stream_overview import (
+    stream_counts,
+    stream_view,
+)
+from custom_components.nginx_proxy_insight.stream_probe import (
+    StreamObservation,
+    StreamRunner,
+    StreamTarget,
+    probe_stream,
+)
 
 
 def redirect_host(resource_id=1, **fields):
@@ -343,37 +355,46 @@ class TestNetwork(unittest.IsolatedAsyncioTestCase):
             results = await runner.scan({1: host(), 2: host(2, enabled=False)})
             self.assertEqual(set(results), {1})
 
+
 class StreamProbeTests(unittest.IsolatedAsyncioTestCase):
     async def test_tcp_listener_and_target_are_independent_without_payload(self):
         received = []
         completed = asyncio.Event()
-        async def handler(reader,writer):
+
+        async def handler(reader, writer):
             received.append(await reader.read())
             writer.close()
             await writer.wait_closed()
             completed.set()
-        server = await asyncio.start_server(handler,"127.0.0.1",0)
+
+        server = await asyncio.start_server(handler, "127.0.0.1", 0)
         async with server:
             port = server.sockets[0].getsockname()[1]
-            record = Stream(1,port,"127.0.0.1",port,True,False,True,True,0)
-            target = StreamTarget.from_host(record,"127.0.0.1")
+            record = Stream(1, port, "127.0.0.1", port, True, False, True, True, 0)
+            target = StreamTarget.from_host(record, "127.0.0.1")
             result = await probe_stream(target)
             self.assertTrue(result.reachable)
             self.assertTrue(result.target_reachable)
-            self.assertGreaterEqual(result.response_ms,0)
-            await asyncio.wait_for(completed.wait(),timeout=2)
-            self.assertTrue(all(item==b"" for item in received))
+            self.assertGreaterEqual(result.response_ms, 0)
+            await asyncio.wait_for(completed.wait(), timeout=2)
+            self.assertTrue(all(item == b"" for item in received))
         failed = await probe_stream(target)
         self.assertFalse(failed.reachable)
         self.assertIsNone(failed.response_ms)
-        udp = replace(record,id=2,tcp_forwarding=False,udp_forwarding=True)
-        self.assertIsNone(StreamTarget.from_host(udp,"127.0.0.1"))
-        self.assertIsNone(StreamTarget.from_host(record,"https://bad.test"))
-        counts=stream_counts({1:record,2:udp},{1:result},"127.0.0.1")
-        self.assertEqual(counts["stream_reachable_count"],1)
-        self.assertEqual(counts["stream_unverified_count"],1)
-        view=stream_view({1:record,2:udp},{1:result},probes_enabled=True,listener_host="127.0.0.1",maintenance={1})
+        udp = replace(record, id=2, tcp_forwarding=False, udp_forwarding=True)
+        self.assertIsNone(StreamTarget.from_host(udp, "127.0.0.1"))
+        self.assertIsNone(StreamTarget.from_host(record, "https://bad.test"))
+        counts = stream_counts({1: record, 2: udp}, {1: result}, "127.0.0.1")
+        self.assertEqual(counts["stream_reachable_count"], 1)
+        self.assertEqual(counts["stream_unverified_count"], 1)
+        view = stream_view(
+            {1: record, 2: udp},
+            {1: result},
+            probes_enabled=True,
+            listener_host="127.0.0.1",
+            maintenance={1},
+        )
         self.assertIsNone(view["hosts"][0]["reachable"])
-        self.assertEqual(view["counts"]["stream_maintenance_count"],1)
-        self.assertEqual(view["counts"]["stream_reachable_count"],0)
-        self.assertEqual(await StreamRunner(lambda *_:False).scan({1:target}),{})
+        self.assertEqual(view["counts"]["stream_maintenance_count"], 1)
+        self.assertEqual(view["counts"]["stream_reachable_count"], 0)
+        self.assertEqual(await StreamRunner(lambda *_: False).scan({1: target}), {})

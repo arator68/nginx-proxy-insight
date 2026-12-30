@@ -96,7 +96,11 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         streams = self.coordinator.stream_probes
         attrs["overview"]["streams"] = stream_view(
             self.coordinator.data.streams,
-            streams.data if streams is not None and streams.last_update_success else None,
+            (
+                streams.data
+                if streams is not None and streams.last_update_success
+                else None
+            ),
             probes_enabled=streams is not None,
             listener_host=streams.listener_host if streams is not None else None,
             maintenance=self.coordinator.stream_maintenance_ids,

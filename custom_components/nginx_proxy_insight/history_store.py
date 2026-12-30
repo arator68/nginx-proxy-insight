@@ -237,6 +237,7 @@ class RedirectionHistory(ObservationHistory[RedirectionHost, RedirectionObservat
             _redirection_sample,
         )
 
+
 def stream_history_store(hass: HomeAssistant, entry_id: str) -> Store:
     """Independent 30-day history namespace for layer-four resources."""
     return Store(hass, 1, f"{DOMAIN}.stream_history.{entry_id}", atomic_writes=True)
@@ -245,7 +246,9 @@ def stream_history_store(hass: HomeAssistant, entry_id: str) -> Store:
 class StreamHistory(ObservationHistory[Stream, StreamObservation]):
     """Only listener TCP reachability and connection time form this series."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str, listener_host: str | None) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, listener_host: str | None
+    ) -> None:
         def fingerprint(host: Stream) -> str | None:
             target = StreamTarget.from_host(replace(host, enabled=True), listener_host)
             return hashlib.sha256(repr(target).encode()).hexdigest() if target else None

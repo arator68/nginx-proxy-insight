@@ -36,9 +36,9 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_CERTIFICATES,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
+    CONF_SLOW_RESPONSE_MS,
     CONF_STREAM_PROBES,
     CONF_STREAM_PROBE_HOST,
-    CONF_SLOW_RESPONSE_MS,
     DOMAIN,
 )
 from custom_components.nginx_proxy_insight.diagnostics import (
@@ -74,7 +74,10 @@ from custom_components.nginx_proxy_insight.redirection_probe import (
     RedirectionObservation,
     RedirectionTarget,
 )
-from custom_components.nginx_proxy_insight.stream_probe import StreamObservation, StreamTarget
+from custom_components.nginx_proxy_insight.stream_probe import (
+    StreamObservation,
+    StreamTarget,
+)
 
 DATA = {
     CONF_URL: "https://npm.example.test:81",
@@ -1907,43 +1910,70 @@ async def test_redirection_history_statistics_gaps_and_reload(hass, entry, api):
         assert probes is not entry.runtime_data.redirection_probes
         api.set_redirection_enabled.assert_not_awaited()
 
+
 def stream(host_id=3, *, enabled=True, tcp=True, udp=False):
-    return Stream.from_json({
-        "id":host_id, "enabled":enabled, "incoming_port":12000 + host_id,
-        "forwarding_host":"upstream.example.test", "forwarding_port":8080,
-        "tcp_forwarding":tcp, "udp_forwarding":udp, "certificate_id":0,
-        "meta":{"nginx_online":True},
-    })
+    return Stream.from_json(
+        {
+            "id": host_id,
+            "enabled": enabled,
+            "incoming_port": 12000 + host_id,
+            "forwarding_host": "upstream.example.test",
+            "forwarding_port": 8080,
+            "tcp_forwarding": tcp,
+            "udp_forwarding": udp,
+            "certificate_id": 0,
+            "meta": {"nginx_online": True},
+        }
+    )
 
 
 @pytest.mark.asyncio
-async def test_stream_inventory_independent_tcp_history_and_maintenance(hass, entry, api):
+async def test_stream_inventory_independent_tcp_history_and_maintenance(
+    hass, entry, api
+):
     tcp, udp = stream(), stream(4, tcp=False, udp=True)
     api.streams.return_value = (tcp, udp)
     target = StreamTarget.from_host(tcp, "listener.example.test")
-    hass.config_entries.async_update_entry(entry, options={
-        CONF_STREAM_PROBES:True, CONF_STREAM_PROBE_HOST:"listener.example.test",
-        CONF_PROBE_INTERVAL:60,
-    })
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_STREAM_PROBES: True,
+            CONF_STREAM_PROBE_HOST: "listener.example.test",
+            CONF_PROBE_INTERVAL: 60,
+        },
+    )
     ok = StreamObservation(target, True, 12.0, False)
     start = 1_800_000_000
     with (
-        patch("custom_components.nginx_proxy_insight.stream_coordinator.StreamRunner.scan", new_callable=AsyncMock, return_value={3:ok}) as scan,
-        patch("custom_components.nginx_proxy_insight.history_store.time", return_value=start) as clock,
+        patch(
+            "custom_components.nginx_proxy_insight.stream_coordinator.StreamRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: ok},
+        ) as scan,
+        patch(
+            "custom_components.nginx_proxy_insight.history_store.time",
+            return_value=start,
+        ) as clock,
     ):
         await setup_entry(hass, entry)
         probes = entry.runtime_data.stream_probes
         assert set(scan.call_args.args[0]) == {3}
-        incoming = entity_id(hass,entry,"sensor","stream:3:stream_incoming_port")
-        count = entity_id(hass,entry,"sensor","instance:stream_count")
-        reachable = entity_id(hass,entry,"binary_sensor","stream:3:stream_tcp_reachable")
-        target_tcp = entity_id(hass,entry,"binary_sensor","stream:3:stream_target_tcp_reachable")
-        udp_tcp = entity_id(hass,entry,"binary_sensor","stream:4:stream_tcp_reachable")
-        uptime = entity_id(hass,entry,"sensor","stream:3:availability_24h")
-        downtime = entity_id(hass,entry,"sensor","stream:3:downtime_24h")
-        switch = entity_id(hass,entry,"switch","stream:3:maintenance")
-        proxy_switch = entity_id(hass,entry,"switch","proxy_host:3:maintenance")
-        overview = entity_id(hass,entry,"sensor","instance:dashboard_overview")
+        incoming = entity_id(hass, entry, "sensor", "stream:3:stream_incoming_port")
+        count = entity_id(hass, entry, "sensor", "instance:stream_count")
+        reachable = entity_id(
+            hass, entry, "binary_sensor", "stream:3:stream_tcp_reachable"
+        )
+        target_tcp = entity_id(
+            hass, entry, "binary_sensor", "stream:3:stream_target_tcp_reachable"
+        )
+        udp_tcp = entity_id(
+            hass, entry, "binary_sensor", "stream:4:stream_tcp_reachable"
+        )
+        uptime = entity_id(hass, entry, "sensor", "stream:3:availability_24h")
+        downtime = entity_id(hass, entry, "sensor", "stream:3:downtime_24h")
+        switch = entity_id(hass, entry, "switch", "stream:3:maintenance")
+        proxy_switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
         assert hass.states.get(incoming).state == "12003"
         assert hass.states.get(count).state == "2"
         assert hass.states.get(reachable).state == STATE_ON
@@ -1951,31 +1981,31 @@ async def test_stream_inventory_independent_tcp_history_and_maintenance(hass, en
         assert hass.states.get(udp_tcp).state == STATE_UNKNOWN
         assert hass.states.get(uptime).state == STATE_UNKNOWN
         clock.return_value = start + 60
-        scan.return_value = {3:StreamObservation(target,False,None,True)}
+        scan.return_value = {3: StreamObservation(target, False, None, True)}
         await probes.async_refresh()
         clock.return_value = start + 120
-        scan.return_value = {3:ok}
+        scan.return_value = {3: ok}
         await probes.async_refresh()
         await hass.async_block_till_done()
         assert float(hass.states.get(uptime).state) == 50
         assert float(hass.states.get(downtime).state) == 60
-        await set_maintenance(hass,switch,True)
+        await set_maintenance(hass, switch, True)
         assert hass.states.get(proxy_switch).state == STATE_OFF
         assert hass.states.get(reachable).state == STATE_UNKNOWN
-        await set_maintenance(hass,switch,False)
+        await set_maintenance(hass, switch, False)
         clock.return_value = start + 180
         await probes.async_refresh()
         await hass.async_block_till_done()
         assert hass.states.get(uptime).attributes["observed_seconds"] == 120
-        view=hass.states.get(overview).attributes["overview"]["streams"]
+        view = hass.states.get(overview).attributes["overview"]["streams"]
         assert view["counts"]["stream_unverified_count"] == 1
         assert view["hosts"][1]["statistics"] is None
         api.streams.side_effect = PermissionDenied("synthetic")
-        await refresh(hass,entry)
+        await refresh(hass, entry)
         assert hass.states.get(count).state == STATE_UNAVAILABLE
         assert entry.runtime_data.last_update_success
         api.streams.side_effect = None
-        await refresh(hass,entry)
+        await refresh(hass, entry)
         clock.return_value = start + 240
         assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
@@ -1986,32 +2016,39 @@ async def test_stream_inventory_independent_tcp_history_and_maintenance(hass, en
 @pytest.mark.asyncio
 @pytest.mark.parametrize("enabled", [True, False])
 async def test_stream_coupled_maintenance_ownership(hass, entry, api, enabled):
-    state={"enabled":enabled,"revision":0}
+    state = {"enabled": enabled, "revision": 0}
+
     def inventory():
         return stream(enabled=state["enabled"])
+
     async def read(_id):
-        return StreamControl(inventory(),"a"*64,f"rev-{state['revision']}")
-    async def write(_id,active):
-        state["enabled"]=active
-        state["revision"]+=1
-        api.streams.return_value=(inventory(),)
-    api.streams.return_value=(inventory(),)
-    api.stream_control.side_effect=read
-    api.set_stream_enabled.side_effect=write
-    hass.config_entries.async_update_entry(entry, options={
-        CONF_STREAM_SETTINGS:{"3":{CONF_MAINTENANCE_NPM:True}},
-    })
-    await setup_entry(hass,entry)
-    switch=entity_id(hass,entry,"switch","stream:3:maintenance")
-    raw=entity_id(hass,entry,"binary_sensor","stream:3:enabled")
-    await set_maintenance(hass,switch,True)
+        return StreamControl(inventory(), "a" * 64, f"rev-{state['revision']}")
+
+    async def write(_id, active):
+        state["enabled"] = active
+        state["revision"] += 1
+        api.streams.return_value = (inventory(),)
+
+    api.streams.return_value = (inventory(),)
+    api.stream_control.side_effect = read
+    api.set_stream_enabled.side_effect = write
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_STREAM_SETTINGS: {"3": {CONF_MAINTENANCE_NPM: True}},
+        },
+    )
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "stream:3:maintenance")
+    raw = entity_id(hass, entry, "binary_sensor", "stream:3:enabled")
+    await set_maintenance(hass, switch, True)
     assert hass.states.get(raw).state == STATE_OFF
     assert api.set_stream_enabled.await_count == int(enabled)
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(switch).state == STATE_ON
-    await set_maintenance(hass,switch,False)
+    await set_maintenance(hass, switch, False)
     assert state["enabled"] is enabled
-    assert api.set_stream_enabled.await_count == 2*int(enabled)
+    assert api.set_stream_enabled.await_count == 2 * int(enabled)
     api.set_proxy_enabled.assert_not_awaited()
     api.set_redirection_enabled.assert_not_awaited()

@@ -63,9 +63,14 @@ async def async_setup_entry(
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
         if kind == "stream":
-            streams: list[NpmEntity] = [StreamFlag(entry, resource_id, key) for key in STREAM_FLAGS]
+            streams: list[NpmEntity] = [
+                StreamFlag(entry, resource_id, key) for key in STREAM_FLAGS
+            ]
             if entry.runtime_data.stream_probes is not None:
-                streams.extend(StreamProbeFlag(entry, resource_id, key) for key in STREAM_PROBE_FLAGS)
+                streams.extend(
+                    StreamProbeFlag(entry, resource_id, key)
+                    for key in STREAM_PROBE_FLAGS
+                )
             return streams
         if kind == "redirection_host":
             redirects: list[NpmEntity] = [

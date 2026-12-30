@@ -33,7 +33,11 @@ def redirection_name(host: RedirectionHost) -> str:
 
 def stream_name(host: Stream) -> str:
     """Streams have no domain name; use the configured listener port."""
-    return f"Stream {host.incoming_port}" if host.incoming_port is not None else f"Stream #{host.id}"
+    return (
+        f"Stream {host.incoming_port}"
+        if host.incoming_port is not None
+        else f"Stream #{host.id}"
+    )
 
 
 def certificate_name(cert: Certificate) -> str:
@@ -164,10 +168,13 @@ def track_resources(
         for kind, records in groups:
             for resource_id in records:
                 identity = (kind, resource_id)
-                key = "stream_incoming_port" if kind == "stream" and representative_key == "primary_domain" else representative_key
+                key = (
+                    "stream_incoming_port"
+                    if kind == "stream" and representative_key == "primary_domain"
+                    else representative_key
+                )
                 unique_id = (
-                    f"{resource_identity(entry.entry_id, kind, resource_id)}"
-                    f":{key}"
+                    f"{resource_identity(entry.entry_id, kind, resource_id)}" f":{key}"
                 )
                 registered = er.async_get(coordinator.hass).async_get_entity_id(
                     platform, DOMAIN, unique_id

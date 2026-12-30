@@ -97,13 +97,22 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             "block_exploits": False,
             "advanced_config": "",
         }
-        self.stream_payload = [{"id":4,"incoming_port":12004,"tcp_forwarding":True}]
+        self.stream_payload = [
+            {"id": 4, "incoming_port": 12004, "tcp_forwarding": True}
+        ]
         self.stream_status = 200
         self.stream_control_payload = {
-            "id":4,"owner_user_id":1,"created_on":"2026-01-01 10:00:00",
-            "modified_on":"2026-01-01 10:00:00","incoming_port":12004,
-            "forwarding_host":"upstream.example.test","forwarding_port":8080,
-            "tcp_forwarding":True,"udp_forwarding":False,"enabled":True,"certificate_id":0,
+            "id": 4,
+            "owner_user_id": 1,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:00:00",
+            "incoming_port": 12004,
+            "forwarding_host": "upstream.example.test",
+            "forwarding_port": 8080,
+            "tcp_forwarding": True,
+            "udp_forwarding": False,
+            "enabled": True,
+            "certificate_id": 0,
         }
         app = web.Application()
         app.router.add_get("/api/", self._health)
@@ -211,21 +220,30 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.stream_status = 403
         with self.assertRaises(PermissionDenied):
             await self.client.streams()
-        self.assertEqual((await self.client.proxy_hosts())[0].id,4)
+        self.assertEqual((await self.client.proxy_hosts())[0].id, 4)
         before = await self.client.stream_control(4)
-        await self.client.set_stream_enabled(4,False)
+        await self.client.set_stream_enabled(4, False)
         disabled = await self.client.stream_control(4)
         self.assertFalse(disabled.host.enabled)
         self.assertEqual(before.identity, disabled.identity)
         self.assertTrue(self.control_payload["enabled"])
         self.assertTrue(self.redirect_control_payload["enabled"])
-        await self.client.set_stream_enabled(4,True)
-        self.control_status=401
+        await self.client.set_stream_enabled(4, True)
+        self.control_status = 401
         with self.assertRaises(AuthenticationFailed):
-            await self.client.set_stream_enabled(4,False)
-        self.assertEqual([path for method,path,_ in self.calls if method=="POST" and "/streams/" in path], [
-            "/api/nginx/streams/4/disable","/api/nginx/streams/4/enable","/api/nginx/streams/4/disable",
-        ])
+            await self.client.set_stream_enabled(4, False)
+        self.assertEqual(
+            [
+                path
+                for method, path, _ in self.calls
+                if method == "POST" and "/streams/" in path
+            ],
+            [
+                "/api/nginx/streams/4/disable",
+                "/api/nginx/streams/4/enable",
+                "/api/nginx/streams/4/disable",
+            ],
+        )
 
     async def test_redirection_inventory_read_only(self):
         records = await self.client.redirection_hosts()
@@ -245,9 +263,11 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         payload = (
             self.stream_control_payload
             if "/streams/" in request.path
-            else self.redirect_control_payload
-            if "/redirection-hosts/" in request.path
-            else self.control_payload
+            else (
+                self.redirect_control_payload
+                if "/redirection-hosts/" in request.path
+                else self.control_payload
+            )
         )
         return web.json_response(payload)
 
@@ -259,9 +279,11 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         payload = (
             self.stream_control_payload
             if "/streams/" in request.path
-            else self.redirect_control_payload
-            if "/redirection-hosts/" in request.path
-            else self.control_payload
+            else (
+                self.redirect_control_payload
+                if "/redirection-hosts/" in request.path
+                else self.control_payload
+            )
         )
         payload["enabled"] = request.match_info["action"] == "enable"
         return web.json_response(self.control_ack)

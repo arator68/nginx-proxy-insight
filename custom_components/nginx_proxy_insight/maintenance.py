@@ -11,7 +11,13 @@ from yarl import URL
 
 from .api import NpmError
 from .const import DOMAIN
-from .models import InvalidResponse, ProxyHostControl, RedirectionHostControl, Stream, StreamControl
+from .models import (
+    InvalidResponse,
+    ProxyHostControl,
+    RedirectionHostControl,
+    Stream,
+    StreamControl,
+)
 from .monitoring import CONF_STREAM_SETTINGS, MonitoringSettings, RedirectionPolicy
 
 if TYPE_CHECKING:
@@ -59,18 +65,23 @@ class MaintenanceRecord:
 class MaintenanceController:
     """Coordinate local pause and optional NPM activation safely across reloads."""
 
-    def __init__(self, coordinator: "NpmCoordinator", entry, *, redirection=False, stream=False):
+    def __init__(
+        self, coordinator: "NpmCoordinator", entry, *, redirection=False, stream=False
+    ):
         self.coordinator = coordinator
         self.entry = entry
         self.redirection = redirection
         self.stream = stream
         store = (
-            stream_maintenance_store if stream
+            stream_maintenance_store
+            if stream
             else redirection_maintenance_store if redirection else maintenance_store
         )
         self.store = store(coordinator.hass, entry.entry_id)
         self.records: dict[int, MaintenanceRecord] = {}
-        self.lock = coordinator.maintenance.lock if redirection or stream else asyncio.Lock()
+        self.lock = (
+            coordinator.maintenance.lock if redirection or stream else asyncio.Lock()
+        )
         self.pending = 0
         self.storage_ok = True
         self.closing = False
@@ -85,7 +96,9 @@ class MaintenanceController:
 
     def policy(self, host_id):
         if self.stream:
-            return RedirectionPolicy.from_options(self.entry.options, host_id, CONF_STREAM_SETTINGS)
+            return RedirectionPolicy.from_options(
+                self.entry.options, host_id, CONF_STREAM_SETTINGS
+            )
         if self.redirection:
             return RedirectionPolicy.from_options(self.entry.options, host_id)
         return MonitoringSettings.from_options(self.entry.options).host(host_id)
@@ -167,16 +180,20 @@ class MaintenanceController:
             raise _error("maintenance_storage") from err
         self.records = records
 
-    async def _read(self, host_id) -> ProxyHostControl | RedirectionHostControl | StreamControl:
+    async def _read(
+        self, host_id
+    ) -> ProxyHostControl | RedirectionHostControl | StreamControl:
         """Publish only actual API state, including unknown on failed readback."""
         coordinator = self.coordinator
         try:
             read = (
                 coordinator.api.stream_control
                 if self.stream
-                else coordinator.api.redirection_host_control
-                if self.redirection
-                else coordinator.api.proxy_host_control
+                else (
+                    coordinator.api.redirection_host_control
+                    if self.redirection
+                    else coordinator.api.proxy_host_control
+                )
             )
             state = await read(host_id)
         except (NpmError, InvalidResponse) as err:
@@ -199,9 +216,11 @@ class MaintenanceController:
             write = (
                 api.set_stream_enabled
                 if self.stream
-                else api.set_redirection_enabled
-                if self.redirection
-                else api.set_proxy_enabled
+                else (
+                    api.set_redirection_enabled
+                    if self.redirection
+                    else api.set_proxy_enabled
+                )
             )
             await write(host_id, enabled)
         except (NpmError, InvalidResponse) as err:
@@ -257,7 +276,10 @@ class MaintenanceController:
             api_url = URL(self.entry.data["url"])
             origin = api_url.host.rstrip(".").casefold()
             if isinstance(state.host, Stream):
-                if state.host.tcp_forwarding and state.host.incoming_port == api_url.port:
+                if (
+                    state.host.tcp_forwarding
+                    and state.host.incoming_port == api_url.port
+                ):
                     raise _error("maintenance_self_proxy")
                 domains = ()
             else:

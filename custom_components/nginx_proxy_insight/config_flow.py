@@ -202,7 +202,12 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         """Keep global and per-host controls separate."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["global_settings", "select_host", "select_redirection_host", "select_stream"],
+            menu_options=[
+                "global_settings",
+                "select_host",
+                "select_redirection_host",
+                "select_stream",
+            ],
         )
 
     @staticmethod
@@ -221,7 +226,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         """Configure defaults without discarding existing host overrides."""
         errors = {}
         if user_input is not None:
-            listener = user_input.get(CONF_STREAM_PROBE_HOST, self.config_entry.options.get(CONF_STREAM_PROBE_HOST, "")).strip()
+            listener = user_input.get(
+                CONF_STREAM_PROBE_HOST,
+                self.config_entry.options.get(CONF_STREAM_PROBE_HOST, ""),
+            ).strip()
             if listener and literal_host(listener) is None:
                 errors[CONF_STREAM_PROBE_HOST] = "invalid_stream_probe_host"
             else:
@@ -233,13 +241,38 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_ACTIVE_PROBES, default=options.get(CONF_ACTIVE_PROBES, False)): selector.BooleanSelector(),
-                    vol.Required(CONF_REDIRECTION_PROBES, default=options.get(CONF_REDIRECTION_PROBES, False)): selector.BooleanSelector(),
-                    vol.Required(CONF_STREAM_PROBES, default=options.get(CONF_STREAM_PROBES, False)): selector.BooleanSelector(),
-                    vol.Optional(CONF_STREAM_PROBE_HOST, default=user_input.get(CONF_STREAM_PROBE_HOST, "") if user_input else options.get(CONF_STREAM_PROBE_HOST, "")): selector.TextSelector(),
-                    vol.Required(CONF_PROBE_INTERVAL, default=options.get(CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL)): self._number(MIN_PROBE_INTERVAL, MAX_PROBE_INTERVAL, "s"),
-                    vol.Required(CONF_SLOW_RESPONSE_MS, default=settings.threshold): self._number(0, MAX_SLOW_RESPONSE_MS, "ms"),
-                    vol.Required(CONF_FAILURE_COUNT, default=settings.failure_count): self._number(1, MAX_FAILURE_COUNT),
+                    vol.Required(
+                        CONF_ACTIVE_PROBES,
+                        default=options.get(CONF_ACTIVE_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_REDIRECTION_PROBES,
+                        default=options.get(CONF_REDIRECTION_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_STREAM_PROBES,
+                        default=options.get(CONF_STREAM_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_STREAM_PROBE_HOST,
+                        default=(
+                            user_input.get(CONF_STREAM_PROBE_HOST, "")
+                            if user_input
+                            else options.get(CONF_STREAM_PROBE_HOST, "")
+                        ),
+                    ): selector.TextSelector(),
+                    vol.Required(
+                        CONF_PROBE_INTERVAL,
+                        default=options.get(
+                            CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL
+                        ),
+                    ): self._number(MIN_PROBE_INTERVAL, MAX_PROBE_INTERVAL, "s"),
+                    vol.Required(
+                        CONF_SLOW_RESPONSE_MS, default=settings.threshold
+                    ): self._number(0, MAX_SLOW_RESPONSE_MS, "ms"),
+                    vol.Required(
+                        CONF_FAILURE_COUNT, default=settings.failure_count
+                    ): self._number(1, MAX_FAILURE_COUNT),
                 }
             ),
         )
@@ -257,7 +290,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     CONF_REDIRECTION_PROBES,
                     self.config_entry.options.get(CONF_REDIRECTION_PROBES, False),
                 ),
-                CONF_STREAM_PROBES: user_input.get(CONF_STREAM_PROBES, self.config_entry.options.get(CONF_STREAM_PROBES, False)),
+                CONF_STREAM_PROBES: user_input.get(
+                    CONF_STREAM_PROBES,
+                    self.config_entry.options.get(CONF_STREAM_PROBES, False),
+                ),
                 CONF_STREAM_PROBE_HOST: listener,
                 CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
                 CONF_SLOW_RESPONSE_MS: int(
@@ -514,7 +550,9 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         coordinator = self.config_entry.runtime_data
         controller = coordinator.stream_maintenance
         options = self.config_entry.options
-        defaults = RedirectionPolicy.from_options(options, host.id, CONF_STREAM_SETTINGS)
+        defaults = RedirectionPolicy.from_options(
+            options, host.id, CONF_STREAM_SETTINGS
+        )
         errors = {}
         if user_input is not None:
             if coordinator.maintenance_busy:
@@ -533,7 +571,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 errors["base"] = "maintenance_coupling_locked"
             else:
                 return self.async_create_entry(
-                    title="", data=with_redirection_options(options, host.id, policy, CONF_STREAM_SETTINGS)
+                    title="",
+                    data=with_redirection_options(
+                        options, host.id, policy, CONF_STREAM_SETTINGS
+                    ),
                 )
         return self.async_show_form(
             step_id="stream_settings",
