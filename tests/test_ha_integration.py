@@ -652,3 +652,90 @@ async def test_dashboard_without_active_checks(hass, entry, api):
     assert view["counts"]["proxy_reachable_count"] is None
     assert view["counts"]["proxy_unreachable_count"] is None
     assert view["hosts"][0]["http_reachable"] is None
+
+
+@pytest.mark.asyncio
+async def test_history_native_sensors_api_gap_and_reload(hass, entry, api):
+    """Persist observations across reload, not elapsed time with no probes."""
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_ACTIVE_PROBES: True, CONF_PROBE_INTERVAL: 60}
+    )
+    target = ProbeTarget.from_host(host())
+    ok = HostObservation(target, HttpResult(True, 200, 30.0), True)
+    failed = HostObservation(target, HttpResult(False, 502, 10.0), False)
+    start = 1_800_000_000
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: ok},
+        ) as scan,
+        patch(
+            "custom_components.nginx_proxy_insight.history_store.time",
+            return_value=start,
+        ) as clock,
+    ):
+        await setup_entry(hass, entry)
+        uptime = entity_id(hass, entry, "sensor", "proxy_host:3:availability_24h")
+        downtime = entity_id(hass, entry, "sensor", "proxy_host:3:downtime_24h")
+        count = entity_id(hass, entry, "sensor", "proxy_host:3:outages_24h")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+        clock.return_value = start + 60
+        scan.return_value = {3: failed}
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(count).state == "1"
+        view = hass.states.get(overview).attributes["overview"]["hosts"][0]
+        assert view["failure_kind"] == "http_error_and_tcp_failure"
+        clock.return_value = start + 120
+        scan.return_value = {3: ok}
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert float(hass.states.get(uptime).state) == 50
+        assert float(hass.states.get(downtime).state) == 60
+
+        # A failed API update interrupts continuity even without a probe round.
+        api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
+        await refresh(hass, entry)
+        assert hass.states.get(overview).state == STATE_UNAVAILABLE
+        assert hass.states.get(overview).attributes["nginx_proxy_insight_dashboard"]
+        api.proxy_hosts.side_effect = None
+        clock.return_value = start + 150
+        await refresh(hass, entry)
+        assert (
+            hass.states.get(overview).attributes["overview"]["hosts"][0]["http_status"]
+            is None
+        )
+        clock.return_value = start + 180
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert float(hass.states.get(uptime).state) == 50
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 120
+
+        clock.return_value = start + 190
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert (
+            entity_id(hass, entry, "sensor", "proxy_host:3:availability_24h") == uptime
+        )
+        assert float(hass.states.get(uptime).state) == 50
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 120
+        assert float(hass.states.get(downtime).state) == 60
+        assert hass.states.get(count).state == "1"
+
+        # No previous target history attaches to a new destination.
+        api.proxy_hosts.return_value = (host(name="new.example.test"),)
+        await refresh(hass, entry)
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+        renamed = ProbeTarget.from_host(api.proxy_hosts.return_value[0])
+        scan.return_value = {
+            3: HostObservation(renamed, HttpResult(True, 200, 5), True)
+        }
+        clock.return_value = start + 250
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+        view = hass.states.get(overview).attributes["overview"]["hosts"][0]
+        assert view["statistics"]["periods"]["24h"]["checks"] == 1
+        assert view["statistics"]["last_outage"] is None

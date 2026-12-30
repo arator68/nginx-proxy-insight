@@ -133,6 +133,24 @@
         "state": {
           "ready": "Gereed"
         }
+      },
+      "availability_24h": {
+        "name": "HTTP-beschikbaarheid 24 u"
+      },
+      "availability_7d": {
+        "name": "HTTP-beschikbaarheid 7 dagen"
+      },
+      "availability_30d": {
+        "name": "HTTP-beschikbaarheid 30 dagen"
+      },
+      "outages_24h": {
+        "name": "Waargenomen HTTP-storingen 24 u"
+      },
+      "downtime_24h": {
+        "name": "Geschatte HTTP-uitvaltijd 24 u"
+      },
+      "last_outage": {
+        "name": "Laatste waargenomen HTTP-storing"
       }
     },
     "binary_sensor": {

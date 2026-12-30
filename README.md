@@ -97,3 +97,41 @@ A diagnostic dashboard overview sensor exposes the allowlisted data via normal
 Home Assistant entity permissions. The detailed overview attribute is excluded
 from Recorder; the card does not store a second history. No existing entities
 are renamed or removed. Active checks remain opt-in; certificate monitoring follows the existing integration settings.
+
+
+### Observed HTTP history
+
+With active checks enabled, Nginx Proxy Insight maintains its own bounded
+30-day history per NPM instance, starting with the first check after installation.
+No extra requests, Recorder dependency, or backfilled uptime values are used.
+Each checked target retains up to 720 hourly UTC buckets (including the current
+partial hour). The 24-hour, 7-day and 30-day windows use this hourly resolution.
+A target change starts a new measurement series; historical values are not
+attributed to a different destination. Inactive hosts' old buckets expire
+during active monitoring. Removing an integration instance removes its history.
+
+- Availability is the percentage of estimated reachable time over **observed**
+  time, not over the entire requested period. Consecutive valid measurements
+  up to the configured probe interval plus 30 seconds establish an interval;
+  the previous measured status is assumed until the next check. Rates are
+  unknown until at least one such interval exists. The card displays observed
+  duration next to each percentage.
+- Disabled hosts, missing checks, failed inventory/API access, restart or reload,
+  and long gaps break continuity; these gaps never count as uptime or downtime.
+  Outages are observed failure episodes (including a first failure after a
+  gap), not a claim about exact real-world outage starts. Duration and outage
+  timestamps reflect the checks' resolution. An episode can begin before the
+  selected window; its downtime within the window still contributes.
+- A 24-hour hourly-average response-time chart shows only measured response
+  times (including HTTP error responses); red marks hours with failed checks.
+  Missing data is not plotted as zero. HTTP failure, independent target TCP
+  failure, and unavailable NPM inventory are distinguished without inferring
+  a root cause.
+- Native availability sensors for the three windows expose observed coverage;
+  24-hour outage count, estimated downtime and last observed outage are also
+  available. Existing device and entity IDs are unchanged.
+- Aggregate history is saved locally through Home Assistant Storage, with
+  delayed writes (up to five minutes), a flush on normal config-entry unload,
+  and HA final writes on graceful shutdown. An abrupt crash can lose recent
+  unsaved measurements. No credentials, names, response bodies, or raw HTTP
+  traffic are stored. Turning off active probes stops collecting history.

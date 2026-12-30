@@ -163,7 +163,7 @@ assert.equal(content.rows.length, 0);
 card.setConfig({entity:example.entity_id});
 assert.equal(content.rows[0].open, true, "temporarily hidden host list preserves user state");
 card.hass = hass("en", {[example.entity_id]:{...example,state:"unavailable"}});
-assert.ok(content.innerHTML.includes(dictionaries.en.unavailable));
+assert.ok(content.innerHTML.includes(dictionaries.en.inventory_unavailable));
 assert.ok(!content.innerHTML.includes("502"));
 card.hass = hass("en", {[example.entity_id]:example});
 assert.equal(content.rows[0].open, true, "recovery restores disclosure state");
@@ -174,6 +174,32 @@ large.attributes.overview.hosts = Array.from({length:25}, (_,i) => ({
 card.hass = hass("en", {[example.entity_id]:large});
 assert.equal(content.rows.length, 25);
 assert.equal(content.rows.filter((row)=>row.open).length, 1);
+// The card renders backend-computed statistics, not fabricated data or a flat zero line.
+const historical = structuredClone(example);
+historical.attributes.overview.hosts[0].failure_kind = "http_error_and_tcp_failure";
+const samplePeriod = {availability:75.5, observed_seconds:3600, outages:1, downtime_seconds:882, checks:4, start:"2026-01-02T03:00:00Z"};
+historical.attributes.overview.hosts[0].statistics = {
+  periods: {"24h":samplePeriod,"7d":{...samplePeriod,availability:null},"30d":{...samplePeriod,availability:null}},
+  latency: [{time:"2026-01-02T03:00:00Z",response_ms:null,height_percent:null,failed_checks:null},
+    {time:"2026-01-02T04:00:00Z",response_ms:42.5,height_percent:100,failed_checks:1}],
+  latency_max_ms:42.5,last_outage:"2026-01-02T04:00:00Z",last_outage_seconds:882,
+};
+card.hass = hass("de-DE", {[example.entity_id]:historical});
+assert.ok(content.innerHTML.includes("75,5 %"));
+assert.ok(content.innerHTML.includes("14,7 min"));
+assert.ok(content.innerHTML.includes("HTTP-Fehler und Ziel-TCP nicht erreichbar."));
+assert.ok(content.innerHTML.includes("history-bar missing"));
+assert.ok(content.innerHTML.includes("history-bar failed"));
+assert.equal((content.innerHTML.match(/<i style="height:/g) || []).length, 1, "missing response times must not be plotted as zero");
+assert.ok(content.innerHTML.includes("42,5 ms"));
+assert.equal(content.rows[0].open, true);
+card.setConfig({});
+card.hass = hass("de-DE", {[example.entity_id]:{...historical,state:"unavailable",attributes:{nginx_proxy_insight_dashboard:true}}});
+assert.ok(content.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(!content.innerHTML.includes("75,5 %"));
+card.hass = hass("de-DE", {[example.entity_id]:historical});
+assert.equal(content.rows[0].open, true);
+
 // Both appearance options are translated and selectable from the visual editor.
 const editor = new (registry.get("nginx-proxy-insight-card-editor"))();
 for (const lang of expected) {

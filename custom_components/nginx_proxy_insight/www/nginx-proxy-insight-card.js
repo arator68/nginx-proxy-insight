@@ -106,6 +106,21 @@ const STYLES = `
   .value { display: block; font-size: var(--npi-body-size); font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
   .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: var(--npi-small-size); line-height: 1.45; }
   .empty { color: var(--npi-muted); font-size: var(--npi-body-size); padding: 16px 0; }
+  .history { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--npi-border); }
+  .history h4 { margin: 0 0 8px; font-size: var(--npi-body-size); }
+  .history-table { width: 100%; border-collapse: collapse; font-size: var(--npi-small-size); }
+  .history-table th, .history-table td { text-align: right; padding: 6px 3px; border-bottom: 1px solid var(--npi-border); overflow-wrap: anywhere; }
+  .history-table th:first-child, .history-table td:first-child { text-align: left; }
+  .history-table th { color: var(--npi-muted); font-weight: 500; }
+  .history-chart { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 66px; align-items: end; border-bottom: 1px solid var(--npi-border); }
+  .history-bar { height: 100%; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+  .history-bar i { width: 100%; background: var(--npi-accent); min-height: 2px; border-radius: 2px 2px 0 0; }
+  .history-bar.failed i { background: var(--npi-error); }
+  .history-bar.failed::after { content: ''; position: absolute; width: 100%; height: 3px; bottom: 0; background: var(--npi-error); }
+  .history-bar.missing:not(.failed)::after { content: ''; width: 50%; height: 1px; background: var(--npi-muted); opacity: .35; }
+  .history-scale { display: flex; justify-content: space-between; gap: 8px; }
+  .history-legend { margin-top: 6px; color: var(--npi-muted); font-size: var(--npi-small-size); }
+  .failure { margin-top: 10px; color: var(--npi-error); font-size: var(--npi-small-size); }
   @container (max-width: 410px) {
     .heading { flex-wrap: wrap; }
     .api { text-align: left; }
@@ -175,7 +190,42 @@ class NginxProxyInsightCard extends HTMLElement {
       ));
     }
   }
-  _host(host, openHosts) {
+  _duration(seconds) {
+    if (!Number.isFinite(seconds)) return this._t("unknown");
+    // Pure presentation of backend-owned seconds, not a duration estimate.
+    if (seconds < 60) return `${this._number(seconds)} s`;
+    if (seconds < 3600) return `${this._number(seconds / 60, 1)} min`;
+    return `${this._number(seconds / 3600, 1)} h`;
+  }
+  _history(stats) {
+    if (!stats?.periods) return `<div class="history"><div class="hint">${this._t("history_no_data")}</div></div>`;
+    const rows = ["24h", "7d", "30d"].map((key) => {
+      const row = stats.periods[key];
+      if (!row) return "";
+      const availability = Number.isFinite(row.availability) ? `${this._number(row.availability, 2)} %` : this._t("unknown");
+      return `<tr><th scope="row" title="${this._date(row.start)}">${this._t(`period_${key}`)}</th><td>${availability}</td><td>${this._duration(row.observed_seconds)}</td><td>${this._number(row.outages)}</td><td>${this._duration(row.downtime_seconds)}</td></tr>`;
+    }).join("");
+    const points = Array.isArray(stats.latency) ? stats.latency.slice(0, 24) : [];
+    const hasChart = points.some((point) => Number.isFinite(point.response_ms) || point.failed_checks > 0);
+    const chart = hasChart ? `<h4 class="hint">${this._t("latency_history")}</h4>
+      <div class="history-chart" role="img" aria-label="${this._t("latency_history")}">
+      ${points.map((point) => {
+        const measured = Number.isFinite(point.response_ms) && Number.isFinite(point.height_percent);
+        const height = measured ? Math.min(100, Math.max(0, point.height_percent)) : 0;
+        const failed = Number.isFinite(point.failed_checks) && point.failed_checks > 0;
+        const label = `${this._date(point.time)} · ${measured ? this._number(point.response_ms, 1) + " ms" : this._t("not_checked")}${failed ? " · " + this._t("failed_checks") + ": " + this._number(point.failed_checks) : ""}`;
+        return `<span class="history-bar${failed ? " failed" : ""}${measured ? "" : " missing"}" title="${label}">${measured ? `<i style="height:${height}%"></i>` : ""}</span>`;
+      }).join("")}</div>
+      <div class="history-scale sub"><span>${this._date(points[0]?.time)}</span><span>${this._date(points.at(-1)?.time)}</span></div>
+      <div class="history-legend">${this._t("latency_max")}: ${Number.isFinite(stats.latency_max_ms) ? this._number(stats.latency_max_ms, 1) + " ms" : this._t("unknown")} · ${this._t("latency_red")}</div>` : `<div class="hint">${this._t("history_no_latency")}</div>`;
+    return `<section class="history"><h4>${this._t("history")}</h4>
+      <table class="history-table"><thead><tr><th scope="col">${this._t("history_period")}</th><th scope="col">${this._t("history_availability")}</th><th scope="col">${this._t("history_coverage")}</th><th scope="col">${this._t("history_outages")}</th><th scope="col">${this._t("history_downtime")}</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="hint">${this._t("history_note")}</div>
+      <div class="details">${this._detail("history_last_outage", stats.last_outage ? this._date(stats.last_outage) : this._t("unknown"))}
+      ${this._detail("history_last_duration", this._duration(stats.last_outage_seconds))}</div>
+      ${chart}</section>`;
+  }
+  _host(host, openHosts, probesEnabled = false) {
     const name = host.domain_names?.[0] ?? null;
     const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
     const target = host.forward_host === null || host.forward_host === undefined
@@ -210,6 +260,8 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("proxy_response_time", time)}
           ${this._detail("certificate", certificate)}
         </div>
+        ${["http_error_and_tcp_failure", "http_error", "http_connection_and_tcp_failure", "http_connection_failure"].includes(host.failure_kind) ? `<div class="failure">${this._t(host.failure_kind)}</div>` : ""}
+        ${probesEnabled && host.enabled === true ? this._history(host.statistics) : ""}
       </div>
     </details>`;
   }
@@ -251,7 +303,7 @@ class NginxProxyInsightCard extends HTMLElement {
     if (!entity || (this._config.entity && attributes?.nginx_proxy_insight_dashboard !== true)) {
       error = this._config.entity ? "missing_instance" : all.length > 1 ? "multiple_instances" : "no_instance";
     } else if (entity.state === "unavailable" || entity.state === "unknown" || !view) {
-      error = "unavailable";
+      error = entity.state === "unavailable" ? "inventory_unavailable" : "unavailable";
     } else if (view.schema_version !== 1) {
       error = "unsupported_schema";
     }
@@ -271,7 +323,7 @@ class NginxProxyInsightCard extends HTMLElement {
       this._tile("proxy_unverified_count", counts.proxy_unverified_count),
       this._tile("certificate_count", counts.certificate_count),
     ].join("");
-    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts)).join("") : "";
+    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts, view.probes_enabled)).join("") : "";
     const certificates = Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
     this._content.innerHTML = header(api) + `<div class="grid">${tiles}</div>

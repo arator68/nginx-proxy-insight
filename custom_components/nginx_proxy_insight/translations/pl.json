@@ -133,6 +133,24 @@
         "state": {
           "ready": "Gotowy"
         }
+      },
+      "availability_24h": {
+        "name": "Dostępność HTTP 24 h"
+      },
+      "availability_7d": {
+        "name": "Dostępność HTTP 7 dni"
+      },
+      "availability_30d": {
+        "name": "Dostępność HTTP 30 dni"
+      },
+      "outages_24h": {
+        "name": "Zaobserwowane awarie HTTP 24 h"
+      },
+      "downtime_24h": {
+        "name": "Szacowany czas niedostępności HTTP 24 h"
+      },
+      "last_outage": {
+        "name": "Ostatnia zaobserwowana awaria HTTP"
       }
     },
     "binary_sensor": {

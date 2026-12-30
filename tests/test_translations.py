@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+from custom_components.nginx_proxy_insight.history_sensor import HISTORY_SENSORS
 from custom_components.nginx_proxy_insight.overview_sensor import OVERVIEW_DESCRIPTION
 from custom_components.nginx_proxy_insight.sensor import (
     CERTIFICATE_COUNT,
@@ -55,6 +56,7 @@ def test_native_translation_key_parity():
             *CERTIFICATE_SENSORS,
             *PROBE_COUNT_SENSORS,
             *PROBE_HOST_SENSORS,
+            *HISTORY_SENSORS,
             OVERVIEW_DESCRIPTION,
         ):
             assert sensors[description.key]["name"]

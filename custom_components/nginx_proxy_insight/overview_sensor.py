@@ -43,11 +43,16 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         return "ready"
 
     @property
-    def extra_state_attributes(self) -> dict:
-        attrs = {
+    def capability_attributes(self) -> dict:
+        """Keep the dashboard identity even when HA removes state attributes."""
+        return {
+            **(super().capability_attributes or {}),
             "nginx_proxy_insight_dashboard": True,
-            "instance_name": self._entry.title,
         }
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = {"instance_name": self._entry.title}
         if not self.coordinator.last_update_success:
             return attrs
         probes = self.coordinator.probes
@@ -56,5 +61,6 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             probes.data if probes is not None and probes.last_update_success else None,
             probes_enabled=probes is not None,
             certificates_enabled=self.coordinator.monitor_certificates,
+            history_view=probes.history.view if probes is not None else None,
         )
         return attrs

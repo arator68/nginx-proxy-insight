@@ -59,7 +59,7 @@ jobs:
       - name: Compile
         run: python -m compileall -q custom_components tests scripts
       - name: Formatting
-        run: python -m black --check custom_components tests scripts
+        run: python -m black --check --diff custom_components tests scripts
       - name: Lint
         run: python -m ruff check custom_components tests scripts
       - name: Security checks
@@ -69,6 +69,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_api.py' -v
           python -m unittest discover -s tests -p 'test_models.py' -v
           python -m unittest discover -s tests -p 'test_probe.py' -v
+          python -m unittest discover -s tests -p 'test_history.py' -v
       - name: Release package regression tests
         run: python -m unittest discover -s tests -p 'test_release.py' -v
       - name: JavaScript syntax checks (when present)
