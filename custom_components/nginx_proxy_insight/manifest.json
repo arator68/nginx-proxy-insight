@@ -1,6 +1,7 @@
 {
   "domain": "nginx_proxy_insight",
   "name": "Nginx Proxy Insight",
+  "categories": ["computers_network.monitoring"],
   "codeowners": ["@arator68"],
   "config_flow": true,
   "documentation": "https://github.com/arator68/nginx-proxy-insight",
