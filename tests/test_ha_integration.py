@@ -37,8 +37,8 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
     CONF_SLOW_RESPONSE_MS,
-    CONF_STREAM_PROBES,
     CONF_STREAM_PROBE_HOST,
+    CONF_STREAM_PROBES,
     DOMAIN,
 )
 from custom_components.nginx_proxy_insight.diagnostics import (

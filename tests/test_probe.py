@@ -40,7 +40,6 @@ from custom_components.nginx_proxy_insight.stream_overview import (
     stream_view,
 )
 from custom_components.nginx_proxy_insight.stream_probe import (
-    StreamObservation,
     StreamRunner,
     StreamTarget,
     probe_stream,
