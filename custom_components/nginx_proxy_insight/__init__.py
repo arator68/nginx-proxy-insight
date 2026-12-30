@@ -1,6 +1,7 @@
 """Nginx Proxy Insight."""
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
 from .card_resources import async_remove_card_resource, async_setup_card
@@ -12,6 +13,8 @@ from .health_store import HealthTracker, health_store
 from .history_store import history_store
 from .maintenance import maintenance_store
 from .probe_coordinator import ProbeCoordinator
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
