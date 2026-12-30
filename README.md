@@ -293,3 +293,15 @@ show_certificates: false
 show_redirection_summary: false
 show_redirection_hosts: true
 ```
+
+### Streams (TCP / UDP)
+
+Streams are discovered from the independent NPM stream inventory and scoped to their own stable device and entity IDs. Missing permission or inventory is unknown, never empty; existing proxy and redirect data stay independent. A stream device reports the incoming port, forwarding host and port, TCP/UDP configuration, activation, NPM nginx status and certificate ID.
+
+Enable **Active stream TCP checks** in the global settings (off by default). The NPM API URL hostname is the default listener address; set the optional probe address if the stream ports are published on another host. Home Assistant performs a bounded TCP connection to the configured incoming port and independently to the configured TCP destination, without application payload. It measures the listener's connection setup time, not an HTTP response or end-to-end forwarding. A TCP handshake does not verify TLS or a service protocol. UDP-only streams remain unverified; mixed streams measure TCP only and no UDP traffic is sent.
+
+The same 24-hour / 7-day / 30-day observed-time history, outages, downtime, last outage, hourly connection time chart and diagnostic sensors are available for the listener TCP checks. Maintenance, disabled hosts, missing inventory and interrupted observations break continuity. Storage is independent, persists on reload and starts at the first real measurement. The health overview for proxy hosts remains separate.
+
+Every visible stream has a native maintenance switch, independent of active checks. Default is local pause. Configure a stream to optionally couple it to NPM activation; native NPM 2.17.1 enable/disable routes use the same readback, ownership and revision safeguards as the other resource types. A stream using the integration API port cannot be disabled through the switch. Previously disabled streams stay disabled; no automatic cleanup or enable on startup.
+
+Select `show_stream_summary: true` and/or `show_streams: true` independently in the card editor. Both default to off, preserving existing card configurations.

@@ -11,6 +11,8 @@ from custom_components.nginx_proxy_insight.models import (
     ProxyHost,
     RedirectionHost,
     RedirectionHostControl,
+    Stream,
+    StreamControl,
     parse_inventory,
     resource_identity,
 )
@@ -167,6 +169,49 @@ class TestModels(unittest.TestCase):
         ):
             with self.subTest(key=key), self.assertRaises(InvalidResponse):
                 RedirectionHostControl.from_json({**data, key: None})
+
+    def test_stream_control_identity_and_validation(self):
+        data = {
+            "id": 7,
+            "owner_user_id": 1,
+            "created_on": "2026-01-01 00:00:00",
+            "modified_on": "2026-01-01 00:00:00",
+            "incoming_port": 12345,
+            "forwarding_host": "target.test",
+            "forwarding_port": 80,
+            "tcp_forwarding": True,
+            "udp_forwarding": False,
+            "enabled": True,
+            "certificate_id": 0,
+            "meta": {"nginx_online": True, "private": "synthetic"},
+        }
+        actual = StreamControl.from_json(data)
+        self.assertTrue(actual.host.nginx_online)
+        self.assertNotIn("synthetic", repr(actual))
+        self.assertEqual(
+            actual.identity,
+            StreamControl.from_json({**data, "enabled": False}).identity,
+        )
+        for changes in (
+            {"incoming_port": 12346},
+            {"forwarding_port": 81},
+            {"udp_forwarding": True},
+            {"owner_user_id": 2},
+        ):
+            self.assertNotEqual(
+                actual.identity, StreamControl.from_json({**data, **changes}).identity
+            )
+        for changes in (
+            {"incoming_port": 0},
+            {"forwarding_port": 65536},
+            {"tcp_forwarding": "true"},
+            {"created_on": None},
+        ):
+            with self.assertRaises(InvalidResponse):
+                StreamControl.from_json({**data, **changes})
+        self.assertEqual(resource_identity("entry", "stream", 7), "entry:stream:7")
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([data, data], Stream)
 
     def test_inventory_is_atomic(self):
         with self.assertRaises(InvalidResponse):

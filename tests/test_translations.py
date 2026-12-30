@@ -23,6 +23,11 @@ from custom_components.nginx_proxy_insight.sensor import (
     PROBE_HOST_SENSORS,
     PROXY_SENSORS,
 )
+from custom_components.nginx_proxy_insight.stream_entity import (
+    STREAM_COUNTS,
+    STREAM_SENSORS,
+    STREAM_TIME,
+)
 
 ROOT = Path(__file__).parents[1] / "custom_components/nginx_proxy_insight"
 LANGUAGES = ("de", "en", "nl", "it", "fr", "pl", "es")
@@ -69,6 +74,9 @@ def test_native_translation_key_parity():
             *REDIRECTION_COUNTS,
             *REDIRECTION_SENSORS,
             *REDIRECTION_PROBE_SENSORS,
+            *STREAM_COUNTS,
+            *STREAM_SENSORS,
+            STREAM_TIME,
             OVERVIEW_DESCRIPTION,
             HEALTH_DESCRIPTION,
             HOST_HEALTH_DESCRIPTION,
@@ -78,6 +86,8 @@ def test_native_translation_key_parity():
                 assert set(description.options) == set(
                     sensors[description.key]["state"]
                 )
+        for description in HISTORY_SENSORS:
+            assert sensors[f"stream_{description.key}"]["name"]
         assert set(translated["entity"]["switch"]) == {"maintenance"}
         assert translated["entity"]["switch"]["maintenance"]["name"]
         assert set(translated["entity"]["binary_sensor"]) == {
@@ -89,15 +99,22 @@ def test_native_translation_key_parity():
             "host_problem",
             "preserve_path",
             "redirection_matches",
+            "tcp_forwarding",
+            "udp_forwarding",
+            "stream_tcp_reachable",
+            "stream_target_tcp_reachable",
         }
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
             "select_host",
             "select_redirection_host",
+            "select_stream",
         }
         assert set(translated["options"]["step"]["global_settings"]["data"]) == {
             "active_probes",
             "active_redirection_probes",
+            "active_stream_probes",
+            "stream_probe_host",
             "probe_interval",
             "slow_response_ms",
             "failure_count",
@@ -112,6 +129,10 @@ def test_native_translation_key_parity():
         assert set(
             translated["options"]["step"]["redirection_host_settings"]["data"]
         ) == {
+            "maintenance",
+            "maintenance_npm",
+        }
+        assert set(translated["options"]["step"]["stream_settings"]["data"]) == {
             "maintenance",
             "maintenance_npm",
         }

@@ -211,6 +211,60 @@
       },
       "redirection_maintenance_count": {
         "name": "Hosty przekierowań w konserwacji"
+      },
+      "stream_count": {
+        "name": "Strumienie"
+      },
+      "stream_enabled_count": {
+        "name": "Strumienie – Włączone"
+      },
+      "stream_disabled_count": {
+        "name": "Strumienie – Wyłączone"
+      },
+      "stream_online_count": {
+        "name": "Strumienie – NPM online"
+      },
+      "stream_maintenance_count": {
+        "name": "Strumienie – Konserwacja"
+      },
+      "stream_reachable_count": {
+        "name": "Strumienie – TCP dostępne"
+      },
+      "stream_failed_count": {
+        "name": "Strumienie – Błąd TCP"
+      },
+      "stream_unverified_count": {
+        "name": "Strumienie – Niezweryfikowane"
+      },
+      "stream_incoming_port": {
+        "name": "Port wejściowy"
+      },
+      "stream_forwarding_host": {
+        "name": "Cel przekazywania"
+      },
+      "stream_forwarding_port": {
+        "name": "Port docelowy"
+      },
+      "stream_connection_time": {
+        "name": "Czas połączenia TCP"
+      },
+      "stream_availability_24h": {
+        "name": "Dostępność TCP 24 h"
+      },
+      "stream_availability_7d": {
+        "name": "Dostępność TCP 7 dni"
+      },
+      "stream_availability_30d": {
+        "name": "Dostępność TCP 30 dni"
+      },
+      "stream_outages_24h": {
+        "name": "Zaobserwowane awarie TCP 24 h"
+      },
+      "stream_downtime_24h": {
+        "name": "Szacowany czas niedostępności TCP 24 h"
+      },
+      "stream_last_outage": {
+        "name": "Ostatnia zaobserwowana awaria TCP"
       }
     },
     "binary_sensor": {
@@ -237,6 +291,18 @@
       },
       "redirection_matches": {
         "name": "Przekierowanie poprawne"
+      },
+      "tcp_forwarding": {
+        "name": "Przekazywanie TCP"
+      },
+      "udp_forwarding": {
+        "name": "Przekazywanie UDP"
+      },
+      "stream_tcp_reachable": {
+        "name": "TCP wejściowy"
+      },
+      "stream_target_tcp_reachable": {
+        "name": "TCP docelowy"
       }
     },
     "switch": {
@@ -252,7 +318,8 @@
         "menu_options": {
           "global_settings": "Globalne ustawienia domyślne",
           "select_host": "Skonfiguruj host proxy",
-          "select_redirection_host": "Skonfiguruj host przekierowania"
+          "select_redirection_host": "Skonfiguruj host przekierowania",
+          "select_stream": "Skonfiguruj strumień"
         }
       },
       "global_settings": {
@@ -263,14 +330,18 @@
           "probe_interval": "Interwał kontroli",
           "slow_response_ms": "Próg ostrzegania o wolnych odpowiedziach HTTP",
           "failure_count": "Kolejne nieudane sprawdzenia",
-          "active_redirection_probes": "Aktywne kontrole przekierowań"
+          "active_redirection_probes": "Aktywne kontrole przekierowań",
+          "active_stream_probes": "Aktywne kontrole TCP strumieni",
+          "stream_probe_host": "Adres sprawdzania"
         },
         "data_description": {
           "active_probes": "Żądanie HTTP HEAD do domeny głównej i połączenie TCP z portem docelowym. Bez uwierzytelniania i przekierowań. Certyfikaty HTTPS są weryfikowane.",
           "probe_interval": "Sekundy między kontrolami (30–3600).",
           "slow_response_ms": "Osiągalne odpowiedzi HTTP powyżej progu generują ostrzeżenie. 0 wyłącza ostrzeżenia o opóźnieniu.",
           "failure_count": "Liczba kolejnych nieudanych sprawdzeń wymagana do alarmu lub ostrzeżenia (1–10). Surowe pomiary są widoczne od razu.",
-          "active_redirection_probes": "Kontrola przekierowań używa HEAD dla głównej domeny źródłowej i porównuje status oraz cel bez podążania za przekierowaniem."
+          "active_redirection_probes": "Kontrola przekierowań używa HEAD dla głównej domeny źródłowej i porównuje status oraz cel bez podążania za przekierowaniem.",
+          "active_stream_probes": "Połączenie TCP nie potwierdza przekazywania ani działania TLS. UDP nie jest aktywnie sprawdzany.",
+          "stream_probe_host": "Opcjonalna nazwa hosta lub adres IP NPM do sprawdzania portu wejściowego. Puste pole używa hosta adresu URL API."
         }
       },
       "select_host": {
@@ -314,18 +385,39 @@
           "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "maintenance_npm": "Wymaga NPM 2.17.1 z uprawnieniami zarządzania hostami przekierowań. Do sterowania NPM użyj przełącznika konserwacji. Poprzedni stan aktywacji jest przywracany, gdy jest to bezpieczne."
         }
+      },
+      "select_stream": {
+        "title": "Wybierz strumień",
+        "data": {
+          "host_id": "Strumienie"
+        }
+      },
+      "stream_settings": {
+        "title": "Ustawienia strumienia",
+        "description": "Ustawienia konserwacji dla {host}. Powiązanie z NPM jest opcjonalne.",
+        "data": {
+          "maintenance": "Tryb konserwacji",
+          "maintenance_npm": "Wyłącz także strumień w NPM podczas konserwacji"
+        },
+        "data_description": {
+          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
+          "maintenance_npm": "Wymaga NPM 2.17.1 i uprawnień do zarządzania strumieniami. Użyj przełącznika konserwacji; poprzedni stan jest przywracany, gdy jest to bezpieczne."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "Brak aktualnych hostów proxy. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny.",
       "maintenance_busy": "Trwa operacja konserwacji. Spróbuj ponownie po jej zakończeniu.",
-      "no_current_redirections": "Brak dostępnych hostów przekierowań. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny."
+      "no_current_redirections": "Brak dostępnych hostów przekierowań. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny.",
+      "no_current_streams": "Brak aktualnych strumieni. Spróbuj ponownie, gdy inwentarz będzie dostępny."
     },
     "error": {
       "host_unavailable": "Wybrany host proxy nie jest już dostępny.",
       "use_maintenance_switch": "Użyj przełącznika konserwacji urządzenia.",
       "maintenance_coupling_locked": "Zakończ konserwację przed zmianą sterowania NPM.",
-      "redirection_host_unavailable": "Wybrany host przekierowania nie jest już dostępny."
+      "redirection_host_unavailable": "Wybrany host przekierowania nie jest już dostępny.",
+      "stream_unavailable": "Wybrany strumień nie jest już dostępny.",
+      "invalid_stream_probe_host": "Wprowadź poprawną nazwę hosta lub adres IP."
     }
   },
   "exceptions": {

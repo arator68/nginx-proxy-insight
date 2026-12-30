@@ -22,6 +22,8 @@ from .const import (
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
     CONF_SLOW_RESPONSE_MS,
+    CONF_STREAM_PROBE_HOST,
+    CONF_STREAM_PROBES,
     DEFAULT_PROBE_INTERVAL,
     DEFAULT_SLOW_RESPONSE_MS,
     DOMAIN,
@@ -30,13 +32,14 @@ from .const import (
     MIN_PROBE_INTERVAL,
 )
 from .coordinator import make_api, validate_access
-from .entity import proxy_name, redirection_name
+from .entity import proxy_name, redirection_name, stream_name
 from .models import InvalidResponse
 from .monitoring import (
     CONF_FAILURE_COUNT,
     CONF_HOST_MONITORING,
     CONF_MAINTENANCE,
     CONF_MAINTENANCE_NPM,
+    CONF_STREAM_SETTINGS,
     DEFAULT_FAILURE_COUNT,
     MAX_FAILURE_COUNT,
     MonitoringSettings,
@@ -44,6 +47,7 @@ from .monitoring import (
     with_host_options,
     with_redirection_options,
 )
+from .probe import literal_host
 
 
 class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -192,12 +196,18 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
 
     _host_id: int | None = None
     _redirection_id: int | None = None
+    _stream_id: int | None = None
 
     async def async_step_init(self, user_input=None):
         """Keep global and per-host controls separate."""
         return self.async_show_menu(
             step_id="init",
-            menu_options=["global_settings", "select_host", "select_redirection_host"],
+            menu_options=[
+                "global_settings",
+                "select_host",
+                "select_redirection_host",
+                "select_stream",
+            ],
         )
 
     @staticmethod
@@ -214,32 +224,21 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
 
     async def async_step_global_settings(self, user_input=None):
         """Configure defaults without discarding existing host overrides."""
+        errors = {}
         if user_input is not None:
-            coordinator = getattr(self.config_entry, "runtime_data", None)
-            if coordinator is not None and coordinator.maintenance_busy:
-                return self.async_abort(reason="maintenance_busy")
-            return self.async_create_entry(
-                title="",
-                data={
-                    **self.config_entry.options,
-                    CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
-                    CONF_REDIRECTION_PROBES: user_input.get(
-                        CONF_REDIRECTION_PROBES,
-                        self.config_entry.options.get(CONF_REDIRECTION_PROBES, False),
-                    ),
-                    CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
-                    CONF_SLOW_RESPONSE_MS: int(
-                        user_input.get(CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS)
-                    ),
-                    CONF_FAILURE_COUNT: int(
-                        user_input.get(CONF_FAILURE_COUNT, DEFAULT_FAILURE_COUNT)
-                    ),
-                },
-            )
+            listener = user_input.get(
+                CONF_STREAM_PROBE_HOST,
+                self.config_entry.options.get(CONF_STREAM_PROBE_HOST, ""),
+            ).strip()
+            if listener and literal_host(listener) is None:
+                errors[CONF_STREAM_PROBE_HOST] = "invalid_stream_probe_host"
+            else:
+                return self._save_global_settings(user_input, listener)
         options = self.config_entry.options
         settings = MonitoringSettings.from_options(options)
         return self.async_show_form(
             step_id="global_settings",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -251,21 +250,59 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                         default=options.get(CONF_REDIRECTION_PROBES, False),
                     ): selector.BooleanSelector(),
                     vol.Required(
+                        CONF_STREAM_PROBES,
+                        default=options.get(CONF_STREAM_PROBES, False),
+                    ): selector.BooleanSelector(),
+                    vol.Optional(
+                        CONF_STREAM_PROBE_HOST,
+                        default=(
+                            user_input.get(CONF_STREAM_PROBE_HOST, "")
+                            if user_input
+                            else options.get(CONF_STREAM_PROBE_HOST, "")
+                        ),
+                    ): selector.TextSelector(),
+                    vol.Required(
                         CONF_PROBE_INTERVAL,
                         default=options.get(
                             CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL
                         ),
                     ): self._number(MIN_PROBE_INTERVAL, MAX_PROBE_INTERVAL, "s"),
                     vol.Required(
-                        CONF_SLOW_RESPONSE_MS,
-                        default=settings.threshold,
+                        CONF_SLOW_RESPONSE_MS, default=settings.threshold
                     ): self._number(0, MAX_SLOW_RESPONSE_MS, "ms"),
                     vol.Required(
-                        CONF_FAILURE_COUNT,
-                        default=settings.failure_count,
+                        CONF_FAILURE_COUNT, default=settings.failure_count
                     ): self._number(1, MAX_FAILURE_COUNT),
                 }
             ),
+        )
+
+    def _save_global_settings(self, user_input, listener):
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is not None and coordinator.maintenance_busy:
+            return self.async_abort(reason="maintenance_busy")
+        return self.async_create_entry(
+            title="",
+            data={
+                **self.config_entry.options,
+                CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
+                CONF_REDIRECTION_PROBES: user_input.get(
+                    CONF_REDIRECTION_PROBES,
+                    self.config_entry.options.get(CONF_REDIRECTION_PROBES, False),
+                ),
+                CONF_STREAM_PROBES: user_input.get(
+                    CONF_STREAM_PROBES,
+                    self.config_entry.options.get(CONF_STREAM_PROBES, False),
+                ),
+                CONF_STREAM_PROBE_HOST: listener,
+                CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
+                CONF_SLOW_RESPONSE_MS: int(
+                    user_input.get(CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS)
+                ),
+                CONF_FAILURE_COUNT: int(
+                    user_input.get(CONF_FAILURE_COUNT, DEFAULT_FAILURE_COUNT)
+                ),
+            },
         )
 
     def _hosts(self):
@@ -448,6 +485,100 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         return self.async_show_form(
             step_id="redirection_host_settings",
             description_placeholders={"host": redirection_name(host)},
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_MAINTENANCE, default=defaults.maintenance
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm
+                    ): selector.BooleanSelector(),
+                }
+            ),
+        )
+
+    def _streams(self):
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        if coordinator is None or not coordinator.last_update_success:
+            return None
+        return coordinator.data.streams
+
+    async def async_step_select_stream(self, user_input=None):
+        """Select a stream by its own stable resource ID."""
+        hosts = self._streams()
+        if not hosts:
+            return self.async_abort(reason="no_current_streams")
+        errors = {}
+        if user_input is not None:
+            selected = {str(host_id): host_id for host_id in hosts}.get(
+                user_input["host_id"]
+            )
+            if selected is not None:
+                self._stream_id = selected
+                return await self.async_step_stream_settings()
+            errors["base"] = "stream_unavailable"
+        choices = [
+            selector.SelectOptionDict(
+                value=str(host.id), label=f"{stream_name(host)} (#{host.id})"
+            )
+            for host in sorted(
+                hosts.values(),
+                key=lambda item: (stream_name(item).casefold(), item.id),
+            )
+        ]
+        return self.async_show_form(
+            step_id="select_stream",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("host_id"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=choices, mode=selector.SelectSelectorMode.DROPDOWN
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+        )
+
+    async def async_step_stream_settings(self, user_input=None):
+        """Saving options never writes to NPM; explicit switch controls coupling."""
+        hosts = self._streams()
+        if hosts is None or self._stream_id not in hosts:
+            return self.async_abort(reason="no_current_streams")
+        host = hosts[self._stream_id]
+        coordinator = self.config_entry.runtime_data
+        controller = coordinator.stream_maintenance
+        options = self.config_entry.options
+        defaults = RedirectionPolicy.from_options(
+            options, host.id, CONF_STREAM_SETTINGS
+        )
+        errors = {}
+        if user_input is not None:
+            if coordinator.maintenance_busy:
+                return self.async_abort(reason="maintenance_busy")
+            policy = RedirectionPolicy(
+                user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM]
+            )
+            journaled = host.id in controller.records
+            if (
+                defaults.maintenance_npm or policy.maintenance_npm or journaled
+            ) and defaults.maintenance != policy.maintenance:
+                errors["base"] = "use_maintenance_switch"
+            elif (
+                defaults.maintenance or journaled
+            ) and defaults.maintenance_npm != policy.maintenance_npm:
+                errors["base"] = "maintenance_coupling_locked"
+            else:
+                return self.async_create_entry(
+                    title="",
+                    data=with_redirection_options(
+                        options, host.id, policy, CONF_STREAM_SETTINGS
+                    ),
+                )
+        return self.async_show_form(
+            step_id="stream_settings",
+            description_placeholders={"host": stream_name(host)},
             errors=errors,
             data_schema=vol.Schema(
                 {

@@ -211,6 +211,60 @@
       },
       "redirection_maintenance_count": {
         "name": "Redirection hosts in maintenance"
+      },
+      "stream_count": {
+        "name": "Streams"
+      },
+      "stream_enabled_count": {
+        "name": "Streams – Enabled"
+      },
+      "stream_disabled_count": {
+        "name": "Streams – Disabled"
+      },
+      "stream_online_count": {
+        "name": "Streams – NPM online"
+      },
+      "stream_maintenance_count": {
+        "name": "Streams – In maintenance"
+      },
+      "stream_reachable_count": {
+        "name": "Streams – TCP reachable"
+      },
+      "stream_failed_count": {
+        "name": "Streams – TCP failed"
+      },
+      "stream_unverified_count": {
+        "name": "Streams – Unverified"
+      },
+      "stream_incoming_port": {
+        "name": "Incoming port"
+      },
+      "stream_forwarding_host": {
+        "name": "Forwarding target"
+      },
+      "stream_forwarding_port": {
+        "name": "Target port"
+      },
+      "stream_connection_time": {
+        "name": "TCP connection time"
+      },
+      "stream_availability_24h": {
+        "name": "TCP availability 24 h"
+      },
+      "stream_availability_7d": {
+        "name": "TCP availability 7 days"
+      },
+      "stream_availability_30d": {
+        "name": "TCP availability 30 days"
+      },
+      "stream_outages_24h": {
+        "name": "Observed TCP outages 24 h"
+      },
+      "stream_downtime_24h": {
+        "name": "Estimated TCP downtime 24 h"
+      },
+      "stream_last_outage": {
+        "name": "Last observed TCP outage"
       }
     },
     "binary_sensor": {
@@ -237,6 +291,18 @@
       },
       "redirection_matches": {
         "name": "Redirection matches"
+      },
+      "tcp_forwarding": {
+        "name": "TCP forwarding"
+      },
+      "udp_forwarding": {
+        "name": "UDP forwarding"
+      },
+      "stream_tcp_reachable": {
+        "name": "Listener TCP"
+      },
+      "stream_target_tcp_reachable": {
+        "name": "Target TCP"
       }
     },
     "switch": {
@@ -252,7 +318,8 @@
         "menu_options": {
           "global_settings": "Global defaults",
           "select_host": "Configure a proxy host",
-          "select_redirection_host": "Configure a redirection host"
+          "select_redirection_host": "Configure a redirection host",
+          "select_stream": "Configure a stream"
         }
       },
       "global_settings": {
@@ -263,14 +330,18 @@
           "probe_interval": "Check interval",
           "slow_response_ms": "Slow HTTP response threshold",
           "failure_count": "Consecutive failed checks",
-          "active_redirection_probes": "Active redirection checks"
+          "active_redirection_probes": "Active redirection checks",
+          "active_stream_probes": "Active stream TCP checks",
+          "stream_probe_host": "Probe address"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
           "probe_interval": "Seconds between checks (30–3600).",
           "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings.",
           "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate.",
-          "active_redirection_probes": "Redirection checks use HEAD on their primary source domain and compare the expected status and destination without following the redirect."
+          "active_redirection_probes": "Redirection checks use HEAD on their primary source domain and compare the expected status and destination without following the redirect.",
+          "active_stream_probes": "TCP connection checks do not prove forwarding or TLS functionality. UDP is not actively checked.",
+          "stream_probe_host": "Optional NPM hostname or IP address for listener checks. Leave blank to use the API URL hostname."
         }
       },
       "select_host": {
@@ -314,18 +385,39 @@
           "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "maintenance_npm": "Requires NPM 2.17.1 with redirection-host manage permissions. Use the maintenance switch to control NPM. The previous activation state is restored when safe."
         }
+      },
+      "select_stream": {
+        "title": "Select a stream",
+        "data": {
+          "host_id": "Streams"
+        }
+      },
+      "stream_settings": {
+        "title": "Stream settings",
+        "description": "Maintenance settings for {host}. NPM coupling is optional.",
+        "data": {
+          "maintenance": "Maintenance mode",
+          "maintenance_npm": "Also disable stream in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
+          "maintenance_npm": "Requires NPM 2.17.1 and stream manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
+        }
       }
     },
     "abort": {
       "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available.",
       "maintenance_busy": "A maintenance action is in progress. Try again when it finishes.",
-      "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available."
+      "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available.",
+      "no_current_streams": "No current streams are available. Retry when inventory is available."
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available.",
       "use_maintenance_switch": "Use the device maintenance switch to change coupled maintenance.",
       "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling.",
-      "redirection_host_unavailable": "The selected redirection host is no longer available."
+      "redirection_host_unavailable": "The selected redirection host is no longer available.",
+      "stream_unavailable": "The selected stream is no longer available.",
+      "invalid_stream_probe_host": "Enter a valid hostname or IP address."
     }
   },
   "exceptions": {
