@@ -1,6 +1,6 @@
 # Nginx Proxy Insight
 
-Independent Home Assistant integration for read-only monitoring of Nginx Proxy Manager.
+Independent Home Assistant integration for monitoring of Nginx Proxy Manager (read-only by default).
 
 **Development test only.** No stable release or HACS listing has been published. Development packages are built by validation; explicitly requested pre-releases are published only after CI passes. Test on a non-production Home Assistant instance before relying on it.
 
@@ -203,12 +203,36 @@ maintenance off and selecting both inherited values.
 The native **Maintenance mode** switch on each proxy host device uses the same
 persisted setting as Configure → Configure a proxy host. It can be controlled
 with standard Home Assistant switch actions, dashboards and automations.
-Switching it does not reload the integration or request changes from NPM.
+Switching it does not reload the integration. By default it does not request changes from NPM.
 The selected host's previous observations and pending failure streak are
 invalidated immediately; an already running probe's result is discarded.
 Resuming monitoring requires a new measurement on the normal probe schedule.
 Other hosts retain their observations and history. The switch is available
 for currently visible hosts even when global active monitoring is off.
+
+### Optional NPM-coupled maintenance
+
+In the per-host configuration, enable **Also disable proxy host in NPM during
+maintenance** before using the native maintenance switch. This is off by default
+and requires NPM 2.17.1 and proxy-host manage permissions. A direct NPM API URL
+is recommended; do not control the proxy through which the integration accesses
+NPM. The coupled switch pauses monitoring, requests NPM's native disable action
+and verifies the actual activation flag. Switching maintenance off restores a
+previously enabled host only when this integration confirmed that it disabled it.
+A host that was already disabled is not automatically enabled. The native
+**Enabled** sensor and raw activation counts reflect NPM's returned state;
+maintenance takes precedence in the health overview. Historical statistics are
+preserved, and maintenance time is excluded.
+
+Restoration evidence survives restarts. Settings, polling, startup and removal
+never automatically change NPM. If a write or readback fails or the proxy changes
+while paused, the switch reports an error and may remain in maintenance. Check
+NPM directly; if ownership is uncertain, manually verify and restore the
+intended activation state before switching maintenance off. Avoid concurrent
+edits to the same host: NPM does not offer a conditional activation operation.
+End coupled maintenance before removing the integration. This disables only
+the NPM proxy entry, not the upstream container or actual service, and does not
+provide a custom maintenance page.
 
 Every proxy host exposes a native **Host health** enum and **Confirmed
 warning** / **Confirmed outage** binary sensors. They are intended for

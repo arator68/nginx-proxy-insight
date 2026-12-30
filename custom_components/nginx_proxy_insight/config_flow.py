@@ -35,6 +35,7 @@ from .monitoring import (
     CONF_FAILURE_COUNT,
     CONF_HOST_MONITORING,
     CONF_MAINTENANCE,
+    CONF_MAINTENANCE_NPM,
     DEFAULT_FAILURE_COUNT,
     MAX_FAILURE_COUNT,
     MonitoringSettings,
@@ -209,6 +210,9 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
     async def async_step_global_settings(self, user_input=None):
         """Configure defaults without discarding existing host overrides."""
         if user_input is not None:
+            coordinator = getattr(self.config_entry, "runtime_data", None)
+            if coordinator is not None and coordinator.maintenance.busy:
+                return self.async_abort(reason="maintenance_busy")
             return self.async_create_entry(
                 title="",
                 data={
@@ -301,19 +305,38 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         host = hosts[self._host_id]
         options = self.config_entry.options
         settings = MonitoringSettings.from_options(options)
+        defaults = settings.host_form(host.id)
+        errors = {}
         if user_input is not None:
+            controller = self.config_entry.runtime_data.maintenance
+            if controller.busy:
+                return self.async_abort(reason="maintenance_busy")
             override = {
                 CONF_HOST_MONITORING: user_input[CONF_HOST_MONITORING],
                 CONF_MAINTENANCE: user_input[CONF_MAINTENANCE],
+                CONF_MAINTENANCE_NPM: user_input.get(
+                    CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
+                ),
                 CONF_SLOW_RESPONSE_MS: int(user_input[CONF_SLOW_RESPONSE_MS]),
                 CONF_FAILURE_COUNT: int(user_input[CONF_FAILURE_COUNT]),
             }
-            return self.async_create_entry(
-                title="", data=with_host_options(options, host.id, override)
-            )
-        defaults = settings.host_form(host.id)
+            coupled = defaults[CONF_MAINTENANCE_NPM] or override[CONF_MAINTENANCE_NPM]
+            journaled = host.id in controller.records
+            if (coupled or journaled) and (
+                defaults[CONF_MAINTENANCE] != override[CONF_MAINTENANCE]
+            ):
+                errors["base"] = "use_maintenance_switch"
+            elif (defaults[CONF_MAINTENANCE] or journaled) and (
+                defaults[CONF_MAINTENANCE_NPM] != override[CONF_MAINTENANCE_NPM]
+            ):
+                errors["base"] = "maintenance_coupling_locked"
+            else:
+                return self.async_create_entry(
+                    title="", data=with_host_options(options, host.id, override)
+                )
         return self.async_show_form(
             step_id="host_settings",
+            errors=errors,
             description_placeholders={"host": proxy_name(host)},
             data_schema=vol.Schema(
                 {
@@ -322,6 +345,9 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE, default=defaults[CONF_MAINTENANCE]
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_MAINTENANCE_NPM, default=defaults[CONF_MAINTENANCE_NPM]
                     ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_SLOW_RESPONSE_MS, default=defaults[CONF_SLOW_RESPONSE_MS]

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configurer Nginx Proxy Insight",
-        "description": "Connectez un compte NPM disposant de droits de lecture. L’intégration ne modifie pas la configuration des proxys.",
+        "description": "Surveillez NPM avec un accès en lecture. Le contrôle facultatif nécessite des droits de gestion et une activation par hôte.",
         "data": {
           "url": "URL du serveur NPM",
           "username": "Nom d’utilisateur (e-mail)",
@@ -236,31 +236,51 @@
       },
       "host_settings": {
         "title": "Paramètres de l’hôte proxy",
-        "description": "Surveillance de {host}. Ces modifications concernent uniquement Home Assistant, pas Nginx Proxy Manager.",
+        "description": "Paramètres de surveillance de {host}. Le contrôle NPM est facultatif.",
         "data": {
           "host_monitoring": "Surveiller cet hôte proxy",
           "maintenance": "Mode maintenance",
           "slow_response_ms": "Seuil d’avertissement des réponses HTTP lentes",
-          "failure_count": "Échecs consécutifs"
+          "failure_count": "Échecs consécutifs",
+          "maintenance_npm": "Désactiver aussi le proxy dans NPM pendant la maintenance"
         },
         "data_description": {
           "host_monitoring": "Désactive uniquement les contrôles actifs et les alertes de cet hôte. L’inventaire et les statistiques passées restent disponibles.",
-          "maintenance": "Suspend les contrôles actifs et les alertes jusqu’à la désactivation de la maintenance. La durée de pause n’est pas comptabilisée.",
+          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
           "slow_response_ms": "Utilisez -1 pour le seuil global, 0 pour désactiver les avertissements de latence ou une valeur en millisecondes.",
-          "failure_count": "Utilisez 0 pour le réglage global ou 1–10 échecs consécutifs."
+          "failure_count": "Utilisez 0 pour le réglage global ou 1–10 échecs consécutifs.",
+          "maintenance_npm": "NPM 2.17.1 uniquement, avec droits de gestion. Utilisez l’interrupteur de maintenance. L’état précédent est restauré si cela est sûr."
         }
       }
     },
     "abort": {
-      "no_current_hosts": "Aucun hôte proxy actuel disponible. Réessayez lorsque l’inventaire NPM est disponible."
+      "no_current_hosts": "Aucun hôte proxy actuel disponible. Réessayez lorsque l’inventaire NPM est disponible.",
+      "maintenance_busy": "Une action de maintenance est en cours. Réessayez ensuite."
     },
     "error": {
-      "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible."
+      "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible.",
+      "use_maintenance_switch": "Utilisez l’interrupteur de maintenance de l’appareil.",
+      "maintenance_coupling_locked": "Terminez la maintenance avant de modifier le contrôle NPM."
     }
   },
   "exceptions": {
     "host_unavailable": {
       "message": "L’hôte proxy est actuellement indisponible."
+    },
+    "maintenance_api": {
+      "message": "NPM n’a pas confirmé l’état demandé. Vérifiez NPM et réessayez."
+    },
+    "maintenance_conflict": {
+      "message": "La restauration ne peut pas être garantie. Vérifiez manuellement la configuration dans NPM avant de terminer la maintenance."
+    },
+    "maintenance_storage": {
+      "message": "Le journal de maintenance est indisponible. Contrôle NPM bloqué."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 doit être prêt."
+    },
+    "maintenance_self_proxy": {
+      "message": "Ce proxy fournit l’adresse API NPM de l’intégration et ne peut pas être désactivé avec cet interrupteur."
     }
   }
 }

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configurar Nginx Proxy Insight",
-        "description": "Conecta una cuenta de NPM con permisos de lectura. La integración no modifica la configuración de los proxies.",
+        "description": "Supervisa NPM con acceso de lectura. El control opcional requiere permisos de gestión y activación por host.",
         "data": {
           "url": "URL del servidor NPM",
           "username": "Nombre de usuario (correo electrónico)",
@@ -236,31 +236,51 @@
       },
       "host_settings": {
         "title": "Ajustes del host proxy",
-        "description": "Supervisión de {host}. Los cambios solo afectan a Home Assistant, no a Nginx Proxy Manager.",
+        "description": "Ajustes de supervisión para {host}. El control en NPM es opcional.",
         "data": {
           "host_monitoring": "Supervisar este host proxy",
           "maintenance": "Modo de mantenimiento",
           "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas",
-          "failure_count": "Comprobaciones fallidas consecutivas"
+          "failure_count": "Comprobaciones fallidas consecutivas",
+          "maintenance_npm": "Desactivar también el proxy en NPM durante el mantenimiento"
         },
         "data_description": {
           "host_monitoring": "Desactiva únicamente las comprobaciones activas y las alarmas de este host. El inventario y las estadísticas anteriores siguen disponibles.",
-          "maintenance": "Pausa las comprobaciones activas y las alarmas hasta desactivar el mantenimiento. El tiempo en pausa no se contabiliza.",
+          "maintenance": "Pausa comprobaciones y alarmas. Con control NPM, usa el interruptor del dispositivo.",
           "slow_response_ms": "Usa -1 para el umbral global, 0 para desactivar las advertencias de latencia o un valor en milisegundos.",
-          "failure_count": "Usa 0 para el ajuste global o 1–10 comprobaciones fallidas consecutivas."
+          "failure_count": "Usa 0 para el ajuste global o 1–10 comprobaciones fallidas consecutivas.",
+          "maintenance_npm": "Solo NPM 2.17.1 con permisos de gestión. Usa el interruptor de mantenimiento. Se restaura el estado anterior cuando es seguro."
         }
       }
     },
     "abort": {
-      "no_current_hosts": "No hay hosts proxy actuales disponibles. Vuelve a intentarlo cuando el inventario NPM esté disponible."
+      "no_current_hosts": "No hay hosts proxy actuales disponibles. Vuelve a intentarlo cuando el inventario NPM esté disponible.",
+      "maintenance_busy": "Hay una acción de mantenimiento en curso. Inténtalo más tarde."
     },
     "error": {
-      "host_unavailable": "El host proxy seleccionado ya no está disponible."
+      "host_unavailable": "El host proxy seleccionado ya no está disponible.",
+      "use_maintenance_switch": "Usa el interruptor de mantenimiento del dispositivo.",
+      "maintenance_coupling_locked": "Finaliza el mantenimiento antes de cambiar el control NPM."
     }
   },
   "exceptions": {
     "host_unavailable": {
       "message": "El host proxy no está disponible en este momento."
+    },
+    "maintenance_api": {
+      "message": "NPM no confirmó el estado solicitado. Comprueba NPM e inténtalo de nuevo."
+    },
+    "maintenance_conflict": {
+      "message": "No se puede restaurar con seguridad. Comprueba manualmente la configuración en NPM antes de finalizar el mantenimiento."
+    },
+    "maintenance_storage": {
+      "message": "El registro de mantenimiento no está disponible. Control NPM bloqueado."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 debe estar disponible."
+    },
+    "maintenance_self_proxy": {
+      "message": "Este proxy proporciona la dirección de la API NPM de la integración y no puede desactivarse con este interruptor."
     }
   }
 }

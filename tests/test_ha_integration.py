@@ -16,6 +16,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -44,12 +45,14 @@ from custom_components.nginx_proxy_insight.models import (
     Health,
     InvalidResponse,
     ProxyHost,
+    ProxyHostControl,
 )
 from custom_components.nginx_proxy_insight.monitoring import (
     CONF_FAILURE_COUNT,
     CONF_HOST_MONITORING,
     CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
+    CONF_MAINTENANCE_NPM,
 )
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
@@ -1072,6 +1075,8 @@ async def test_maintenance_switch_no_reload_or_other_host_gap(hass, entry, api):
         await hass.async_block_till_done()
         assert entry.runtime_data is coordinator
         assert api.proxy_hosts.await_count == api_calls
+        api.set_proxy_enabled.assert_not_awaited()
+        api.proxy_host_control.assert_not_awaited()
         assert scan.await_count == probe_calls
         assert probes.sample_generation == generation
         assert hass.states.get(switch_id).state == STATE_ON
@@ -1208,3 +1213,147 @@ async def test_maintenance_switch_without_probes_and_new_host(hass, entry, api):
     api.proxy_hosts.return_value = (host(4),)
     await refresh(hass, entry)
     assert hass.states.get(switch_id).state == STATE_UNAVAILABLE
+
+
+def coupled_npm(hass, entry, api, *, enabled=True):
+    """Emulate actual server-side activation, independent of HA state."""
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_HOST_SETTINGS: {"3": {CONF_MAINTENANCE_NPM: True}},
+        },
+    )
+    state = {"enabled": enabled, "revision": 0}
+
+    def inventory():
+        return host(enabled=state["enabled"], online=state["enabled"])
+
+    async def read(host_id):
+        assert host_id == 3
+        return ProxyHostControl(
+            inventory(), "a" * 64, f"2026-01-01T00:00:{state['revision']:02d}"
+        )
+
+    async def write(host_id, enabled):
+        assert host_id == 3
+        state["enabled"] = enabled
+        state["revision"] += 1
+        api.proxy_hosts.return_value = (inventory(),)
+
+    api.proxy_hosts.return_value = (inventory(),)
+    api.proxy_host_control.side_effect = read
+    api.set_proxy_enabled.side_effect = write
+    return state, write
+
+
+@pytest.mark.asyncio
+async def test_coupled_maintenance_real_sensor_and_reload(hass, entry, api):
+    state, _ = coupled_npm(hass, entry, api)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    health = entity_id(hass, entry, "sensor", "proxy_host:3:host_health")
+    overall = entity_id(hass, entry, "sensor", "instance:network_health")
+    api.set_proxy_enabled.assert_not_awaited()
+    await set_maintenance(hass, switch, True)
+    await hass.async_block_till_done()
+    assert state["enabled"] is False
+    assert hass.states.get(enabled).state == STATE_OFF
+    assert hass.states.get(switch).state == STATE_ON
+    assert hass.states.get(health).state == "maintenance"
+    assert hass.states.get(overall).attributes["maintenance_hosts"] == 1
+    assert hass.states.get(overall).attributes["disabled_hosts"] == 0
+    api.set_proxy_enabled.assert_awaited_once_with(3, False)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert hass.states.get(enabled).state == STATE_OFF
+    api.set_proxy_enabled.assert_awaited_once_with(3, False)
+    await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    assert state["enabled"] is True
+    assert hass.states.get(enabled).state == STATE_ON
+    assert hass.states.get(switch).state == STATE_OFF
+    assert api.set_proxy_enabled.await_count == 2
+    api.set_proxy_enabled.assert_awaited_with(3, True)
+
+
+@pytest.mark.asyncio
+async def test_coupled_maintenance_keeps_preexisting_disabled(hass, entry, api):
+    state, _ = coupled_npm(hass, entry, api, enabled=False)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    await set_maintenance(hass, switch, True)
+    await set_maintenance(hass, switch, False)
+    assert state["enabled"] is False
+    api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_coupled_maintenance_restore_failure_remains_paused(hass, entry, api):
+    state, write = coupled_npm(hass, entry, api)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    await set_maintenance(hass, switch, True)
+    await hass.async_block_till_done()
+    api.set_proxy_enabled.side_effect = PermissionDenied("Denied")
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert hass.states.get(enabled).state == STATE_OFF
+    assert state["enabled"] is False
+    api.set_proxy_enabled.side_effect = write
+    await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_OFF
+    assert hass.states.get(enabled).state == STATE_ON
+
+
+@pytest.mark.asyncio
+async def test_coupled_maintenance_ambiguous_disable_no_auto_enable(hass, entry, api):
+    state, write = coupled_npm(hass, entry, api)
+
+    async def ambiguous(host_id, enabled):
+        await write(host_id, enabled)
+        raise ConnectionFailed("Response lost")
+
+    api.set_proxy_enabled.side_effect = ambiguous
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, True)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert hass.states.get(enabled).state == STATE_OFF
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, False)
+    api.set_proxy_enabled.assert_awaited_once_with(3, False)
+    await write(3, True)  # Manually verified external restoration.
+    await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    assert state["enabled"] is True
+    assert hass.states.get(switch).state == STATE_OFF
+    api.set_proxy_enabled.assert_awaited_once_with(3, False)
+
+
+@pytest.mark.asyncio
+async def test_coupled_maintenance_external_revision_and_version_guard(
+    hass, entry, api
+):
+    state, _ = coupled_npm(hass, entry, api)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    api.health.return_value = Health("OK", True, "2.18.0")
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, True)
+    api.set_proxy_enabled.assert_not_awaited()
+    api.health.return_value = Health("OK", True, "2.17.1")
+    await set_maintenance(hass, switch, True)
+    state["revision"] += 1
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, False)
+    api.set_proxy_enabled.assert_awaited_once_with(3, False)
+    assert entry.runtime_data.monitoring.host(3).maintenance

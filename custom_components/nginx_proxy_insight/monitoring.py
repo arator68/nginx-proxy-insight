@@ -7,6 +7,7 @@ CONF_HOST_SETTINGS = "host_settings"
 CONF_FAILURE_COUNT = "failure_count"
 CONF_HOST_MONITORING = "host_monitoring"
 CONF_MAINTENANCE = "maintenance"
+CONF_MAINTENANCE_NPM = "maintenance_npm"
 CONF_SLOW_RESPONSE_MS = "slow_response_ms"
 DEFAULT_SLOW_RESPONSE_MS = 1000
 MAX_SLOW_RESPONSE_MS = 60000
@@ -28,6 +29,7 @@ class HostPolicy:
     failure_count: int
     monitoring: bool = True
     maintenance: bool = False
+    maintenance_npm: bool = False
 
     @property
     def mode(self) -> str:
@@ -76,6 +78,7 @@ class MonitoringSettings:
             ),
             raw.get(CONF_HOST_MONITORING) is not False,
             raw.get(CONF_MAINTENANCE) is True,
+            raw.get(CONF_MAINTENANCE_NPM) is True,
         )
 
     def monitored_hosts(self, hosts: Mapping) -> dict:
@@ -92,6 +95,7 @@ class MonitoringSettings:
         return {
             CONF_HOST_MONITORING: policy.monitoring,
             CONF_MAINTENANCE: policy.maintenance,
+            CONF_MAINTENANCE_NPM: policy.maintenance_npm,
             CONF_SLOW_RESPONSE_MS: _integer(
                 raw.get(CONF_SLOW_RESPONSE_MS),
                 -1,

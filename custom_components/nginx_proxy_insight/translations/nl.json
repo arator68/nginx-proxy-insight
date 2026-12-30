@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Nginx Proxy Insight instellen",
-        "description": "Verbind met een NPM-account met leesrechten. De integratie wijzigt de proxyconfiguratie niet.",
+        "description": "Bewaak NPM met leesrechten. Optionele bediening vereist beheerrechten en expliciete activering per host.",
         "data": {
           "url": "NPM-server-URL",
           "username": "Gebruikersnaam (e-mailadres)",
@@ -236,31 +236,51 @@
       },
       "host_settings": {
         "title": "Proxyhostinstellingen",
-        "description": "Bewaking van {host}. Wijzigingen gelden alleen voor Home Assistant, niet voor Nginx Proxy Manager.",
+        "description": "Bewakingsinstellingen voor {host}. NPM-bediening is optioneel.",
         "data": {
           "host_monitoring": "Deze proxyhost bewaken",
           "maintenance": "Onderhoudsmodus",
           "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
-          "failure_count": "Opeenvolgende mislukte controles"
+          "failure_count": "Opeenvolgende mislukte controles",
+          "maintenance_npm": "Proxyhost tijdens onderhoud ook in NPM uitschakelen"
         },
         "data_description": {
           "host_monitoring": "Schakelt alleen actieve controles en alarmen voor deze host uit. Inventaris en historische statistieken blijven beschikbaar.",
-          "maintenance": "Pauzeert actieve controles en alarmen totdat onderhoud wordt uitgeschakeld. Tijdens de pauze telt geen bewakingstijd.",
+          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
           "slow_response_ms": "Gebruik -1 voor de globale drempel, 0 om latentiewaarschuwingen uit te schakelen, of een waarde in milliseconden.",
-          "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles."
+          "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles.",
+          "maintenance_npm": "Alleen NPM 2.17.1 met beheerrechten. Gebruik de onderhoudsschakelaar. De vorige toestand wordt hersteld indien veilig."
         }
       }
     },
     "abort": {
-      "no_current_hosts": "Geen actuele proxyhosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is."
+      "no_current_hosts": "Geen actuele proxyhosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is.",
+      "maintenance_busy": "Er loopt een onderhoudsactie. Probeer het daarna opnieuw."
     },
     "error": {
-      "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar."
+      "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar.",
+      "use_maintenance_switch": "Gebruik de onderhoudsschakelaar van het apparaat.",
+      "maintenance_coupling_locked": "Beëindig onderhoud voordat je de NPM-koppeling wijzigt."
     }
   },
   "exceptions": {
     "host_unavailable": {
       "message": "De proxyhost is momenteel niet beschikbaar."
+    },
+    "maintenance_api": {
+      "message": "NPM heeft de gewenste toestand niet bevestigd. Controleer NPM en probeer opnieuw."
+    },
+    "maintenance_conflict": {
+      "message": "Veilig herstel is niet bevestigd. Controleer de configuratie handmatig in NPM voordat je onderhoud beëindigt."
+    },
+    "maintenance_storage": {
+      "message": "Onderhoudslogboek niet beschikbaar. NPM-bediening geblokkeerd."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 moet beschikbaar zijn."
+    },
+    "maintenance_self_proxy": {
+      "message": "Deze proxyhost levert het NPM-API-adres van de integratie en kan niet via deze schakelaar worden uitgeschakeld."
     }
   }
 }

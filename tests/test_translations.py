@@ -95,4 +95,5 @@ def test_native_translation_key_parity():
             "failure_count",
             "host_monitoring",
             "maintenance",
+            "maintenance_npm",
         }

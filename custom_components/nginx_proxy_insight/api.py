@@ -1,7 +1,4 @@
-"""Read-only, asynchronous Nginx Proxy Manager API client.
-
-The only POST is authentication. No configuration or proxy state is modified.
-"""
+"""Asynchronous NPM client; only explicit maintenance may change activation."""
 
 import asyncio
 from dataclasses import dataclass, field
@@ -16,6 +13,8 @@ from .models import (
     Health,
     InvalidResponse,
     ProxyHost,
+    ProxyHostControl,
+    integer,
     object_value,
     parse_inventory,
     string,
@@ -36,7 +35,7 @@ class AuthenticationFailed(NpmError):
 
 
 class PermissionDenied(NpmError):
-    """The account lacks the required read permission."""
+    """The account lacks the required API permission."""
 
 
 class TwoFactorRequired(AuthenticationFailed):
@@ -119,6 +118,34 @@ class NpmApi:
         """Fetch and validate the visible proxy-host inventory."""
         data = await self._authenticated_get("/api/nginx/proxy-hosts")
         return parse_inventory(data, ProxyHost)
+
+    async def proxy_host_control(self, host_id: int) -> ProxyHostControl:
+        """Read the exact target and its revision immediately before a control."""
+        host_id = integer(host_id, 1)
+        result = ProxyHostControl.from_json(
+            await self._authenticated_get(f"/api/nginx/proxy-hosts/{host_id}")
+        )
+        if result.host.id != host_id:
+            raise InvalidResponse("Unexpected proxy host identity")
+        return result
+
+    async def set_proxy_enabled(self, host_id: int, enabled: bool) -> None:
+        """Issue exactly one explicit activation action; never retry a write."""
+        host_id = integer(host_id, 1)
+        if type(enabled) is not bool:
+            raise ValueError("Invalid activation state")
+        action = "enable" if enabled else "disable"
+        async with self._lock:
+            token = await self._ensure_token()
+            try:
+                result = await self._request(
+                    "POST", f"/api/nginx/proxy-hosts/{host_id}/{action}", token=token
+                )
+            except AuthenticationFailed:
+                self._token = None
+                raise
+            if result is not True:
+                raise InvalidResponse("NPM activation was not acknowledged")
 
     async def certificates(self) -> tuple[Certificate, ...]:
         """Fetch certificate metadata; do not retain raw certificate secrets."""

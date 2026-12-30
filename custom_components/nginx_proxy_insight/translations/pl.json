@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Skonfiguruj Nginx Proxy Insight",
-        "description": "Połącz konto NPM z uprawnieniami do odczytu. Integracja nie zmienia konfiguracji proxy.",
+        "description": "Monitoruj NPM z uprawnieniami odczytu. Opcjonalne sterowanie wymaga uprawnień zarządzania i włączenia dla hosta.",
         "data": {
           "url": "Adres URL serwera NPM",
           "username": "Nazwa użytkownika (e-mail)",
@@ -236,31 +236,51 @@
       },
       "host_settings": {
         "title": "Ustawienia hosta proxy",
-        "description": "Monitorowanie {host}. Zmiany dotyczą tylko Home Assistanta, nie Nginx Proxy Managera.",
+        "description": "Ustawienia monitorowania {host}. Sterowanie NPM jest opcjonalne.",
         "data": {
           "host_monitoring": "Monitoruj ten host proxy",
           "maintenance": "Tryb konserwacji",
           "slow_response_ms": "Próg ostrzegania o wolnych odpowiedziach HTTP",
-          "failure_count": "Kolejne nieudane sprawdzenia"
+          "failure_count": "Kolejne nieudane sprawdzenia",
+          "maintenance_npm": "Wyłącz również host proxy w NPM podczas konserwacji"
         },
         "data_description": {
           "host_monitoring": "Wyłącza tylko aktywne sprawdzenia i alarmy tego hosta. Inwentarz i dotychczasowe statystyki pozostają dostępne.",
-          "maintenance": "Wstrzymuje aktywne sprawdzenia i alarmy do wyłączenia trybu konserwacji. Czas przerwy nie jest wliczany do monitorowania.",
+          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "slow_response_ms": "Użyj -1 dla progu globalnego, 0 aby wyłączyć ostrzeżenia o opóźnieniu, lub wartości w milisekundach.",
-          "failure_count": "Użyj 0 dla ustawienia globalnego lub 1–10 kolejnych nieudanych sprawdzeń."
+          "failure_count": "Użyj 0 dla ustawienia globalnego lub 1–10 kolejnych nieudanych sprawdzeń.",
+          "maintenance_npm": "Tylko NPM 2.17.1 z uprawnieniami zarządzania. Użyj przełącznika konserwacji. Poprzedni stan jest przywracany, gdy jest to bezpieczne."
         }
       }
     },
     "abort": {
-      "no_current_hosts": "Brak aktualnych hostów proxy. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny."
+      "no_current_hosts": "Brak aktualnych hostów proxy. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny.",
+      "maintenance_busy": "Trwa operacja konserwacji. Spróbuj ponownie po jej zakończeniu."
     },
     "error": {
-      "host_unavailable": "Wybrany host proxy nie jest już dostępny."
+      "host_unavailable": "Wybrany host proxy nie jest już dostępny.",
+      "use_maintenance_switch": "Użyj przełącznika konserwacji urządzenia.",
+      "maintenance_coupling_locked": "Zakończ konserwację przed zmianą sterowania NPM."
     }
   },
   "exceptions": {
     "host_unavailable": {
       "message": "Host proxy jest obecnie niedostępny."
+    },
+    "maintenance_api": {
+      "message": "NPM nie potwierdził żądanego stanu. Sprawdź NPM i spróbuj ponownie."
+    },
+    "maintenance_conflict": {
+      "message": "Bezpieczne przywrócenie nie jest potwierdzone. Sprawdź ręcznie konfigurację w NPM przed zakończeniem konserwacji."
+    },
+    "maintenance_storage": {
+      "message": "Rejestr konserwacji jest niedostępny. Sterowanie NPM zablokowane."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 musi być gotowy."
+    },
+    "maintenance_self_proxy": {
+      "message": "Ten host proxy udostępnia adres API NPM integracji i nie może zostać wyłączony tym przełącznikiem."
     }
   }
 }

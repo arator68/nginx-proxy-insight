@@ -392,7 +392,7 @@ console.log("All 64 section combinations, independent card instances, hidden upd
 const maintenanceView = structuredClone(monitored);
 const maintenanceHost = maintenanceView.attributes.overview.hosts[0];
 Object.assign(maintenanceHost, {
-  monitoring_mode:"maintenance", http_reachable:null, tcp_reachable:null,
+  monitoring_mode:"maintenance", enabled:false, http_reachable:null, tcp_reachable:null,
   http_status:null, response_ms:null, failure_kind:null,
   threshold_override_ms:0, failure_count_override:3,
 });
@@ -420,6 +420,7 @@ assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_count_maintena
 assert.ok(healthContent.innerHTML.includes(dictionaries.de.health_failure_count));
 const stoppedView = structuredClone(maintenanceView);
 stoppedView.attributes.overview.hosts[0].monitoring_mode = "monitoring_disabled";
+stoppedView.attributes.overview.hosts[0].enabled = true;
 hostsCard.hass = hass("de", {...maintenanceStates, [stoppedView.entity_id]:stoppedView});
 assert.ok(hostsContent.innerHTML.includes(dictionaries.de.host_monitoring_disabled));
 assert.ok(!hostsContent.innerHTML.includes(dictionaries.de.host_maintenance));

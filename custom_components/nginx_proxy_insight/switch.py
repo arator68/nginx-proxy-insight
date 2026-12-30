@@ -25,7 +25,7 @@ async def async_setup_entry(
 
 
 class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
-    """Persist only HA monitoring settings, never alter NPM configuration."""
+    """Pause checks and optionally control NPM activation."""
 
     _attr_icon = "mdi:wrench"
 
@@ -37,7 +37,7 @@ class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
         return self.coordinator.monitoring.host(self.resource_id).maintenance
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        self.coordinator.async_set_maintenance(self._entry, self.resource_id, True)
+        await self.coordinator.maintenance.async_set(self.resource_id, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        self.coordinator.async_set_maintenance(self._entry, self.resource_id, False)
+        await self.coordinator.maintenance.async_set(self.resource_id, False)

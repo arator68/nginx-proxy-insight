@@ -63,11 +63,26 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.reject_tokens = set()
         self.reject_every_token = False
         self.host_delay = 0
+        self.control_status = 200
+        self.control_ack = True
+        self.control_payload = {
+            "id": 4,
+            "enabled": True,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:00:00",
+            "domain_names": ["host.example.test"],
+            "forward_host": "upstream.example.test",
+            "forward_port": 80,
+            "forward_scheme": "http",
+            "certificate_id": 0,
+        }
         app = web.Application()
         app.router.add_get("/api/", self._health)
         app.router.add_post("/api/tokens", self._login)
         app.router.add_get("/api/tokens", self._refresh)
         app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
+        app.router.add_get("/api/nginx/proxy-hosts/4", self._control_read)
+        app.router.add_post("/api/nginx/proxy-hosts/4/{action}", self._control_write)
         app.router.add_get("/api/nginx/certificates", self._certificates)
         app.router.add_get("/api/users/me", self._account_scope)
         self.server = TestServer(app)
@@ -141,6 +156,57 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         if self.host_status != 200:
             return web.Response(status=self.host_status, text="sensitive body")
         return web.json_response(self.host_payload)
+
+    async def _control_read(self, request):
+        self._record(request)
+        return web.json_response(self.control_payload)
+
+    async def _control_write(self, request):
+        self._record(request)
+        self.assertEqual(await request.read(), b"")
+        if self.control_status != 200:
+            return web.Response(status=self.control_status)
+        self.control_payload["enabled"] = request.match_info["action"] == "enable"
+        return web.json_response(self.control_ack)
+
+    async def test_native_activation_endpoints_and_readback(self):
+        before = await self.client.proxy_host_control(4)
+        self.assertTrue(before.host.enabled)
+        await self.client.set_proxy_enabled(4, False)
+        after = await self.client.proxy_host_control(4)
+        self.assertFalse(after.host.enabled)
+        self.assertEqual(before.identity, after.identity)
+        await self.client.set_proxy_enabled(4, True)
+        self.assertTrue((await self.client.proxy_host_control(4)).host.enabled)
+        self.assertEqual(
+            [path for method, path, _ in self.calls if method == "POST"],
+            [
+                "/api/tokens",
+                "/api/nginx/proxy-hosts/4/disable",
+                "/api/nginx/proxy-hosts/4/enable",
+            ],
+        )
+
+    async def test_activation_rejects_ambiguous_ack_and_never_retries(self):
+        self.control_ack = {"success": True}
+        with self.assertRaises(InvalidResponse):
+            await self.client.set_proxy_enabled(4, False)
+        self.control_status = 401
+        with self.assertRaises(AuthenticationFailed):
+            await self.client.set_proxy_enabled(4, True)
+        self.control_status = 403
+        with self.assertRaises(PermissionDenied):
+            await self.client.set_proxy_enabled(4, True)
+        self.assertEqual(sum(path.endswith("/enable") for _, path, _ in self.calls), 2)
+
+    async def test_control_requires_complete_matching_identity(self):
+        self.control_payload["id"] = 5
+        with self.assertRaises(InvalidResponse):
+            await self.client.proxy_host_control(4)
+        self.control_payload["id"] = 4
+        del self.control_payload["created_on"]
+        with self.assertRaises(InvalidResponse):
+            await self.client.proxy_host_control(4)
 
     async def _certificates(self, request):
         self._record(request)

@@ -374,7 +374,9 @@ class HealthMonitor:
             for host in hosts.values():
                 policy = settings.host(host.id)
                 problem = warning = None
-                if host.enabled is False:
+                if policy.maintenance:
+                    category = "maintenance"
+                elif host.enabled is False:
                     category = "disabled"
                 elif policy.mode != "active":
                     category = policy.mode

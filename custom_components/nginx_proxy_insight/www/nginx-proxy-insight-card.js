@@ -260,9 +260,9 @@ class NginxProxyInsightCard extends HTMLElement {
     const certificate = host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id);
     const id = String(host.id);
     const isOpen = openHosts.has(id);
-    const compactStatus = host.enabled === false
+    const compactStatus = host.monitoring_mode === "maintenance" && pausedTag ? pausedTag : (host.enabled === false
       ? this._settingTag(host.enabled)
-      : pausedTag ?? `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+      : pausedTag ?? `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`);
     const latency = measuredTime ? time : "—";
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${isOpen ? " open" : ""}>
       <summary class="host-summary">
@@ -284,7 +284,7 @@ class NginxProxyInsightCard extends HTMLElement {
           ${Number.isFinite(host.failure_count_override) ? this._detail("host_failure_count", this._number(host.failure_count_override)) : ""}
         </div>
         ${["http_error_and_tcp_failure", "http_error", "http_connection_and_tcp_failure", "http_connection_failure"].includes(host.failure_kind) ? `<div class="failure">${this._t(host.failure_kind)}</div>` : ""}
-        ${probesEnabled && host.enabled === true ? this._history(host.statistics) : ""}
+        ${probesEnabled && (host.enabled === true || host.monitoring_mode === "maintenance") ? this._history(host.statistics) : ""}
       </div>
     </details>`;
   }

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up Nginx Proxy Insight",
-        "description": "Connect with an NPM account with read permission. The integration does not modify proxy configuration.",
+        "description": "Monitor NPM with read access. Optional activation control requires manage access and explicit per-host opt-in.",
         "data": {
           "url": "NPM server URL",
           "username": "Username (email)",
@@ -236,31 +236,51 @@
       },
       "host_settings": {
         "title": "Proxy host settings",
-        "description": "Monitoring settings for {host}. Changes affect only Home Assistant, not Nginx Proxy Manager.",
+        "description": "Monitoring settings for {host}. NPM activation control is optional.",
         "data": {
           "host_monitoring": "Monitor this proxy host",
           "maintenance": "Maintenance mode",
           "slow_response_ms": "Slow HTTP response threshold",
-          "failure_count": "Consecutive failed checks"
+          "failure_count": "Consecutive failed checks",
+          "maintenance_npm": "Also disable proxy host in NPM during maintenance"
         },
         "data_description": {
           "host_monitoring": "Disable only the active checks and alarms for this host. Inventory and past statistics remain available.",
-          "maintenance": "Pause active checks and alarms until maintenance is switched off. No monitoring time is counted while paused.",
+          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "slow_response_ms": "Use -1 for the global threshold, 0 to disable latency warnings, or a value in milliseconds.",
-          "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks."
+          "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks.",
+          "maintenance_npm": "Only NPM 2.17.1 with proxy host manage permissions. Use the maintenance switch to change NPM activation. The previous activation state is restored when safe."
         }
       }
     },
     "abort": {
-      "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available."
+      "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available.",
+      "maintenance_busy": "A maintenance action is in progress. Try again when it finishes."
     },
     "error": {
-      "host_unavailable": "The selected proxy host is no longer available."
+      "host_unavailable": "The selected proxy host is no longer available.",
+      "use_maintenance_switch": "Use the device maintenance switch to change coupled maintenance.",
+      "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling."
     }
   },
   "exceptions": {
     "host_unavailable": {
       "message": "The proxy host is currently unavailable."
+    },
+    "maintenance_api": {
+      "message": "NPM did not confirm the requested activation state. Check NPM and try again."
+    },
+    "maintenance_conflict": {
+      "message": "Maintenance restoration cannot be safely confirmed. Verify the proxy configuration in NPM manually before ending maintenance."
+    },
+    "maintenance_storage": {
+      "message": "Maintenance journal is unavailable. NPM controls are blocked."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 must be ready for coupled maintenance."
+    },
+    "maintenance_self_proxy": {
+      "message": "This proxy host provides the integration's NPM API address and cannot be disabled by this switch."
     }
   }
 }

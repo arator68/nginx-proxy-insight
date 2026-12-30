@@ -11,7 +11,11 @@ The first foundation follows the upstream [API schema](https://github.com/NginxP
 | GET /api/nginx/certificates | Visible certificate metadata (`certificates.view`) |
 | GET /api/users/me?expand=permissions | Positive evidence of the current account's visibility and resource view rights (only when cleanup is enabled) |
 
-Only authentication uses POST; no write/control API is exposed. Use a dedicated NPM user with the necessary read permissions. Two-factor challenges are explicitly rejected until the interactive authentication flow is implemented; no bypass is provided.
+| GET /api/nginx/proxy-hosts/{id} | Fresh activation flag and creation/modification evidence for an explicitly coupled switch |
+| POST /api/nginx/proxy-hosts/{id}/disable | Native disable (only explicit opt-in maintenance switch) |
+| POST /api/nginx/proxy-hosts/{id}/enable | Native enable (only confirmed restoration via the maintenance switch) |
+
+Read permissions suffice by default. Optional control is restricted to v2.17.1 and requires proxy-host manage access. The activation endpoint must return JSON boolean true followed by a matching resource readback. Writes are never retried automatically: an error can occur after a database change. The integration stores its ownership journal before mutations; ambiguous disable outcomes never authorize automatic enable. Creation, target identity, and modification evidence guard restoration, but concurrent edits (including same-timestamp changes) cannot be ruled out by the API. Two-factor challenges are explicitly rejected until the interactive authentication flow is implemented; no bypass is provided.
 
 HTTPS with certificate verification is required by default. Local HTTP requires an explicit opt-in and does not encrypt credentials or tokens. Redirects are rejected. The caller owns the HTTP session; the client uses a timeout and serializes requests.
 
@@ -27,4 +31,4 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 
 ## Not in this phase
 
-No live probing, proxy controls, interactive two-factor flow or stable release. Actual deployment validation is pending.
+No interactive two-factor flow or stable release. Live validation of optional NPM control is pending.
