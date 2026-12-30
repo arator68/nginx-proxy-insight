@@ -258,6 +258,9 @@ assert.ok(content.innerHTML.includes("2 min"), "health updates render without an
 const inventoryLost = {...monitored, state:"unavailable", attributes:{
   nginx_proxy_insight_dashboard:true, nginx_proxy_insight_instance:"entry-one",
 }};
+card.hass = hass("de", {[inventoryLost.entity_id]:inventoryLost, [health.entity_id]:health});
+assert.ok(content.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(!content.innerHTML.includes(dictionaries.de.incident_http), "do not render stale current health on inventory loss");
 const apiFailure = structuredClone(health);
 apiFailure.state = "inventory_unavailable";
 apiFailure.attributes.health.state = "inventory_unavailable";

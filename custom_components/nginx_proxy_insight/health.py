@@ -217,9 +217,7 @@ class HealthMonitor:
                 self._end(key, now, "recovered")
                 return
         elif issue:
-            item = self.active[key] = Incident(
-                key[0], key[1], identity, name, now, now
-            )
+            item = self.active[key] = Incident(key[0], key[1], identity, name, now, now)
         if item is not None:
             item.confirmed = True
             item.last_seen = max(now, item.last_seen)
@@ -305,29 +303,26 @@ class HealthMonitor:
                 relevant = [checks["http"], checks["tcp"]]
                 if threshold:
                     relevant.append(checks["slow"])
-                category = (
-                    "problem"
-                    if checks["http"] is True
-                    else "warning"
-                    if any(value is True for value in relevant)
-                    else "unverified"
-                    if any(value is None for value in relevant)
-                    else "healthy"
-                )
+                if checks["http"] is True:
+                    category = "problem"
+                elif any(value is True for value in relevant):
+                    category = "warning"
+                elif any(value is None for value in relevant):
+                    category = "unverified"
+                else:
+                    category = "healthy"
                 counts[category] += 1
-            state = (
-                "monitoring_disabled"
-                if not probes_enabled
-                else "problem"
-                if counts["problem"]
-                else "warning"
-                if counts["warning"]
-                else "unverified"
-                if counts["unverified"]
-                else "healthy"
-                if counts["healthy"]
-                else "no_checks"
-            )
+            if not probes_enabled:
+                state = "monitoring_disabled"
+            else:
+                state = next(
+                    (
+                        category
+                        for category in ("problem", "warning", "unverified", "healthy")
+                        if counts[category]
+                    ),
+                    "no_checks",
+                )
         self._prune(now)
         self.view = {
             "state": state,

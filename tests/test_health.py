@@ -168,9 +168,7 @@ class HealthTests(unittest.TestCase):
 
     def test_no_probes_and_unknown_fields(self):
         self.assertEqual(self.update(probes=False)["state"], "monitoring_disabled")
-        self.assertEqual(
-            self.update(self.observation(tcp=None))["state"], "unverified"
-        )
+        self.assertEqual(self.update(self.observation(tcp=None))["state"], "unverified")
         self.assertEqual(self.update(self.observation(tcp=False))["state"], "warning")
         self.hosts[3] = replace(self.host, enabled=None)
         view = self.update()

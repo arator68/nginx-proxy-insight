@@ -352,7 +352,8 @@ class NginxProxyInsightCard extends HTMLElement {
     } else if (view.schema_version !== 1) {
       error = "unsupported_schema";
     }
-    const healthPanel = this._health(health, this._openHealth.get(this._renderedEntity));
+    const matchingHealth = health && (error === "inventory_unavailable") === (health.state === "inventory_unavailable");
+    const healthPanel = this._health(matchingHealth ? health : null, this._openHealth.get(this._renderedEntity));
     if (error) {
       this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>` + (error === "inventory_unavailable" ? healthPanel : "");
       return;

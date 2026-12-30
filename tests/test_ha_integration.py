@@ -835,9 +835,7 @@ async def test_health_incidents_restart_and_inventory_loss(hass, entry, api):
         assert state.state == "healthy"
         assert state.attributes["health"]["active"] == []
         recent = state.attributes["health"]["recent"]
-        assert next(item for item in recent if item["kind"] == "http")[
-            "seconds"
-        ] == 120
+        assert next(item for item in recent if item["kind"] == "http")["seconds"] == 120
         assert all(item["outcome"] == "recovered" for item in recent)
 
 
