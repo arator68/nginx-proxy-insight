@@ -23,6 +23,7 @@ const STYLES = `
     --npi-border: var(--divider-color, rgba(0, 0, 0, .12));
     --npi-ok: var(--success-color, #43a047);
     --npi-error: var(--error-color, #db4437);
+    --npi-warning: var(--warning-color, #c17c00);
     --npi-idle: var(--npi-muted);
     --npi-hover: var(--divider-color, rgba(0, 0, 0, .08));
     --npi-radius: var(--ha-border-radius-md, 8px);
@@ -50,7 +51,7 @@ const STYLES = `
     --npi-panel: #112b3b; --npi-border: #254759;
     --npi-text: #e2eff7; --npi-muted: #a4bdcc; --npi-accent: #14c8e7;
     --npi-number: var(--npi-accent); --npi-section: var(--npi-accent);
-    --npi-ok: #5be3a5; --npi-error: #ff8a87; --npi-idle: #b6c8d2;
+    --npi-ok: #5be3a5; --npi-error: #ff8a87; --npi-warning: #ffc66d; --npi-idle: #b6c8d2;
     --npi-hover: rgba(20, 200, 231, .06); --npi-radius: 9px;
     --npi-heading-size: 19px; --npi-section-size: 15px; --npi-number-size: 22px;
     --npi-label-size: 11px; --npi-small-size: 12px; --npi-body-size: 14px;
@@ -120,6 +121,14 @@ const STYLES = `
   .history-bar.missing:not(.failed)::after { content: ''; width: 50%; height: 1px; background: var(--npi-muted); opacity: .35; }
   .history-scale { display: flex; justify-content: space-between; gap: 8px; }
   .history-legend { margin-top: 6px; color: var(--npi-muted); font-size: var(--npi-small-size); }
+  .health-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .health-head h3 { margin: 0; }
+  .health-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 9px; font-size: var(--npi-small-size); }
+  .health-counts strong { font-variant-numeric: tabular-nums; }
+  .warning { color: var(--npi-warning); }
+  .health-incident { border-top: 1px solid var(--npi-border); padding-top: 8px; margin-top: 8px; overflow-wrap: anywhere; }
+  .health-incident .sub { margin-top: 3px; }
+  .health-recent > summary { cursor: pointer; color: var(--npi-muted); font-size: var(--npi-small-size); margin-top: 10px; }
   .failure { margin-top: 10px; color: var(--npi-error); font-size: var(--npi-small-size); }
   @container (max-width: 410px) {
     .heading { flex-wrap: wrap; }
@@ -139,6 +148,7 @@ class NginxProxyInsightCard extends HTMLElement {
     this._content = this.shadowRoot.querySelector(".content");
     this._config = {};
     this._openHosts = new Map();
+    this._openHealth = new Map();
     this._renderedEntity = null;
   }
   static getConfigElement() { return document.createElement(EDITOR); }
@@ -272,24 +282,59 @@ class NginxProxyInsightCard extends HTMLElement {
       <div class="details">${this._detail("provider", this._text(cert.provider))}
         ${this._detail("expires_on", this._date(cert.expires_on))}</div></article>`;
   }
+  _incident(item) {
+    const name = item.kind === "api" ? this._t("api_status") : (item.name ? this._text(item.name) : "#" + this._text(item.host_id));
+    const label = this._t(`incident_${item.kind}`);
+    const tone = item.outcome || !item.confirmed ? "idle" : ["http", "api"].includes(item.kind) ? "bad" : "warning";
+    const status = item.outcome ? this._t(`incident_${item.outcome}`) : item.confirmed ? this._t("incident_active") : this._t("incident_unconfirmed");
+    const measured = item.kind === "http" && Number.isFinite(item.http_status) ? " · " + this._number(item.http_status)
+      : item.kind === "slow" && Number.isFinite(item.response_ms) ? " · " + this._number(item.response_ms, 1) + " ms" : "";
+    return `<div class="health-incident"><div class="domain">${name}</div>
+      <div class="${tone}">${label}${measured} · ${status}</div>
+      <div class="sub">${this._t("incident_since")}: ${this._date(item.started)}${item.ended ? " · " + this._date(item.ended) : ""}</div>
+      <div class="sub">${this._t("incident_duration")}: ${this._duration(item.seconds)}</div></div>`;
+  }
+  _health(view, isOpen) {
+    if (!view) return "";
+    const tone = {healthy:"good", warning:"warning", problem:"bad", inventory_unavailable:"bad"}[view.state] ?? "idle";
+    const counts = view.counts ?? {};
+    const labels = {healthy:"good", warning:"warning", problem:"bad", unverified:"idle", disabled:"idle"};
+    const active = Array.isArray(view.active) ? view.active.map((item) => this._incident(item)).join("") : "";
+    const recent = Array.isArray(view.recent) ? view.recent.map((item) => this._incident(item)).join("") : "";
+    return `<section class="section panel"><div class="health-head"><h3>${this._t("health_title")}</h3>
+      <span class="tag ${tone}">${this._t(`health_${view.state}`)}</span></div>
+      <div class="health-counts">${Object.entries(labels).map(([key, color]) => `<span class="${color}"><strong>${this._number(counts[key])}</strong> ${this._t(`health_count_${key}`)}</span>`).join("")}</div>
+      <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}</div>
+      ${active || `<div class="hint">${this._t("health_no_incidents")}</div>`}
+      ${recent ? `<details class="health-recent"${isOpen ? " open" : ""}><summary>${this._t("health_recent")}</summary>${recent}</details>` : ""}
+      ${active || recent ? `<div class="hint">${this._t("health_duration_note")}</div>` : ""}</section>`;
+  }
   _render() {
     if (!this._hass) return;
     const all = this._config.entity ? [] : candidates(this._hass);
     const entity = this._config.entity ? this._hass.states?.[this._config.entity] : (all.length === 1 ? all[0] : null);
     const attributes = entity?.attributes;
     const view = attributes?.overview;
+    const instance = attributes?.nginx_proxy_insight_instance;
+    const healthEntity = instance ? Object.values(this._hass.states ?? {}).find(
+      (state) => state.attributes?.nginx_proxy_insight_health === instance
+    ) : null;
+    const health = healthEntity?.attributes?.health;
     const metadata = JSON.stringify([this._config, language(this._hass), locale(this._hass),
       this._hass.config?.time_zone, all.map((item) => item.entity_id)]);
-    if (entity === this._previousEntity && metadata === this._previousMetadata) return;
+    if (entity === this._previousEntity && healthEntity === this._previousHealth && metadata === this._previousMetadata) return;
+    this._previousHealth = healthEntity;
     this._previousEntity = entity;
     this._previousMetadata = metadata;
     const signature = JSON.stringify([metadata, entity?.entity_id, entity?.state, attributes?.instance_name,
-      attributes?.nginx_proxy_insight_dashboard, view]);
+      attributes?.nginx_proxy_insight_dashboard, view, health]);
     if (signature === this._signature) return;
     this._signature = signature;
     // Capture the browser's native disclosure state before replacing any markup.
     // Key by instance as NPM resource IDs can overlap across instances.
     this._rememberOpenHosts();
+    const recent = this._content.querySelector?.("details.health-recent");
+    if (recent && this._renderedEntity) this._openHealth.set(this._renderedEntity, recent.open);
     const focused = this.shadowRoot.activeElement;
     const focusedId = focused?.matches("summary.host-summary")
       ? focused.parentElement.dataset.hostId : null;
@@ -307,8 +352,9 @@ class NginxProxyInsightCard extends HTMLElement {
     } else if (view.schema_version !== 1) {
       error = "unsupported_schema";
     }
+    const healthPanel = this._health(health, this._openHealth.get(this._renderedEntity));
     if (error) {
-      this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>`;
+      this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>` + (error === "inventory_unavailable" ? healthPanel : "");
       return;
     }
     const counts = view.counts ?? {};
@@ -328,6 +374,7 @@ class NginxProxyInsightCard extends HTMLElement {
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
     this._content.innerHTML = header(api) + `<div class="grid">${tiles}</div>
       <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div>
+      ${healthPanel}
       ${this._config.show_hosts !== false ? `<section class="section"><h3>${this._t("proxy_hosts")}</h3>${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
       ${this._config.show_certificates !== false ? `<section class="section"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
     if (restoreFocus && focusedId !== null) {

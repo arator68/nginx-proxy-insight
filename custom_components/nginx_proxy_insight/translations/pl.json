@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Ostatnia zaobserwowana awaria HTTP"
+      },
+      "network_health": {
+        "name": "Przegląd stanu",
+        "state": {
+          "healthy": "Prawidłowy",
+          "warning": "Ostrzeżenie",
+          "problem": "Awaria",
+          "unverified": "Niepełna weryfikacja",
+          "monitoring_disabled": "Kontrole wyłączone",
+          "no_checks": "Brak aktywnych hostów",
+          "inventory_unavailable": "Inwentarz niedostępny"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Aktywne kontrole są wykonywane z Home Assistant. Włączaj je tylko dla zaufanych miejsc docelowych, którymi zarządzasz.",
         "data": {
           "active_probes": "Aktywne kontrole dostępności",
-          "probe_interval": "Interwał kontroli"
+          "probe_interval": "Interwał kontroli",
+          "slow_response_ms": "Próg ostrzegania o wolnych odpowiedziach HTTP"
         },
         "data_description": {
           "active_probes": "Żądanie HTTP HEAD do domeny głównej i połączenie TCP z portem docelowym. Bez uwierzytelniania i przekierowań. Certyfikaty HTTPS są weryfikowane.",
-          "probe_interval": "Sekundy między kontrolami (30–3600)."
+          "probe_interval": "Sekundy między kontrolami (30–3600).",
+          "slow_response_ms": "Osiągalne odpowiedzi HTTP powyżej progu generują ostrzeżenie. 0 wyłącza ostrzeżenia o opóźnieniu."
         }
       }
     }

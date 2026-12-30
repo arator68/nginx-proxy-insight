@@ -10,7 +10,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL, DOMAIN
 from .history_store import ProbeHistory
-from .probe import ROUND_TIMEOUT, HostObservation, ProbeRunner
+from .probe import (
+    ROUND_TIMEOUT,
+    HostObservation,
+    ProbeRunner,
+    ProbeTarget,
+    current_observation,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +38,8 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
         self.inventory = inventory
         self.history = ProbeHistory(inventory.hass, entry.entry_id)
         self._inventory_epoch = 0
+        self.sample_generation = 0
+        self._targets = self._current_targets()
         self.max_history_gap = (
             entry.options.get(CONF_PROBE_INTERVAL, DEFAULT_PROBE_INTERVAL)
             + ROUND_TIMEOUT
@@ -46,6 +54,13 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             )
         )
 
+    def _current_targets(self) -> dict[int, ProbeTarget]:
+        return {
+            host.id: target
+            for host in self.inventory.data.hosts.values()
+            if (target := ProbeTarget.from_host(host)) is not None
+        }
+
     @callback
     def _inventory_changed(self) -> None:
         if not self.inventory.last_update_success:
@@ -54,7 +69,22 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
             if self.data:
                 self.async_set_updated_data({})
         else:
-            self.history.inventory_changed(self.inventory.data.hosts)
+            hosts = self.inventory.data.hosts
+            self.history.inventory_changed(hosts)
+            targets = self._current_targets()
+            if targets != self._targets:
+                self._inventory_epoch += 1
+                self._targets = targets
+                # Discard invalidated results permanently. A later re-enable
+                # or reverted destination must get a fresh probe.
+                if self.data and self.last_update_success:
+                    valid = {
+                        key: observation
+                        for key, observation in self.data.items()
+                        if current_observation(hosts.get(key), self.data) is not None
+                    }
+                    if valid != self.data:
+                        self.async_set_updated_data(valid)
 
     async def _async_update_data(self) -> dict[int, HostObservation]:
         if not self.inventory.last_update_success:
@@ -72,4 +102,5 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
         self.history.record(
             self.inventory.data.hosts, observations, self.max_history_gap
         )
+        self.sample_generation += 1
         return observations

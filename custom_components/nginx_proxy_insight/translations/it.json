@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Ultima interruzione HTTP osservata"
+      },
+      "network_health": {
+        "name": "Panoramica dello stato",
+        "state": {
+          "healthy": "Regolare",
+          "warning": "Avviso",
+          "problem": "Problema",
+          "unverified": "Verifica incompleta",
+          "monitoring_disabled": "Verifiche disattivate",
+          "no_checks": "Nessun host attivo",
+          "inventory_unavailable": "Inventario non disponibile"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "I controlli attivi vengono eseguiti da Home Assistant. Abilitali solo per destinazioni attendibili che gestisci.",
         "data": {
           "active_probes": "Controlli attivi della raggiungibilità",
-          "probe_interval": "Intervallo di controllo"
+          "probe_interval": "Intervallo di controllo",
+          "slow_response_ms": "Soglia di avviso per risposte HTTP lente"
         },
         "data_description": {
           "active_probes": "Richiesta HTTP HEAD al dominio principale e connessione TCP alla porta di destinazione. Nessuna autenticazione o reindirizzamento. I certificati HTTPS vengono verificati.",
-          "probe_interval": "Secondi tra i controlli (30–3600)."
+          "probe_interval": "Secondi tra i controlli (30–3600).",
+          "slow_response_ms": "Le risposte HTTP raggiungibili oltre questa soglia generano un avviso. Impostare 0 per disattivare gli avvisi di latenza."
         }
       }
     }

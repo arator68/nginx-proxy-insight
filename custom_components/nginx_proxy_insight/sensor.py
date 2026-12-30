@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import StateType
 
 from .coordinator import NpmConfigEntry, Snapshot
 from .entity import NpmEntity, track_resources
+from .health_sensor import NpmHealthSensor
 from .history_sensor import HISTORY_SENSORS, NpmHistorySensor
 from .models import Certificate, ProxyHost
 from .overview import enabled_count, nginx_count, probe_counts
@@ -240,7 +241,7 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: NpmConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up current and subsequently discovered sensors."""
-    async_add_entities([NpmOverviewSensor(entry)])
+    async_add_entities([NpmOverviewSensor(entry), NpmHealthSensor(entry)])
     descriptions = INSTANCE_SENSORS
     if entry.runtime_data.monitor_certificates:
         descriptions = (*descriptions, CERTIFICATE_COUNT)

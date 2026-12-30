@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Dernière panne HTTP observée"
+      },
+      "network_health": {
+        "name": "État de santé",
+        "state": {
+          "healthy": "Normal",
+          "warning": "Avertissement",
+          "problem": "Incident",
+          "unverified": "Vérification incomplète",
+          "monitoring_disabled": "Vérifications désactivées",
+          "no_checks": "Aucun hôte actif",
+          "inventory_unavailable": "Inventaire indisponible"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Les contrôles actifs sont exécutés depuis Home Assistant. Activez-les uniquement pour les destinations de confiance que vous gérez.",
         "data": {
           "active_probes": "Contrôles actifs de l’accessibilité",
-          "probe_interval": "Intervalle de contrôle"
+          "probe_interval": "Intervalle de contrôle",
+          "slow_response_ms": "Seuil d’avertissement des réponses HTTP lentes"
         },
         "data_description": {
           "active_probes": "Requête HTTP HEAD vers le domaine principal et connexion TCP au port de destination. Sans authentification ni redirection. Les certificats HTTPS sont vérifiés.",
-          "probe_interval": "Secondes entre les contrôles (30–3600)."
+          "probe_interval": "Secondes entre les contrôles (30–3600).",
+          "slow_response_ms": "Les réponses HTTP accessibles dépassant ce seuil déclenchent un avertissement. 0 désactive les avertissements de latence."
         }
       }
     }

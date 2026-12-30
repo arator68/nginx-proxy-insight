@@ -48,6 +48,7 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
         return {
             **(super().capability_attributes or {}),
             "nginx_proxy_insight_dashboard": True,
+            "nginx_proxy_insight_instance": self._entry.entry_id,
         }
 
     @property

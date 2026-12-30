@@ -8,6 +8,7 @@ from .cleanup import track_cleanup
 from .const import CONF_ACTIVE_PROBES, DOMAIN, PLATFORMS
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
+from .health_store import HealthTracker, health_store
 from .history_store import history_store
 from .probe_coordinator import ProbeCoordinator
 
@@ -35,6 +36,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         coordinator.probes = ProbeCoordinator(coordinator, entry)
         await coordinator.probes.history.async_load()
         await coordinator.probes.async_refresh()
+    coordinator.health_tracker = HealthTracker(coordinator, entry)
+    await coordinator.health_tracker.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     track_device_metadata(entry)
     track_cleanup(entry)
@@ -46,12 +49,15 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded and entry.runtime_data.probes is not None:
         await entry.runtime_data.probes.history.async_flush()
+    if unloaded:
+        await entry.runtime_data.health_tracker.async_flush()
     return unloaded
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None:
     """Remove only this instance's history; preserve the shared card."""
     await history_store(hass, entry.entry_id).async_remove()
+    await health_store(hass, entry.entry_id).async_remove()
     if not any(
         item.entry_id != entry.entry_id
         for item in hass.config_entries.async_entries(DOMAIN)

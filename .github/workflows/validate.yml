@@ -70,6 +70,7 @@ jobs:
           python -m unittest discover -s tests -p 'test_models.py' -v
           python -m unittest discover -s tests -p 'test_probe.py' -v
           python -m unittest discover -s tests -p 'test_history.py' -v
+          python -m unittest discover -s tests -p 'test_health.py' -v
       - name: Release package regression tests
         run: python -m unittest discover -s tests -p 'test_release.py' -v
       - name: JavaScript syntax checks (when present)
