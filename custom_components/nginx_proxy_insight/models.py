@@ -1,0 +1,204 @@
+"""Validated, explicitly allowlisted Nginx Proxy Manager API data."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+
+class InvalidResponse(Exception):
+    """The API returned data that cannot safely be interpreted."""
+
+
+def object_value(value: object) -> dict:
+    """Return a JSON object or reject the response without logging its content."""
+    if not isinstance(value, dict):
+        raise InvalidResponse("Expected an object")
+    return value
+
+
+def integer(value: object, minimum: int, maximum: int | None = None) -> int:
+    """Require an actual integer, not a coerced string or boolean."""
+    if (
+        type(value) is not int
+        or value < minimum
+        or (maximum is not None and value > maximum)
+    ):
+        raise InvalidResponse("Invalid integer field")
+    return value
+
+
+def string(value: object) -> str:
+    """Require a string."""
+    if not isinstance(value, str) or not value:
+        raise InvalidResponse("Invalid string field")
+    return value
+
+
+def optional_string(value: object) -> str | None:
+    """Preserve missing data as unknown."""
+    return None if value is None else string(value)
+
+
+def optional_integer(
+    value: object, minimum: int, maximum: int | None = None
+) -> int | None:
+    """Preserve missing numeric data as unknown."""
+    return None if value is None else integer(value, minimum, maximum)
+
+
+def optional_boolean(value: object) -> bool | None:
+    """Accept booleans and exact database boolean representations."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return value
+    if type(value) is int and value in (0, 1):
+        return bool(value)
+    raise InvalidResponse("Invalid boolean field")
+
+
+def domains(value: object) -> tuple[str, ...] | None:
+    """Keep the original domain list without inventing a host name."""
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise InvalidResponse("Invalid domain list")
+    return tuple(string(item) for item in value)
+
+
+def timestamp(value: object) -> datetime:
+    """Parse an API ISO timestamp with an explicit time zone."""
+    if not isinstance(value, str):
+        raise InvalidResponse("Invalid timestamp")
+    try:
+        result = datetime.fromisoformat(value)
+    except ValueError:
+        raise InvalidResponse("Invalid timestamp") from None
+    if result.tzinfo is None or result.utcoffset() is None:
+        raise InvalidResponse("Timestamp has no time zone")
+    return result
+
+
+@dataclass(frozen=True, slots=True)
+class Health:
+    """Public NPM API health; not a proxy or upstream connectivity check."""
+
+    status: str
+    setup: bool | None
+    version: str | None
+
+    @classmethod
+    def from_json(cls, value: object) -> "Health":
+        data = object_value(value)
+        version = None
+        if data.get("version") is not None:
+            components = object_value(data["version"])
+            version = ".".join(
+                str(integer(components.get(key), 0))
+                for key in ("major", "minor", "revision")
+            )
+        return cls(
+            status=string(data.get("status")),
+            setup=optional_boolean(data.get("setup")),
+            version=version,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProxyHost:
+    """Configured proxy host; nginx_online is reported by NPM only."""
+
+    id: int
+    domain_names: tuple[str, ...] | None
+    forward_host: str | None
+    forward_port: int | None
+    forward_scheme: str | None
+    enabled: bool | None
+    nginx_online: bool | None
+    certificate_id: int | None
+
+    @classmethod
+    def from_json(cls, value: object) -> "ProxyHost":
+        data = object_value(value)
+        meta = data.get("meta")
+        if meta is not None:
+            meta = object_value(meta)
+        scheme = optional_string(data.get("forward_scheme"))
+        if scheme is not None and scheme not in ("http", "https"):
+            raise InvalidResponse("Invalid forward scheme")
+        return cls(
+            id=integer(data.get("id"), 1),
+            domain_names=domains(data.get("domain_names")),
+            forward_host=optional_string(data.get("forward_host")),
+            forward_port=optional_integer(data.get("forward_port"), 1, 65535),
+            forward_scheme=scheme,
+            enabled=optional_boolean(data.get("enabled")),
+            nginx_online=optional_boolean(
+                meta.get("nginx_online") if meta is not None else None
+            ),
+            certificate_id=optional_integer(data.get("certificate_id"), 0),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Certificate:
+    """Public certificate metadata only; never raw meta, key or credentials."""
+
+    id: int
+    nice_name: str | None
+    domain_names: tuple[str, ...] | None
+    provider: str | None
+    expires_on: datetime | None
+
+    @classmethod
+    def from_json(cls, value: object) -> "Certificate":
+        data = object_value(value)
+        expiry = data.get("expires_on")
+        return cls(
+            id=integer(data.get("id"), 1),
+            nice_name=optional_string(data.get("nice_name")),
+            domain_names=domains(data.get("domain_names")),
+            provider=optional_string(data.get("provider")),
+            expires_on=timestamp(expiry) if expiry is not None else None,
+        )
+
+
+def parse_inventory[Record: (ProxyHost, Certificate)](
+    payload: object, model: type[Record]
+) -> tuple[Record, ...]:
+    """Accept a valid list atomically; reject duplicate resource identifiers."""
+    if not isinstance(payload, list):
+        raise InvalidResponse("Expected an inventory list")
+    records = tuple(model.from_json(item) for item in payload)
+    ids = {record.id for record in records}
+    if len(ids) != len(records):
+        raise InvalidResponse("Duplicate inventory identifier")
+    return records
+
+
+def resource_identity(entry_id: str, resource_kind: str, resource_id: int) -> str:
+    """Scope immutable NPM IDs to the Home Assistant config entry and resource."""
+    if not entry_id or resource_kind not in ("proxy_host", "certificate"):
+        raise ValueError("Invalid resource identity")
+    return f"{entry_id}:{resource_kind}:{integer(resource_id, 1)}"
+
+
+@dataclass(frozen=True, slots=True)
+class AccountScope:
+    """Positive evidence of the account's inventory visibility, never credentials."""
+
+    user_id: int
+    all_proxy_hosts: bool
+    all_certificates: bool
+
+    @classmethod
+    def from_json(cls, value: object) -> "AccountScope":
+        data = object_value(value)
+        permissions = object_value(data.get("permissions"))
+        all_visible = permissions.get("visibility") == "all"
+        return cls(
+            user_id=integer(data.get("id"), 1),
+            all_proxy_hosts=all_visible
+            and permissions.get("proxy_hosts") in ("view", "manage"),
+            all_certificates=all_visible
+            and permissions.get("certificates") in ("view", "manage"),
+        )

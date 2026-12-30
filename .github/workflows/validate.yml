@@ -1,0 +1,162 @@
+name: Validate
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_prerelease:
+        description: "Publish the exact manifest development version after validation (explicit opt-in)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Python and Home Assistant validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install development requirements and Home Assistant constraints
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install -r requirements-dev.txt
+          constraints="$(python -c 'from pathlib import Path; import homeassistant; print(Path(homeassistant.__file__).parent / "package_constraints.txt")')"
+          python -m pip install -c "$constraints" -r requirements-dev.txt
+      - name: Compile
+        run: python -m compileall -q custom_components tests
+      - name: Formatting
+        run: python -m black --check custom_components tests
+      - name: Lint
+        run: python -m ruff check custom_components tests
+      - name: Security checks
+        run: python -m bandit -r custom_components
+      - name: Unit and mock HTTP tests
+        run: |
+          python -m unittest discover -s tests -p 'test_api.py' -v
+          python -m unittest discover -s tests -p 'test_models.py' -v
+      - name: Native Home Assistant tests
+        run: python -m pytest -q tests/test_ha_integration.py tests/test_translations.py
+      - name: Validate with hassfest
+        uses: home-assistant/actions/hassfest@master
+      - name: Build development test package
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path("custom_components/nginx_proxy_insight")
+          Path("dist").mkdir(exist_ok=True)
+          with ZipFile("dist/nginx_proxy_insight.zip", "w", ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file() and "__pycache__" not in path.parts:
+                      archive.write(path, path.relative_to(root))
+          PY
+      - name: Upload validated development test package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nginx-proxy-insight-development-test
+          path: dist/nginx_proxy_insight.zip
+          if-no-files-found: error
+          retention-days: 30
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS structure validation
+        uses: hacs/action@main
+        with:
+          category: integration
+          # Until the brand assets and repository metadata are prepared on main.
+          ignore: brands topics license
+
+  prerelease:
+    name: Publish explicitly requested development pre-release
+    needs: [checks, hacs]
+    if: >-
+      ${{ github.repository == 'arator68/nginx-proxy-insight' &&
+          (github.ref == 'refs/heads/develop' ||
+           startsWith(github.ref, 'refs/heads/feature/') ||
+           startsWith(github.ref, 'refs/heads/fix/')) &&
+          ((github.event_name == 'push' &&
+            contains(github.event.head_commit.message, '[publish-dev]')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.publish_prerelease)) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download package from this successful validation
+        uses: actions/download-artifact@v8
+        with:
+          name: nginx-proxy-insight-development-test
+          path: dist
+
+      - name: Read and verify exact packaged development version
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python - <<'PY'
+          import json
+          import re
+          from zipfile import ZipFile
+          with ZipFile("dist/nginx_proxy_insight.zip") as archive:
+              if archive.testzip() is not None:
+                  raise SystemExit("Corrupt development archive")
+              if "__init__.py" not in archive.namelist():
+                  raise SystemExit("Integration package must have a flat root")
+              manifest = json.loads(archive.read("manifest.json"))
+          if manifest.get("domain") != "nginx_proxy_insight":
+              raise SystemExit("Wrong integration domain")
+          version = manifest.get("version", "")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+", version):
+              raise SystemExit("Only explicit development versions can be published")
+          print(version)
+          PY
+          )"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Publish immutable pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)"
+          if [[ "$current" != "$GITHUB_SHA" ]]; then
+            echo "Branch has moved; refusing to publish an outdated build."
+            exit 1
+          fi
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; choose a new development version."
+            exit 1
+          fi
+          # Never move an existing tag. A retry may reuse a tag only if
+          # it was created at this exact validated commit.
+          if tagged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$VERSION" --jq .object.sha 2>/dev/null)"; then
+            test "$tagged" = "$GITHUB_SHA"
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f "ref=refs/tags/$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
+          fi
+          notes="$(mktemp)"
+          printf 'Development pre-release, for testing only. Not a stable release.\n\nValidated commit: %s\n\nValidation: %s/%s/actions/runs/%s\n\nAdd the repository to Home Assistant Marketplace from its GitHub link and select this pre-release. Restart Home Assistant if requested. Use a test instance and a dedicated NPM read-only account. Actual NPM deployment testing is pending.\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > "$notes"
+          gh release create "$VERSION" dist/nginx_proxy_insight.zip \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --latest=false \
+            --title "Nginx Proxy Insight $VERSION (development test)" --notes-file "$notes"

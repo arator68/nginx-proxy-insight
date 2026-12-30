@@ -1,0 +1,126 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nginx Proxy Insight einrichten",
+        "description": "Mit einem NPM-Konto mit Leserechten verbinden. Die Integration ändert keine Proxy-Konfiguration.",
+        "data": {
+          "url": "NPM-Server-URL",
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort",
+          "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
+          "monitor_certificates": "SSL-Zertifikate überwachen",
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+        },
+        "data_description": {
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
+          "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
+          "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+        }
+      },
+      "reauth_confirm": {
+        "title": "NPM erneut authentifizieren",
+        "description": "Aktuelle Zugangsdaten für dieselbe NPM-Instanz eingeben.",
+        "data": {
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "NPM neu konfigurieren",
+        "description": "Konto oder Zertifikatsüberwachung ändern. Für einen anderen Server eine neue Integration hinzufügen.",
+        "data": {
+          "url": "NPM-Server-URL",
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort",
+          "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
+          "monitor_certificates": "SSL-Zertifikate überwachen",
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+        },
+        "data_description": {
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
+          "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
+          "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Ungültige Serveradresse. HTTPS oder ausdrücklich erlaubtes HTTP verwenden.",
+      "invalid_auth": "Ungültige Zugangsdaten.",
+      "insufficient_permissions": "Die benötigten Leseberechtigungen fehlen.",
+      "cannot_connect": "NPM ist nicht erreichbar. Adresse und TLS-Zertifikat prüfen.",
+      "invalid_response": "Unerwartete API-Antwort oder NPM ist noch nicht bereit.",
+      "two_factor_required": "Dieser Account erfordert Zwei-Faktor-Authentifizierung. Der interaktive Anmeldevorgang wird noch nicht unterstützt.",
+      "different_server": "Eine andere Serveradresse als neue Integration hinzufügen, damit Geräteidentitäten erhalten bleiben."
+    },
+    "abort": {
+      "already_configured": "Diese NPM-Instanz ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Authentifizierung erfolgreich.",
+      "reconfigure_successful": "Konfiguration aktualisiert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "API-Status",
+        "state": {
+          "ok": "OK",
+          "other": "Sonstiger Status"
+        }
+      },
+      "version": {
+        "name": "Version"
+      },
+      "proxy_host_count": {
+        "name": "Sichtbare Proxy-Hosts"
+      },
+      "enabled_host_count": {
+        "name": "Aktivierte Proxy-Hosts"
+      },
+      "disabled_host_count": {
+        "name": "Deaktivierte Proxy-Hosts"
+      },
+      "nginx_online_count": {
+        "name": "Laut NPM online gemeldete Proxy-Hosts"
+      },
+      "certificate_count": {
+        "name": "Sichtbare SSL-Zertifikate"
+      },
+      "primary_domain": {
+        "name": "Hauptdomain"
+      },
+      "forward_host": {
+        "name": "Zielserver"
+      },
+      "forward_port": {
+        "name": "Zielport"
+      },
+      "forward_scheme": {
+        "name": "Weiterleitungsprotokoll",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Zertifikat-ID"
+      },
+      "provider": {
+        "name": "Zertifikatanbieter"
+      },
+      "expires_on": {
+        "name": "Zertifikatsablauf"
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Aktiviert"
+      },
+      "nginx_online": {
+        "name": "NPM-Nginx-Konfigurationsstatus"
+      }
+    }
+  }
+}

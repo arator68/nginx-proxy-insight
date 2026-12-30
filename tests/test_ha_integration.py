@@ -1,0 +1,468 @@
+"""Exercise native Home Assistant setup, registry, polling and config flow."""
+
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import (
+    CONF_PASSWORD,
+    CONF_URL,
+    CONF_USERNAME,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.nginx_proxy_insight.api import (
+    AuthenticationFailed,
+    ConnectionFailed,
+    PermissionDenied,
+    TwoFactorRequired,
+)
+from custom_components.nginx_proxy_insight.const import (
+    CONF_ALLOW_HTTP,
+    CONF_AUTO_CLEANUP,
+    CONF_CERTIFICATES,
+    DOMAIN,
+)
+from custom_components.nginx_proxy_insight.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+from custom_components.nginx_proxy_insight.models import (
+    AccountScope,
+    Certificate,
+    Health,
+    InvalidResponse,
+    ProxyHost,
+)
+
+DATA = {
+    CONF_URL: "https://npm.example.test:81",
+    CONF_USERNAME: "reader@example.test",
+    CONF_PASSWORD: "synthetic-password",
+    CONF_ALLOW_HTTP: False,
+    CONF_CERTIFICATES: True,
+    CONF_AUTO_CLEANUP: False,
+}
+
+
+def host(resource_id=3, name="app.example.test", *, enabled=True, online=True):
+    return ProxyHost.from_json(
+        {
+            "id": resource_id,
+            "domain_names": [name],
+            "forward_host": "upstream.example.test",
+            "forward_port": 8080,
+            "forward_scheme": "http",
+            "enabled": enabled,
+            "certificate_id": 5,
+            "meta": {"nginx_online": online},
+        }
+    )
+
+
+def certificate():
+    return Certificate.from_json(
+        {
+            "id": 5,
+            "nice_name": "Example certificate",
+            "domain_names": ["app.example.test"],
+            "provider": "letsencrypt",
+            "expires_on": "2030-01-02T03:04:05.000Z",
+            "meta": {"certificate_key": "do-not-export"},
+        }
+    )
+
+
+@pytest.fixture
+def api():
+    """Return a controlled API with genuine model objects."""
+    with patch(
+        "custom_components.nginx_proxy_insight.coordinator.NpmApi",
+        autospec=True,
+    ) as api_mock:
+        instance = api_mock.return_value
+        instance.health = AsyncMock(return_value=Health("OK", True, "2.17.1"))
+        instance.proxy_hosts = AsyncMock(return_value=(host(),))
+        instance.certificates = AsyncMock(return_value=(certificate(),))
+        instance.account_scope = AsyncMock(return_value=AccountScope(1, True, True))
+        yield instance
+
+
+@pytest.fixture
+def entry(hass):
+    result = MockConfigEntry(
+        domain=DOMAIN, title="NPM test", data=DATA, unique_id=DATA[CONF_URL]
+    )
+    result.add_to_hass(hass)
+    return result
+
+
+async def setup_entry(hass, entry):
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+
+def entity_id(hass, entry, platform, suffix):
+    value = er.async_get(hass).async_get_entity_id(
+        platform, DOMAIN, f"{entry.entry_id}:{suffix}"
+    )
+    assert value is not None, suffix
+    return value
+
+
+async def refresh(hass, entry):
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+
+@pytest.mark.asyncio
+async def test_native_config_flow(hass, api):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input=DATA
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].state is ConfigEntryState.LOADED
+    assert result["result"].unique_id == DATA[CONF_URL]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "translation"),
+    (
+        (AuthenticationFailed("synthetic"), "invalid_auth"),
+        (TwoFactorRequired("synthetic"), "two_factor_required"),
+        (PermissionDenied("synthetic"), "insufficient_permissions"),
+        (ConnectionFailed("synthetic"), "cannot_connect"),
+        (InvalidResponse("synthetic"), "invalid_response"),
+    ),
+)
+async def test_config_flow_errors(hass, api, error, translation):
+    api.proxy_hosts.side_effect = error
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data=DATA
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": translation}
+
+
+@pytest.mark.asyncio
+async def test_http_requires_explicit_consent(hass, api):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "user"},
+        data={**DATA, CONF_URL: "http://npm.example.test:81"},
+    )
+    assert result["errors"] == {"base": "invalid_url"}
+    api.health.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_duplicate_origin_is_not_created(hass, entry, api):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "user"},
+        data={**DATA, CONF_URL: DATA[CONF_URL] + "/"},
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.asyncio
+async def test_entities_device_identity_and_reload(hass, entry, api):
+    await setup_entry(hass, entry)
+    count = entity_id(hass, entry, "sensor", "instance:proxy_host_count")
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    online = entity_id(hass, entry, "binary_sensor", "proxy_host:3:nginx_online")
+    port = entity_id(hass, entry, "sensor", "proxy_host:3:forward_port")
+    expiry = entity_id(hass, entry, "sensor", "certificate:5:expires_on")
+    assert hass.states.get(count).state == "1"
+    assert hass.states.get(enabled).state == "on"
+    assert hass.states.get(online).state == "on"
+    assert hass.states.get(port).state == "8080"
+    assert datetime.fromisoformat(hass.states.get(expiry).state) == datetime(
+        2030, 1, 2, 3, 4, 5, tzinfo=UTC
+    )
+
+    registry = dr.async_get(hass)
+    device = registry.async_get_device_by_identifier(
+        (DOMAIN, f"{entry.entry_id}:proxy_host:3"), entry.entry_id
+    )
+    parent = registry.async_get_device_by_identifier(
+        (DOMAIN, f"{entry.entry_id}:instance"), entry.entry_id
+    )
+    assert device.via_device_id == parent.id
+    registry.async_update_device(device.id, name_by_user="My own label")
+    api.proxy_hosts.return_value = (host(name="renamed.example.test"), host(9))
+    await refresh(hass, entry)
+    updated = registry.async_get(device.id)
+    assert updated.name == "renamed.example.test"
+    assert updated.name_by_user == "My own label"
+    assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == port
+    assert hass.states.get(count).state == "2"
+    assert (
+        hass.states.get(
+            entity_id(hass, entry, "binary_sensor", "proxy_host:9:enabled")
+        ).state
+        == "on"
+    )
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == port
+    assert dr.async_get(hass).async_get(device.id).name_by_user == "My own label"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+@pytest.mark.asyncio
+async def test_missing_and_failed_inventory_are_not_deleted(hass, entry, api):
+    await setup_entry(hass, entry)
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    count = entity_id(hass, entry, "sensor", "instance:proxy_host_count")
+    api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
+    await refresh(hass, entry)
+    assert hass.states.get(enabled).state == STATE_UNAVAILABLE
+    assert hass.states.get(count).state == STATE_UNAVAILABLE
+    assert er.async_get(hass).async_get(enabled) is not None
+
+    api.proxy_hosts.side_effect = None
+    api.proxy_hosts.return_value = ()
+    await refresh(hass, entry)
+    assert hass.states.get(count).state == "0"
+    assert hass.states.get(enabled).state == STATE_UNAVAILABLE
+    assert er.async_get(hass).async_get(enabled) is not None
+
+    api.proxy_hosts.return_value = (host(enabled=False, online=None),)
+    await refresh(hass, entry)
+    assert hass.states.get(enabled).state == "off"
+    online = entity_id(hass, entry, "binary_sensor", "proxy_host:3:nginx_online")
+    assert hass.states.get(online).state == STATE_UNKNOWN
+
+
+@pytest.mark.asyncio
+async def test_certificate_failure_is_independent(hass, entry, api):
+    await setup_entry(hass, entry)
+    count = entity_id(hass, entry, "sensor", "instance:proxy_host_count")
+    cert_count = entity_id(hass, entry, "sensor", "instance:certificate_count")
+    expiry = entity_id(hass, entry, "sensor", "certificate:5:expires_on")
+    api.certificates.side_effect = PermissionDenied("synthetic")
+    await refresh(hass, entry)
+    assert hass.states.get(count).state == "1"
+    assert hass.states.get(cert_count).state == STATE_UNAVAILABLE
+    assert hass.states.get(expiry).state == STATE_UNAVAILABLE
+    assert er.async_get(hass).async_get(expiry) is not None
+    api.certificates.side_effect = None
+    await refresh(hass, entry)
+    assert hass.states.get(cert_count).state == "1"
+
+
+@pytest.mark.asyncio
+async def test_certificate_monitoring_can_be_disabled(hass, api):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DATA, CONF_CERTIFICATES: False},
+        title="NPM test",
+        unique_id=DATA[CONF_URL],
+    )
+    entry.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    api.certificates.assert_not_awaited()
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}:instance:certificate_count"
+        )
+        is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_diagnostics_do_not_export_secrets_or_domains(hass, entry, api):
+    await setup_entry(hass, entry)
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["visible_proxy_hosts"] == 1
+    assert diagnostics["visible_certificates"] == 1
+    assert "example.test" not in repr(diagnostics)
+    assert "synthetic-password" not in repr(diagnostics)
+    assert "do-not-export" not in repr(diagnostics)
+
+
+@pytest.mark.asyncio
+async def test_opt_in_confirmed_cleanup_and_reappearance(hass, api):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DATA, CONF_AUTO_CLEANUP: True},
+        title="Cleanup test",
+        unique_id=DATA[CONF_URL],
+    )
+    entry.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    cert = entity_id(hass, entry, "sensor", "certificate:5:expires_on")
+    api.proxy_hosts.return_value = ()
+    api.certificates.return_value = ()
+    with patch("custom_components.nginx_proxy_insight.cleanup.monotonic") as clock:
+        clock.return_value = 100
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        clock.return_value = 120
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        clock.return_value = 161
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is None
+        assert er.async_get(hass).async_get(cert) is None
+        assert (
+            dr.async_get(hass).async_get_device_by_identifier(
+                (DOMAIN, f"{entry.entry_id}:proxy_host:3"), entry.entry_id
+            )
+            is None
+        )
+        api.proxy_hosts.return_value = (host(),)
+        api.certificates.return_value = (certificate(),)
+        clock.return_value = 222
+        await refresh(hass, entry)
+        assert (
+            hass.states.get(
+                entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+            ).state
+            == "on"
+        )
+
+
+@pytest.mark.asyncio
+async def test_cleanup_restricted_account_and_failure_reset_evidence(hass, api):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DATA, CONF_AUTO_CLEANUP: True},
+        title="Cleanup test",
+        unique_id=DATA[CONF_URL],
+    )
+    entry.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    api.proxy_hosts.return_value = ()
+    with patch("custom_components.nginx_proxy_insight.cleanup.monotonic") as clock:
+        clock.return_value = 100
+        await refresh(hass, entry)
+        api.account_scope.return_value = AccountScope(1, False, False)
+        clock.return_value = 161
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        api.account_scope.return_value = AccountScope(1, True, True)
+        clock.return_value = 222
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        api.proxy_hosts.side_effect = InvalidResponse("invalid")
+        clock.return_value = 283
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        api.proxy_hosts.side_effect = None
+        clock.return_value = 344
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        # A change in the before/after permission proof also resets evidence.
+        api.account_scope.side_effect = [
+            AccountScope(1, True, True),
+            AccountScope(1, False, False),
+        ]
+        clock.return_value = 405
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        api.account_scope.side_effect = None
+        clock.return_value = 466
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        clock.return_value = 527
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is None
+
+
+@pytest.mark.asyncio
+async def test_unique_ids_isolated_between_servers(hass, entry, api):
+    await setup_entry(hass, entry)
+    second = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DATA, CONF_URL: "https://other.example.test:81"},
+        title="Other instance",
+        unique_id="https://other.example.test:81",
+    )
+    second.add_to_hass(hass)
+    await setup_entry(hass, second)
+    assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") != entity_id(
+        hass, second, "sensor", "proxy_host:3:forward_port"
+    )
+
+
+@pytest.mark.asyncio
+async def test_reconfigure_and_reauthentication_preserve_entry(hass, entry, api):
+    await setup_entry(hass, entry)
+    original = entity_id(hass, entry, "sensor", "proxy_host:3:forward_port")
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={**DATA, CONF_URL: "https://other.example.test"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "different_server"}
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={**DATA, CONF_PASSWORD: "replacement-test"}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert entry.data[CONF_PASSWORD] == "replacement-test"
+    assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == original
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "reauth", "entry_id": entry.entry_id},
+        data=dict(entry.data),
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={CONF_USERNAME: "another@example.test", CONF_PASSWORD: "test-new"},
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.ABORT
+    assert entry.data[CONF_USERNAME] == "another@example.test"
+    assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == original
+
+
+@pytest.mark.asyncio
+async def test_cleanup_blocks_partial_records_and_unverified_versions(hass, api):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={**DATA, CONF_AUTO_CLEANUP: True},
+        title="Cleanup test",
+        unique_id=DATA[CONF_URL],
+    )
+    entry.add_to_hass(hass)
+    await setup_entry(hass, entry)
+    enabled = entity_id(hass, entry, "binary_sensor", "proxy_host:3:enabled")
+    with patch("custom_components.nginx_proxy_insight.cleanup.monotonic") as clock:
+        api.proxy_hosts.return_value = (ProxyHost.from_json({"id": 9}),)
+        clock.return_value = 100
+        await refresh(hass, entry)
+        clock.return_value = 161
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
+        api.proxy_hosts.return_value = ()
+        api.health.return_value = Health("OK", True, "2.18.0")
+        clock.return_value = 222
+        await refresh(hass, entry)
+        clock.return_value = 283
+        await refresh(hass, entry)
+        assert er.async_get(hass).async_get(enabled) is not None
