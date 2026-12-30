@@ -1,0 +1,286 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nginx Proxy Insight einrichten",
+        "description": "Überwache NPM mit Leserechten. Die optionale Aktivierungssteuerung benötigt Verwaltungsrechte und eine ausdrückliche Freigabe je Host.",
+        "data": {
+          "url": "NPM-Server-URL",
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort",
+          "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
+          "monitor_certificates": "SSL-Zertifikate überwachen",
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+        },
+        "data_description": {
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
+          "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
+          "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+        }
+      },
+      "reauth_confirm": {
+        "title": "NPM erneut authentifizieren",
+        "description": "Aktuelle Zugangsdaten für dieselbe NPM-Instanz eingeben.",
+        "data": {
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "NPM neu konfigurieren",
+        "description": "Konto oder Zertifikatsüberwachung ändern. Für einen anderen Server eine neue Integration hinzufügen.",
+        "data": {
+          "url": "NPM-Server-URL",
+          "username": "Benutzername (E-Mail)",
+          "password": "Passwort",
+          "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
+          "monitor_certificates": "SSL-Zertifikate überwachen",
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+        },
+        "data_description": {
+          "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
+          "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
+          "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Ungültige Serveradresse. HTTPS oder ausdrücklich erlaubtes HTTP verwenden.",
+      "invalid_auth": "Ungültige Zugangsdaten.",
+      "insufficient_permissions": "Die benötigten Leseberechtigungen fehlen.",
+      "cannot_connect": "NPM ist nicht erreichbar. Adresse und TLS-Zertifikat prüfen.",
+      "invalid_response": "Unerwartete API-Antwort oder NPM ist noch nicht bereit.",
+      "two_factor_required": "Dieser Account erfordert Zwei-Faktor-Authentifizierung. Der interaktive Anmeldevorgang wird noch nicht unterstützt.",
+      "different_server": "Eine andere Serveradresse als neue Integration hinzufügen, damit Geräteidentitäten erhalten bleiben."
+    },
+    "abort": {
+      "already_configured": "Diese NPM-Instanz ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Authentifizierung erfolgreich.",
+      "reconfigure_successful": "Konfiguration aktualisiert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "API-Status",
+        "state": {
+          "ok": "OK",
+          "other": "Sonstiger Status"
+        }
+      },
+      "version": {
+        "name": "Version"
+      },
+      "proxy_host_count": {
+        "name": "Sichtbare Proxy-Hosts"
+      },
+      "enabled_host_count": {
+        "name": "Aktivierte Proxy-Hosts"
+      },
+      "disabled_host_count": {
+        "name": "Deaktivierte Proxy-Hosts"
+      },
+      "nginx_online_count": {
+        "name": "Laut NPM online gemeldete Proxy-Hosts"
+      },
+      "certificate_count": {
+        "name": "Sichtbare SSL-Zertifikate"
+      },
+      "primary_domain": {
+        "name": "Hauptdomain"
+      },
+      "forward_host": {
+        "name": "Zielserver"
+      },
+      "forward_port": {
+        "name": "Zielport"
+      },
+      "forward_scheme": {
+        "name": "Weiterleitungsprotokoll",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Zertifikat-ID"
+      },
+      "provider": {
+        "name": "Zertifikatanbieter"
+      },
+      "expires_on": {
+        "name": "Zertifikatsablauf"
+      },
+      "proxy_http_status": {
+        "name": "HTTP-Statuscode"
+      },
+      "proxy_response_time": {
+        "name": "HTTP-Antwortzeit"
+      },
+      "proxy_reachable_count": {
+        "name": "Per HTTP erreichbare Proxy-Hosts"
+      },
+      "proxy_unreachable_count": {
+        "name": "Nicht erreichbare Proxy-Hosts oder Serverfehler"
+      },
+      "proxy_unverified_count": {
+        "name": "Nicht geprüfte Proxy-Hosts"
+      },
+      "dashboard_overview": {
+        "name": "Dashboard-Übersicht",
+        "state": {
+          "ready": "Bereit"
+        }
+      },
+      "availability_24h": {
+        "name": "HTTP-Verfügbarkeit 24 h"
+      },
+      "availability_7d": {
+        "name": "HTTP-Verfügbarkeit 7 Tage"
+      },
+      "availability_30d": {
+        "name": "HTTP-Verfügbarkeit 30 Tage"
+      },
+      "outages_24h": {
+        "name": "Beobachtete HTTP-Ausfälle 24 h"
+      },
+      "downtime_24h": {
+        "name": "Geschätzte HTTP-Ausfalldauer 24 h"
+      },
+      "last_outage": {
+        "name": "Letzter beobachteter HTTP-Ausfall"
+      },
+      "network_health": {
+        "name": "Gesundheitsübersicht",
+        "state": {
+          "healthy": "In Ordnung",
+          "warning": "Warnung",
+          "problem": "Störung",
+          "unverified": "Nicht vollständig geprüft",
+          "monitoring_disabled": "Prüfungen deaktiviert",
+          "no_checks": "Keine aktiven Hosts",
+          "inventory_unavailable": "Inventar nicht verfügbar"
+        }
+      },
+      "host_health": {
+        "name": "Host-Gesundheitsstatus",
+        "state": {
+          "healthy": "In Ordnung",
+          "warning": "Warnung",
+          "problem": "Störung",
+          "unverified": "Nicht vollständig geprüft",
+          "disabled": "In NPM deaktiviert",
+          "monitoring_disabled": "Überwachung deaktiviert",
+          "maintenance": "Wartung"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Aktiviert"
+      },
+      "nginx_online": {
+        "name": "NPM-Nginx-Konfigurationsstatus"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP erreichbar (ohne Serverfehler)"
+      },
+      "target_tcp_reachable": {
+        "name": "Zielport erreichbar"
+      },
+      "host_warning": {
+        "name": "Bestätigte Warnung"
+      },
+      "host_problem": {
+        "name": "Bestätigter Ausfall"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Wartungsmodus"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Überwachungseinstellungen",
+        "menu_options": {
+          "global_settings": "Globale Vorgaben",
+          "select_host": "Proxy-Host konfigurieren"
+        }
+      },
+      "global_settings": {
+        "title": "Erreichbarkeitsüberwachung",
+        "description": "Aktive Prüfungen erfolgen aus Sicht von Home Assistant. Aktiviere sie nur für vertrauenswürdige, von dir verwaltete Ziele.",
+        "data": {
+          "active_probes": "Aktive Erreichbarkeitsprüfung",
+          "probe_interval": "Prüfintervall",
+          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen"
+        },
+        "data_description": {
+          "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
+          "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
+          "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen.",
+          "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar."
+        }
+      },
+      "select_host": {
+        "title": "Proxy-Host auswählen",
+        "data": {
+          "host_id": "Proxy-Host"
+        }
+      },
+      "host_settings": {
+        "title": "Proxy-Host-Einstellungen",
+        "description": "Überwachungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "data": {
+          "host_monitoring": "Diesen Proxy-Host überwachen",
+          "maintenance": "Wartungsmodus",
+          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
+          "failure_count": "Aufeinanderfolgende Fehlprüfungen",
+          "maintenance_npm": "Proxy-Host während der Wartung auch in NPM deaktivieren"
+        },
+        "data_description": {
+          "host_monitoring": "Deaktiviert nur die aktiven Prüfungen und Alarme dieses Hosts. Inventar und bisherige Statistiken bleiben erhalten.",
+          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
+          "slow_response_ms": "−1 übernimmt die globale Warnschwelle, 0 deaktiviert Antwortzeitwarnungen; sonst Millisekunden.",
+          "failure_count": "0 übernimmt die globale Vorgabe, 1–10 legt die Anzahl aufeinanderfolgender Fehlprüfungen fest.",
+          "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Proxy-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
+        }
+      }
+    },
+    "abort": {
+      "no_current_hosts": "Keine aktuellen Proxy-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
+      "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut."
+    },
+    "error": {
+      "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",
+      "use_maintenance_switch": "Verwende den Wartungsschalter des Geräts, um den gekoppelten Wartungsmodus zu ändern.",
+      "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "Der Proxy-Host ist derzeit nicht verfügbar."
+    },
+    "maintenance_api": {
+      "message": "NPM hat den gewünschten Aktivierungszustand nicht bestätigt. Prüfe NPM und versuche es erneut."
+    },
+    "maintenance_conflict": {
+      "message": "Die Wiederherstellung ist nicht sicher möglich. Prüfe die Proxy-Konfiguration manuell in NPM, bevor du die Wartung beendest."
+    },
+    "maintenance_storage": {
+      "message": "Der Wartungsspeicher ist nicht verfügbar. NPM-Steuerung ist gesperrt."
+    },
+    "maintenance_unsupported": {
+      "message": "Für die gekoppelte Wartung muss NPM 2.17.1 bereit sein."
+    },
+    "maintenance_self_proxy": {
+      "message": "Dieser Proxy-Host stellt die API-Adresse der Integration bereit und darf über diesen Schalter nicht deaktiviert werden."
+    }
+  }
+}

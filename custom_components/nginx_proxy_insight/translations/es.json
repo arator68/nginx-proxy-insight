@@ -1,0 +1,286 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Nginx Proxy Insight",
+        "description": "Supervisa NPM con acceso de lectura. El control opcional requiere permisos de gestión y activación por host.",
+        "data": {
+          "url": "URL del servidor NPM",
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña",
+          "allow_http": "Permitir explícitamente HTTP sin cifrar",
+          "monitor_certificates": "Supervisar certificados SSL",
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+        },
+        "data_description": {
+          "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
+          "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
+          "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a autenticar NPM",
+        "description": "Introduce las credenciales actuales de la misma instancia de NPM.",
+        "data": {
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar NPM",
+        "description": "Cambia la cuenta o la supervisión de certificados. Añade una nueva integración para otro servidor.",
+        "data": {
+          "url": "URL del servidor NPM",
+          "username": "Nombre de usuario (correo electrónico)",
+          "password": "Contraseña",
+          "allow_http": "Permitir explícitamente HTTP sin cifrar",
+          "monitor_certificates": "Supervisar certificados SSL",
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+        },
+        "data_description": {
+          "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
+          "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
+          "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "URL del servidor no válida. Usa HTTPS o permite explícitamente HTTP.",
+      "invalid_auth": "Credenciales no válidas.",
+      "insufficient_permissions": "Faltan los permisos de lectura necesarios.",
+      "cannot_connect": "No se puede conectar a NPM. Comprueba la URL y el certificado TLS.",
+      "invalid_response": "Respuesta inesperada de la API o NPM no está listo.",
+      "two_factor_required": "Esta cuenta requiere autenticación de dos factores. El inicio de sesión interactivo aún no es compatible.",
+      "different_server": "Añade otro servidor como nueva integración para conservar la identidad de los dispositivos."
+    },
+    "abort": {
+      "already_configured": "Esta instancia de NPM ya está configurada.",
+      "reauth_successful": "Reautenticación correcta.",
+      "reconfigure_successful": "Configuración actualizada."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "Estado de la API",
+        "state": {
+          "ok": "OK",
+          "other": "Otro estado"
+        }
+      },
+      "version": {
+        "name": "Versión"
+      },
+      "proxy_host_count": {
+        "name": "Hosts proxy visibles"
+      },
+      "enabled_host_count": {
+        "name": "Hosts proxy habilitados"
+      },
+      "disabled_host_count": {
+        "name": "Hosts proxy deshabilitados"
+      },
+      "nginx_online_count": {
+        "name": "Hosts proxy notificados como en línea por NPM"
+      },
+      "certificate_count": {
+        "name": "Certificados SSL visibles"
+      },
+      "primary_domain": {
+        "name": "Dominio principal"
+      },
+      "forward_host": {
+        "name": "Host de destino"
+      },
+      "forward_port": {
+        "name": "Puerto de destino"
+      },
+      "forward_scheme": {
+        "name": "Protocolo de reenvío",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "ID del certificado"
+      },
+      "provider": {
+        "name": "Proveedor del certificado"
+      },
+      "expires_on": {
+        "name": "Caducidad del certificado"
+      },
+      "proxy_http_status": {
+        "name": "Código de estado HTTP"
+      },
+      "proxy_response_time": {
+        "name": "Tiempo de respuesta HTTP"
+      },
+      "proxy_reachable_count": {
+        "name": "Hosts proxy accesibles por HTTP"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP inaccesible o error del servidor"
+      },
+      "proxy_unverified_count": {
+        "name": "Hosts proxy sin verificar"
+      },
+      "dashboard_overview": {
+        "name": "Resumen del panel",
+        "state": {
+          "ready": "Listo"
+        }
+      },
+      "availability_24h": {
+        "name": "Disponibilidad HTTP 24 h"
+      },
+      "availability_7d": {
+        "name": "Disponibilidad HTTP 7 días"
+      },
+      "availability_30d": {
+        "name": "Disponibilidad HTTP 30 días"
+      },
+      "outages_24h": {
+        "name": "Fallos HTTP observados 24 h"
+      },
+      "downtime_24h": {
+        "name": "Tiempo de caída HTTP estimado 24 h"
+      },
+      "last_outage": {
+        "name": "Último fallo HTTP observado"
+      },
+      "network_health": {
+        "name": "Resumen de salud",
+        "state": {
+          "healthy": "Correcto",
+          "warning": "Advertencia",
+          "problem": "Incidencia",
+          "unverified": "Verificación incompleta",
+          "monitoring_disabled": "Comprobaciones desactivadas",
+          "no_checks": "Sin hosts activos",
+          "inventory_unavailable": "Inventario no disponible"
+        }
+      },
+      "host_health": {
+        "name": "Estado de salud del host",
+        "state": {
+          "healthy": "Correcto",
+          "warning": "Advertencia",
+          "problem": "Incidencia",
+          "unverified": "Verificación incompleta",
+          "disabled": "Desactivado en NPM",
+          "monitoring_disabled": "Supervisión desactivada",
+          "maintenance": "Mantenimiento"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Habilitado"
+      },
+      "nginx_online": {
+        "name": "Estado de configuración nginx de NPM"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP accesible (sin error del servidor)"
+      },
+      "target_tcp_reachable": {
+        "name": "Puerto de destino accesible"
+      },
+      "host_warning": {
+        "name": "Advertencia confirmada"
+      },
+      "host_problem": {
+        "name": "Fallo confirmado"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Modo de mantenimiento"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ajustes de supervisión",
+        "menu_options": {
+          "global_settings": "Valores globales predeterminados",
+          "select_host": "Configurar un host proxy"
+        }
+      },
+      "global_settings": {
+        "title": "Supervisión de accesibilidad",
+        "description": "Las comprobaciones activas se realizan desde Home Assistant. Actívalas solo para destinos de confianza que administres.",
+        "data": {
+          "active_probes": "Comprobaciones activas de accesibilidad",
+          "probe_interval": "Intervalo de comprobación",
+          "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas",
+          "failure_count": "Comprobaciones fallidas consecutivas"
+        },
+        "data_description": {
+          "active_probes": "Solicitud HTTP HEAD al dominio principal y conexión TCP al puerto de destino. Sin autenticación ni redirecciones. Se verifican los certificados HTTPS.",
+          "probe_interval": "Segundos entre comprobaciones (30–3600).",
+          "slow_response_ms": "Las respuestas HTTP accesibles superiores al umbral generan una advertencia. 0 desactiva los avisos de latencia.",
+          "failure_count": "Número de comprobaciones fallidas consecutivas necesarias para una alarma o advertencia (1–10). Las mediciones sin procesar siguen siendo inmediatas."
+        }
+      },
+      "select_host": {
+        "title": "Seleccionar host proxy",
+        "data": {
+          "host_id": "Host proxy"
+        }
+      },
+      "host_settings": {
+        "title": "Ajustes del host proxy",
+        "description": "Ajustes de supervisión para {host}. El control en NPM es opcional.",
+        "data": {
+          "host_monitoring": "Supervisar este host proxy",
+          "maintenance": "Modo de mantenimiento",
+          "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas",
+          "failure_count": "Comprobaciones fallidas consecutivas",
+          "maintenance_npm": "Desactivar también el proxy en NPM durante el mantenimiento"
+        },
+        "data_description": {
+          "host_monitoring": "Desactiva únicamente las comprobaciones activas y las alarmas de este host. El inventario y las estadísticas anteriores siguen disponibles.",
+          "maintenance": "Pausa comprobaciones y alarmas. Con control NPM, usa el interruptor del dispositivo.",
+          "slow_response_ms": "Usa -1 para el umbral global, 0 para desactivar las advertencias de latencia o un valor en milisegundos.",
+          "failure_count": "Usa 0 para el ajuste global o 1–10 comprobaciones fallidas consecutivas.",
+          "maintenance_npm": "Solo NPM 2.17.1 con permisos de gestión. Usa el interruptor de mantenimiento. Se restaura el estado anterior cuando es seguro."
+        }
+      }
+    },
+    "abort": {
+      "no_current_hosts": "No hay hosts proxy actuales disponibles. Vuelve a intentarlo cuando el inventario NPM esté disponible.",
+      "maintenance_busy": "Hay una acción de mantenimiento en curso. Inténtalo más tarde."
+    },
+    "error": {
+      "host_unavailable": "El host proxy seleccionado ya no está disponible.",
+      "use_maintenance_switch": "Usa el interruptor de mantenimiento del dispositivo.",
+      "maintenance_coupling_locked": "Finaliza el mantenimiento antes de cambiar el control NPM."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "El host proxy no está disponible en este momento."
+    },
+    "maintenance_api": {
+      "message": "NPM no confirmó el estado solicitado. Comprueba NPM e inténtalo de nuevo."
+    },
+    "maintenance_conflict": {
+      "message": "No se puede restaurar con seguridad. Comprueba manualmente la configuración en NPM antes de finalizar el mantenimiento."
+    },
+    "maintenance_storage": {
+      "message": "El registro de mantenimiento no está disponible. Control NPM bloqueado."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 debe estar disponible."
+    },
+    "maintenance_self_proxy": {
+      "message": "Este proxy proporciona la dirección de la API NPM de la integración y no puede desactivarse con este interruptor."
+    }
+  }
+}

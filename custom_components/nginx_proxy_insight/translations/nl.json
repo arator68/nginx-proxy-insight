@@ -1,0 +1,286 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nginx Proxy Insight instellen",
+        "description": "Bewaak NPM met leesrechten. Optionele bediening vereist beheerrechten en expliciete activering per host.",
+        "data": {
+          "url": "NPM-server-URL",
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord",
+          "allow_http": "Onversleuteld HTTP expliciet toestaan",
+          "monitor_certificates": "SSL-certificaten bewaken",
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+        },
+        "data_description": {
+          "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
+          "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
+          "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+        }
+      },
+      "reauth_confirm": {
+        "title": "NPM opnieuw verifiëren",
+        "description": "Voer de huidige inloggegevens voor dezelfde NPM-instantie in.",
+        "data": {
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "NPM opnieuw configureren",
+        "description": "Wijzig het account of de certificaatbewaking. Voeg voor een andere server een nieuwe integratie toe.",
+        "data": {
+          "url": "NPM-server-URL",
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord",
+          "allow_http": "Onversleuteld HTTP expliciet toestaan",
+          "monitor_certificates": "SSL-certificaten bewaken",
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+        },
+        "data_description": {
+          "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
+          "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
+          "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Ongeldige server-URL. Gebruik HTTPS of expliciet toegestaan HTTP.",
+      "invalid_auth": "Ongeldige inloggegevens.",
+      "insufficient_permissions": "Vereiste leesrechten ontbreken.",
+      "cannot_connect": "Kan geen verbinding maken met NPM. Controleer de URL en het TLS-certificaat.",
+      "invalid_response": "Onverwacht API-antwoord of NPM is nog niet gereed.",
+      "two_factor_required": "Dit account vereist tweefactorauthenticatie. De interactieve aanmeldprocedure wordt nog niet ondersteund.",
+      "different_server": "Voeg een andere server als nieuwe integratie toe om apparaatidentiteiten te behouden."
+    },
+    "abort": {
+      "already_configured": "Deze NPM-instantie is al geconfigureerd.",
+      "reauth_successful": "Opnieuw verifiëren geslaagd.",
+      "reconfigure_successful": "Configuratie bijgewerkt."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "API-status",
+        "state": {
+          "ok": "OK",
+          "other": "Andere status"
+        }
+      },
+      "version": {
+        "name": "Versie"
+      },
+      "proxy_host_count": {
+        "name": "Zichtbare proxyhosts"
+      },
+      "enabled_host_count": {
+        "name": "Ingeschakelde proxyhosts"
+      },
+      "disabled_host_count": {
+        "name": "Uitgeschakelde proxyhosts"
+      },
+      "nginx_online_count": {
+        "name": "Door NPM als online gemelde proxyhosts"
+      },
+      "certificate_count": {
+        "name": "Zichtbare SSL-certificaten"
+      },
+      "primary_domain": {
+        "name": "Hoofddomein"
+      },
+      "forward_host": {
+        "name": "Doelhost"
+      },
+      "forward_port": {
+        "name": "Doelpoort"
+      },
+      "forward_scheme": {
+        "name": "Doorstuurprotocol",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Certificaat-ID"
+      },
+      "provider": {
+        "name": "Certificaataanbieder"
+      },
+      "expires_on": {
+        "name": "Vervaldatum certificaat"
+      },
+      "proxy_http_status": {
+        "name": "HTTP-statuscode"
+      },
+      "proxy_response_time": {
+        "name": "HTTP-responstijd"
+      },
+      "proxy_reachable_count": {
+        "name": "Via HTTP bereikbare proxyhosts"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP onbereikbaar of serverfout"
+      },
+      "proxy_unverified_count": {
+        "name": "Niet-gecontroleerde proxyhosts"
+      },
+      "dashboard_overview": {
+        "name": "Dashboardoverzicht",
+        "state": {
+          "ready": "Gereed"
+        }
+      },
+      "availability_24h": {
+        "name": "HTTP-beschikbaarheid 24 u"
+      },
+      "availability_7d": {
+        "name": "HTTP-beschikbaarheid 7 dagen"
+      },
+      "availability_30d": {
+        "name": "HTTP-beschikbaarheid 30 dagen"
+      },
+      "outages_24h": {
+        "name": "Waargenomen HTTP-storingen 24 u"
+      },
+      "downtime_24h": {
+        "name": "Geschatte HTTP-uitvaltijd 24 u"
+      },
+      "last_outage": {
+        "name": "Laatste waargenomen HTTP-storing"
+      },
+      "network_health": {
+        "name": "Gezondheidsoverzicht",
+        "state": {
+          "healthy": "In orde",
+          "warning": "Waarschuwing",
+          "problem": "Storing",
+          "unverified": "Niet volledig gecontroleerd",
+          "monitoring_disabled": "Controles uitgeschakeld",
+          "no_checks": "Geen actieve hosts",
+          "inventory_unavailable": "Inventaris niet beschikbaar"
+        }
+      },
+      "host_health": {
+        "name": "Hoststatus",
+        "state": {
+          "healthy": "In orde",
+          "warning": "Waarschuwing",
+          "problem": "Storing",
+          "unverified": "Niet volledig gecontroleerd",
+          "disabled": "Uitgeschakeld in NPM",
+          "monitoring_disabled": "Bewaking uitgeschakeld",
+          "maintenance": "Onderhoud"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Ingeschakeld"
+      },
+      "nginx_online": {
+        "name": "NPM-nginx-configuratiestatus"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP bereikbaar (zonder serverfout)"
+      },
+      "target_tcp_reachable": {
+        "name": "Doelpoort bereikbaar"
+      },
+      "host_warning": {
+        "name": "Bevestigde waarschuwing"
+      },
+      "host_problem": {
+        "name": "Bevestigde storing"
+      }
+    },
+    "switch": {
+      "maintenance": {
+        "name": "Onderhoudsmodus"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bewakingsinstellingen",
+        "menu_options": {
+          "global_settings": "Globale standaardwaarden",
+          "select_host": "Proxyhost configureren"
+        }
+      },
+      "global_settings": {
+        "title": "Bereikbaarheidsbewaking",
+        "description": "Actieve controles worden uitgevoerd vanuit Home Assistant. Schakel dit alleen in voor vertrouwde bestemmingen die je beheert.",
+        "data": {
+          "active_probes": "Actieve bereikbaarheidscontroles",
+          "probe_interval": "Controle-interval",
+          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
+          "failure_count": "Opeenvolgende mislukte controles"
+        },
+        "data_description": {
+          "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
+          "probe_interval": "Seconden tussen controles (30–3600).",
+          "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit.",
+          "failure_count": "Aantal opeenvolgende mislukte controles voor een storing of waarschuwing (1–10). Ruwe metingen blijven direct zichtbaar."
+        }
+      },
+      "select_host": {
+        "title": "Proxyhost selecteren",
+        "data": {
+          "host_id": "Proxyhost"
+        }
+      },
+      "host_settings": {
+        "title": "Proxyhostinstellingen",
+        "description": "Bewakingsinstellingen voor {host}. NPM-bediening is optioneel.",
+        "data": {
+          "host_monitoring": "Deze proxyhost bewaken",
+          "maintenance": "Onderhoudsmodus",
+          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
+          "failure_count": "Opeenvolgende mislukte controles",
+          "maintenance_npm": "Proxyhost tijdens onderhoud ook in NPM uitschakelen"
+        },
+        "data_description": {
+          "host_monitoring": "Schakelt alleen actieve controles en alarmen voor deze host uit. Inventaris en historische statistieken blijven beschikbaar.",
+          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
+          "slow_response_ms": "Gebruik -1 voor de globale drempel, 0 om latentiewaarschuwingen uit te schakelen, of een waarde in milliseconden.",
+          "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles.",
+          "maintenance_npm": "Alleen NPM 2.17.1 met beheerrechten. Gebruik de onderhoudsschakelaar. De vorige toestand wordt hersteld indien veilig."
+        }
+      }
+    },
+    "abort": {
+      "no_current_hosts": "Geen actuele proxyhosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is.",
+      "maintenance_busy": "Er loopt een onderhoudsactie. Probeer het daarna opnieuw."
+    },
+    "error": {
+      "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar.",
+      "use_maintenance_switch": "Gebruik de onderhoudsschakelaar van het apparaat.",
+      "maintenance_coupling_locked": "Beëindig onderhoud voordat je de NPM-koppeling wijzigt."
+    }
+  },
+  "exceptions": {
+    "host_unavailable": {
+      "message": "De proxyhost is momenteel niet beschikbaar."
+    },
+    "maintenance_api": {
+      "message": "NPM heeft de gewenste toestand niet bevestigd. Controleer NPM en probeer opnieuw."
+    },
+    "maintenance_conflict": {
+      "message": "Veilig herstel is niet bevestigd. Controleer de configuratie handmatig in NPM voordat je onderhoud beëindigt."
+    },
+    "maintenance_storage": {
+      "message": "Onderhoudslogboek niet beschikbaar. NPM-bediening geblokkeerd."
+    },
+    "maintenance_unsupported": {
+      "message": "NPM 2.17.1 moet beschikbaar zijn."
+    },
+    "maintenance_self_proxy": {
+      "message": "Deze proxyhost levert het NPM-API-adres van de integratie en kan niet via deze schakelaar worden uitgeschakeld."
+    }
+  }
+}

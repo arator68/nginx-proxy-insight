@@ -1,0 +1,334 @@
+"""Mock HTTP tests exercising real request and response behavior."""
+
+import asyncio
+import unittest
+from datetime import UTC, datetime, timedelta
+
+from aiohttp import ClientSession, web
+from aiohttp.test_utils import TestServer
+
+from custom_components.nginx_proxy_insight.api import (
+    AuthenticationFailed,
+    ConnectionFailed,
+    NpmApi,
+    PermissionDenied,
+    TwoFactorRequired,
+    UnexpectedStatus,
+    normalize_base_url,
+)
+from custom_components.nginx_proxy_insight.models import InvalidResponse
+
+
+class TestUrls(unittest.TestCase):
+    def test_https_is_default(self):
+        self.assertEqual(
+            str(normalize_base_url("https://example.test/")),
+            "https://example.test",
+        )
+
+    def test_http_requires_explicit_opt_in(self):
+        with self.assertRaises(ValueError):
+            normalize_base_url("http://example.test:81")
+        self.assertEqual(
+            str(normalize_base_url("http://example.test:81", allow_http=True)),
+            "http://example.test:81",
+        )
+
+    def test_reject_unsafe_server_origins(self):
+        for value in (
+            "ftp://example.test",
+            "https://user:secret@example.test",
+            "https://example.test/some/path",
+            "https://example.test/?q=secret",
+            "https://example.test/#other",
+            "https://example.test:65536",
+            "https://example.test:0",
+            "https://",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_base_url(value)
+
+
+class TestApi(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.calls = []
+        self.login_count = 0
+        self.login_status = 200
+        self.login_challenge = False
+        self.token_minutes = 60
+        self.host_status = 200
+        self.host_payload = [{"id": 4, "enabled": True}]
+        self.host_redirect = False
+        self.certificate_status = 200
+        self.reject_tokens = set()
+        self.reject_every_token = False
+        self.host_delay = 0
+        self.control_status = 200
+        self.control_ack = True
+        self.control_payload = {
+            "id": 4,
+            "enabled": True,
+            "created_on": "2026-01-01 10:00:00",
+            "modified_on": "2026-01-01 10:00:00",
+            "domain_names": ["host.example.test"],
+            "forward_host": "upstream.example.test",
+            "forward_port": 80,
+            "forward_scheme": "http",
+            "certificate_id": 0,
+        }
+        app = web.Application()
+        app.router.add_get("/api/", self._health)
+        app.router.add_post("/api/tokens", self._login)
+        app.router.add_get("/api/tokens", self._refresh)
+        app.router.add_get("/api/nginx/proxy-hosts", self._hosts)
+        app.router.add_get("/api/nginx/proxy-hosts/4", self._control_read)
+        app.router.add_post("/api/nginx/proxy-hosts/4/{action}", self._control_write)
+        app.router.add_get("/api/nginx/certificates", self._certificates)
+        app.router.add_get("/api/users/me", self._account_scope)
+        self.server = TestServer(app)
+        await self.server.start_server()
+        self.addAsyncCleanup(self.server.close)
+        self.session = ClientSession()
+        self.addAsyncCleanup(self.session.close)
+        self.client = self._client()
+
+    def _client(self, timeout=1):
+        return NpmApi(
+            self.session,
+            str(self.server.make_url("/")),
+            "reader@example.test",
+            "synthetic-password",
+            allow_http=True,
+            timeout=timeout,
+        )
+
+    def _record(self, request):
+        self.calls.append(
+            (request.method, request.path, request.headers.get("Authorization"))
+        )
+
+    def _token_response(self, value, minutes):
+        return web.json_response(
+            {
+                "token": value,
+                "expires": (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat(),
+            }
+        )
+
+    async def _health(self, request):
+        self._record(request)
+        return web.json_response(
+            {
+                "status": "OK",
+                "setup": True,
+                "version": {"major": 2, "minor": 17, "revision": 1},
+            }
+        )
+
+    async def _login(self, request):
+        self._record(request)
+        self.login_count += 1
+        self.assertEqual(
+            await request.json(),
+            {"identity": "reader@example.test", "secret": "synthetic-password"},
+        )
+        if self.login_status != 200:
+            return web.Response(status=self.login_status, text="sensitive body")
+        if self.login_challenge:
+            return web.json_response(
+                {"requires_2fa": True, "challenge_token": "synthetic-challenge"}
+            )
+        return self._token_response(f"token-{self.login_count}", self.token_minutes)
+
+    async def _refresh(self, request):
+        self._record(request)
+        return self._token_response("refreshed", 60)
+
+    async def _hosts(self, request):
+        self._record(request)
+        if self.host_redirect:
+            raise web.HTTPFound("/api/")
+        if self.host_delay:
+            await asyncio.sleep(self.host_delay)
+        auth = request.headers.get("Authorization")
+        if self.reject_every_token or auth in self.reject_tokens:
+            return web.Response(status=401)
+        if self.host_status != 200:
+            return web.Response(status=self.host_status, text="sensitive body")
+        return web.json_response(self.host_payload)
+
+    async def _control_read(self, request):
+        self._record(request)
+        return web.json_response(self.control_payload)
+
+    async def _control_write(self, request):
+        self._record(request)
+        self.assertEqual(await request.read(), b"")
+        if self.control_status != 200:
+            return web.Response(status=self.control_status)
+        self.control_payload["enabled"] = request.match_info["action"] == "enable"
+        return web.json_response(self.control_ack)
+
+    async def test_native_activation_endpoints_and_readback(self):
+        before = await self.client.proxy_host_control(4)
+        self.assertTrue(before.host.enabled)
+        await self.client.set_proxy_enabled(4, False)
+        after = await self.client.proxy_host_control(4)
+        self.assertFalse(after.host.enabled)
+        self.assertEqual(before.identity, after.identity)
+        await self.client.set_proxy_enabled(4, True)
+        self.assertTrue((await self.client.proxy_host_control(4)).host.enabled)
+        self.assertEqual(
+            [path for method, path, _ in self.calls if method == "POST"],
+            [
+                "/api/tokens",
+                "/api/nginx/proxy-hosts/4/disable",
+                "/api/nginx/proxy-hosts/4/enable",
+            ],
+        )
+
+    async def test_activation_rejects_ambiguous_ack_and_never_retries(self):
+        self.control_ack = {"success": True}
+        with self.assertRaises(InvalidResponse):
+            await self.client.set_proxy_enabled(4, False)
+        self.control_status = 401
+        with self.assertRaises(AuthenticationFailed):
+            await self.client.set_proxy_enabled(4, True)
+        self.control_status = 403
+        with self.assertRaises(PermissionDenied):
+            await self.client.set_proxy_enabled(4, True)
+        self.assertEqual(sum(path.endswith("/enable") for _, path, _ in self.calls), 2)
+
+    async def test_control_requires_complete_matching_identity(self):
+        self.control_payload["id"] = 5
+        with self.assertRaises(InvalidResponse):
+            await self.client.proxy_host_control(4)
+        self.control_payload["id"] = 4
+        del self.control_payload["created_on"]
+        with self.assertRaises(InvalidResponse):
+            await self.client.proxy_host_control(4)
+
+    async def _certificates(self, request):
+        self._record(request)
+        if self.certificate_status != 200:
+            return web.Response(status=self.certificate_status)
+        return web.json_response([{"id": 4, "meta": {"certificate_key": "secret"}}])
+
+    async def _account_scope(self, request):
+        self._record(request)
+        self.assertEqual(request.query.get("expand"), "permissions")
+        return web.json_response(
+            {
+                "id": 8,
+                "email": "private@example.test",
+                "permissions": {
+                    "visibility": "all",
+                    "proxy_hosts": "view",
+                    "certificates": "hidden",
+                    "meta": {"secret": "ignored"},
+                },
+            }
+        )
+
+    async def test_account_scope_uses_only_permission_flags(self):
+        scope = await self.client.account_scope()
+        self.assertEqual(scope.user_id, 8)
+        self.assertTrue(scope.all_proxy_hosts)
+        self.assertFalse(scope.all_certificates)
+        self.assertNotIn("private@example.test", repr(scope))
+        self.assertEqual(self.calls[-1], ("GET", "/api/users/me", "Bearer token-1"))
+
+    async def test_health_without_credentials(self):
+        result = await self.client.health()
+        self.assertEqual(result.status, "OK")
+        self.assertEqual(self.calls, [("GET", "/api/", None)])
+
+    async def test_login_reuse_and_read_only_methods(self):
+        hosts = await self.client.proxy_hosts()
+        certs = await self.client.certificates()
+        self.assertEqual(hosts[0].id, 4)
+        self.assertEqual(certs[0].id, 4)
+        self.assertEqual(
+            self.calls,
+            [
+                ("POST", "/api/tokens", None),
+                ("GET", "/api/nginx/proxy-hosts", "Bearer token-1"),
+                ("GET", "/api/nginx/certificates", "Bearer token-1"),
+            ],
+        )
+
+    async def test_concurrent_requests_use_single_login(self):
+        await asyncio.gather(self.client.proxy_hosts(), self.client.certificates())
+        self.assertEqual(self.login_count, 1)
+
+    async def test_near_expiry_token_is_refreshed(self):
+        self.token_minutes = 1
+        await self.client.proxy_hosts()
+        await self.client.certificates()
+        self.assertIn(("GET", "/api/tokens", "Bearer token-1"), self.calls)
+        self.assertEqual(
+            self.calls[-1], ("GET", "/api/nginx/certificates", "Bearer refreshed")
+        )
+
+    async def test_token_rejected_once_then_reauthenticated(self):
+        self.reject_tokens.add("Bearer token-1")
+        hosts = await self.client.proxy_hosts()
+        self.assertEqual(hosts[0].id, 4)
+        self.assertEqual(self.login_count, 2)
+
+    async def test_repeated_rejection_is_bounded(self):
+        self.reject_every_token = True
+        with self.assertRaises(AuthenticationFailed):
+            await self.client.proxy_hosts()
+        self.assertEqual(self.login_count, 2)
+
+    async def test_invalid_credentials_do_not_leak_body(self):
+        self.login_status = 401
+        with self.assertRaises(AuthenticationFailed) as ctx:
+            await self.client.proxy_hosts()
+        self.assertNotIn("sensitive body", str(ctx.exception))
+        self.assertEqual(self.login_count, 1)
+
+    async def test_two_factor_challenge_is_not_bypassed(self):
+        self.login_challenge = True
+        with self.assertRaises(TwoFactorRequired) as ctx:
+            await self.client.proxy_hosts()
+        self.assertNotIn("synthetic-challenge", str(ctx.exception))
+        self.assertEqual(len(self.calls), 1)
+
+    async def test_permission_denied_distinct_from_empty_inventory(self):
+        self.certificate_status = 403
+        with self.assertRaises(PermissionDenied):
+            await self.client.certificates()
+        self.assertEqual(self.login_count, 1)
+        self.host_payload = []
+        self.assertEqual(await self.client.proxy_hosts(), ())
+
+    async def test_server_failure_is_not_empty_inventory(self):
+        self.host_status = 503
+        with self.assertRaises(ConnectionFailed):
+            await self.client.proxy_hosts()
+
+    async def test_invalid_inventory_is_not_empty_inventory(self):
+        self.host_payload = {"error": "sensitive body"}
+        with self.assertRaises(InvalidResponse) as ctx:
+            await self.client.proxy_hosts()
+        self.assertNotIn("sensitive body", str(ctx.exception))
+
+    async def test_redirect_is_never_followed(self):
+        self.host_redirect = True
+        with self.assertRaises(UnexpectedStatus):
+            await self.client.proxy_hosts()
+        self.assertNotIn(("GET", "/api/", "Bearer token-1"), self.calls)
+        self.assertEqual(len(self.calls), 2)
+
+    async def test_timeout_is_not_empty_inventory(self):
+        self.host_delay = 0.1
+        with self.assertRaises(ConnectionFailed):
+            await self._client(timeout=0.01).proxy_hosts()
+
+    async def test_expired_login_token_rejected(self):
+        self.token_minutes = -1
+        with self.assertRaises(InvalidResponse):
+            await self.client.proxy_hosts()
+        self.assertEqual(len(self.calls), 1)

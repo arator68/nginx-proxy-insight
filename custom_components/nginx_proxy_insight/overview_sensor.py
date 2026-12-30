@@ -1,0 +1,68 @@
+"""Deliver backend-owned dashboard data through a permission-aware HA entity."""
+
+from homeassistant.components.sensor import (
+    SensorDeviceClass,
+    SensorEntity,
+    SensorEntityDescription,
+)
+from homeassistant.helpers.entity import EntityCategory
+
+from .coordinator import NpmConfigEntry
+from .entity import NpmEntity
+from .overview import build_overview
+
+OVERVIEW_DESCRIPTION = SensorEntityDescription(
+    key="dashboard_overview",
+    device_class=SensorDeviceClass.ENUM,
+    options=["ready"],
+    entity_category=EntityCategory.DIAGNOSTIC,
+    icon="mdi:view-dashboard-outline",
+)
+
+
+class NpmOverviewSensor(NpmEntity, SensorEntity):
+    """Update on both schedules; keep detailed payload out of recorder history."""
+
+    _unrecorded_attributes = frozenset({"overview"})
+
+    def __init__(self, entry: NpmConfigEntry) -> None:
+        self.entity_description = OVERVIEW_DESCRIPTION
+        super().__init__(entry, OVERVIEW_DESCRIPTION.key)
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        probes = self.coordinator.probes
+        if probes is not None:
+            self.async_on_remove(
+                probes.async_add_listener(self._handle_coordinator_update)
+            )
+
+    @property
+    def native_value(self) -> str:
+        """Ready means a current inventory exists, not that hosts are healthy."""
+        return "ready"
+
+    @property
+    def capability_attributes(self) -> dict:
+        """Keep the dashboard identity even when HA removes state attributes."""
+        return {
+            **(super().capability_attributes or {}),
+            "nginx_proxy_insight_dashboard": True,
+            "nginx_proxy_insight_instance": self._entry.entry_id,
+        }
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        attrs = {"instance_name": self._entry.title}
+        if not self.coordinator.last_update_success:
+            return attrs
+        probes = self.coordinator.probes
+        attrs["overview"] = build_overview(
+            self.coordinator.data,
+            probes.data if probes is not None and probes.last_update_success else None,
+            probes_enabled=probes is not None,
+            certificates_enabled=self.coordinator.monitor_certificates,
+            history_view=probes.history.view if probes is not None else None,
+            settings=self.coordinator.monitoring,
+        )
+        return attrs

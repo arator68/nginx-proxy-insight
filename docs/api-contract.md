@@ -1,0 +1,34 @@
+# API contract (NPM v2.17.1)
+
+The first foundation follows the upstream [API schema](https://github.com/NginxProxyManager/nginx-proxy-manager/tree/v2.17.1/backend/schema), not the appearance of the NPM web UI.
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /api/ | Public API status, setup flag and version |
+| POST /api/tokens | Authenticate with identity and secret |
+| GET /api/tokens | Refresh an existing bearer token |
+| GET /api/nginx/proxy-hosts | Visible configured proxy hosts (`proxy_hosts.view`) |
+| GET /api/nginx/certificates | Visible certificate metadata (`certificates.view`) |
+| GET /api/users/me?expand=permissions | Positive evidence of the current account's visibility and resource view rights (only when cleanup is enabled) |
+
+| GET /api/nginx/proxy-hosts/{id} | Fresh activation flag and creation/modification evidence for an explicitly coupled switch |
+| POST /api/nginx/proxy-hosts/{id}/disable | Native disable (only explicit opt-in maintenance switch) |
+| POST /api/nginx/proxy-hosts/{id}/enable | Native enable (only confirmed restoration via the maintenance switch) |
+
+Read permissions suffice by default. Optional control is restricted to v2.17.1 and requires proxy-host manage access. The activation endpoint must return JSON boolean true followed by a matching resource readback. Writes are never retried automatically: an error can occur after a database change. The integration stores its ownership journal before mutations; ambiguous disable outcomes never authorize automatic enable. Creation, target identity, and modification evidence guard restoration, but concurrent edits (including same-timestamp changes) cannot be ruled out by the API. Two-factor challenges are explicitly rejected until the interactive authentication flow is implemented; no bypass is provided.
+
+HTTPS with certificate verification is required by default. Local HTTP requires an explicit opt-in and does not encrypt credentials or tokens. Redirects are rejected. The caller owns the HTTP session; the client uses a timeout and serializes requests.
+
+## Data semantics
+
+- A proxy host's `enabled` is its configured state. `meta.nginx_online` is NPM-reported nginx configuration status, not proof of connectivity to the forwarded service. NPM can retain that flag after deactivation. The shared online count includes only hosts with both flags true; either false excludes the host, and an unresolved possible online host makes the count unknown. The per-host configuration-status sensor retains the raw NPM flag.
+- Missing values remain unknown. A numeric certificate ID of zero is explicitly different from an absent ID.
+- Certificates only retain ID, name, domain list, provider and expiry. Raw certificate `meta`, private keys, DNS credentials and arbitrary NPM nginx error messages are not retained in models.
+- IDs come from NPM and are scoped by the Home Assistant config entry and resource type. Domain names and forwarding addresses may change without changing identity.
+- Lists must be valid JSON arrays with well-formed resource records and unique IDs. An empty successful list and a failed request are distinct. However, a successful list is not proof of a user's visibility over all resources; ownership and permission filtering must be considered before cleanup.
+- For certificates, explicitly time-zoned timestamps are accepted; ambiguous time zones are not guessed.
+- Certificate permissions, authentication, invalid response, server errors and transport failures are distinct. Optional cleanup is enabled explicitly. On NPM v2.17.1, the account visibility and view/manage rights must match before and after the inventory; two complete successful observations from the same user must confirm absence, separated by one polling interval. Failed or restricted observations reset the evidence. Only integration-owned HA resource devices are eligible. No NPM write is performed.
+
+## Not in this phase
+
+No interactive two-factor flow or stable release. Live validation of optional NPM control is pending.

@@ -1,0 +1,99 @@
+"""Ensure config flow and every exposed state/name are translated."""
+
+import json
+import re
+from pathlib import Path
+
+from custom_components.nginx_proxy_insight.health_sensor import HEALTH_DESCRIPTION
+from custom_components.nginx_proxy_insight.history_sensor import HISTORY_SENSORS
+from custom_components.nginx_proxy_insight.host_health_entity import (
+    HOST_HEALTH_DESCRIPTION,
+)
+from custom_components.nginx_proxy_insight.overview_sensor import OVERVIEW_DESCRIPTION
+from custom_components.nginx_proxy_insight.sensor import (
+    CERTIFICATE_COUNT,
+    CERTIFICATE_SENSORS,
+    INSTANCE_SENSORS,
+    PROBE_COUNT_SENSORS,
+    PROBE_HOST_SENSORS,
+    PROXY_SENSORS,
+)
+
+ROOT = Path(__file__).parents[1] / "custom_components/nginx_proxy_insight"
+LANGUAGES = ("de", "en", "nl", "it", "fr", "pl", "es")
+
+
+def leaves(value, prefix=()):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield from leaves(child, (*prefix, key))
+    else:
+        yield prefix, value
+
+
+def test_native_translation_key_parity():
+    source = json.loads((ROOT / "strings.json").read_text())
+    assert source == json.loads((ROOT / "translations/en.json").read_text())
+    reference = dict(leaves(source))
+    assert {path.stem for path in (ROOT / "translations").glob("*.json")} == set(
+        LANGUAGES
+    )
+    for locale in LANGUAGES:
+        translated = json.loads((ROOT / "translations" / f"{locale}.json").read_text())
+        actual = dict(leaves(translated))
+        assert set(reference) == set(actual)
+        for key, value in actual.items():
+            assert isinstance(value, str) and value.strip(), (locale, key)
+            assert sorted(re.findall(r"\{(\w+)\}", value)) == sorted(
+                re.findall(r"\{(\w+)\}", reference[key])
+            ), (locale, key)
+        assert all(
+            isinstance(translation, str) and translation.strip()
+            for step in translated["config"]["step"].values()
+            for translation in step["data"].values()
+        )
+        sensors = translated["entity"]["sensor"]
+        for description in (
+            *INSTANCE_SENSORS,
+            CERTIFICATE_COUNT,
+            *PROXY_SENSORS,
+            *CERTIFICATE_SENSORS,
+            *PROBE_COUNT_SENSORS,
+            *PROBE_HOST_SENSORS,
+            *HISTORY_SENSORS,
+            OVERVIEW_DESCRIPTION,
+            HEALTH_DESCRIPTION,
+            HOST_HEALTH_DESCRIPTION,
+        ):
+            assert sensors[description.key]["name"]
+            if description.options:
+                assert set(description.options) == set(
+                    sensors[description.key]["state"]
+                )
+        assert set(translated["entity"]["switch"]) == {"maintenance"}
+        assert translated["entity"]["switch"]["maintenance"]["name"]
+        assert set(translated["entity"]["binary_sensor"]) == {
+            "enabled",
+            "nginx_online",
+            "proxy_http_reachable",
+            "target_tcp_reachable",
+            "host_warning",
+            "host_problem",
+        }
+        assert set(translated["options"]["step"]["init"]["menu_options"]) == {
+            "global_settings",
+            "select_host",
+        }
+        assert set(translated["options"]["step"]["global_settings"]["data"]) == {
+            "active_probes",
+            "probe_interval",
+            "slow_response_ms",
+            "failure_count",
+        }
+        assert set(translated["options"]["step"]["host_settings"]["data"]) == {
+            "slow_response_ms",
+            "failure_count",
+            "host_monitoring",
+            "maintenance",
+            "maintenance_npm",
+        }

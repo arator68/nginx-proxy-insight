@@ -1,0 +1,123 @@
+"""Model and identity regressions independent of a Home Assistant runtime."""
+
+import unittest
+from dataclasses import asdict
+from datetime import UTC, datetime
+
+from custom_components.nginx_proxy_insight.models import (
+    Certificate,
+    Health,
+    InvalidResponse,
+    ProxyHost,
+    parse_inventory,
+    resource_identity,
+)
+
+
+class TestModels(unittest.TestCase):
+    def test_health_preserves_version(self):
+        health = Health.from_json(
+            {
+                "status": "OK",
+                "setup": True,
+                "version": {"major": 2, "minor": 17, "revision": 1},
+            }
+        )
+        self.assertEqual(health.version, "2.17.1")
+        self.assertTrue(health.setup)
+
+    def test_missing_health_fields_are_unknown(self):
+        health = Health.from_json({"status": "OK"})
+        self.assertIsNone(health.version)
+        self.assertIsNone(health.setup)
+
+    def test_proxy_host_status_is_not_reachability(self):
+        host = ProxyHost.from_json(
+            {
+                "id": 7,
+                "domain_names": ["app.example.test"],
+                "forward_host": "upstream.example.test",
+                "forward_port": 8080,
+                "forward_scheme": "http",
+                "enabled": False,
+                "certificate_id": 0,
+                "meta": {"nginx_online": True, "nginx_err": "ignored"},
+            }
+        )
+        self.assertFalse(host.enabled)
+        self.assertTrue(host.nginx_online)
+        self.assertEqual(host.certificate_id, 0)
+        self.assertNotIn("nginx_err", asdict(host))
+        self.assertNotIn("reachable", asdict(host))
+
+    def test_missing_proxy_values_are_not_fabricated(self):
+        host = ProxyHost.from_json({"id": 1})
+        self.assertIsNone(host.enabled)
+        self.assertIsNone(host.nginx_online)
+        self.assertIsNone(host.domain_names)
+        self.assertIsNone(host.certificate_id)
+
+    def test_exact_database_boolean_values(self):
+        host = ProxyHost.from_json({"id": 1, "enabled": 0, "meta": {"nginx_online": 1}})
+        self.assertIs(host.enabled, False)
+        self.assertIs(host.nginx_online, True)
+
+    def test_invalid_proxy_fields_reject_the_record(self):
+        for fields in (
+            {"id": True},
+            {"id": 0},
+            {"id": "1"},
+            {"forward_port": 65536},
+            {"forward_port": 0},
+            {"forward_port": "80"},
+            {"enabled": "false"},
+            {"domain_names": "example.test"},
+            {"meta": []},
+            {"forward_scheme": "ftp"},
+        ):
+            with self.subTest(fields=fields), self.assertRaises(InvalidResponse):
+                ProxyHost.from_json({"id": 1, **fields})
+
+    def test_inventory_is_atomic(self):
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([{"id": 1}, {"id": "wrong"}], ProxyHost)
+        with self.assertRaises(InvalidResponse):
+            parse_inventory([{"id": 1}, {"id": 1}], ProxyHost)
+        with self.assertRaises(InvalidResponse):
+            parse_inventory({"results": []}, ProxyHost)
+        self.assertEqual(parse_inventory([], ProxyHost), ())
+
+    def test_certificate_ignores_sensitive_data(self):
+        cert = Certificate.from_json(
+            {
+                "id": 3,
+                "nice_name": "Example",
+                "domain_names": ["example.test"],
+                "provider": "letsencrypt",
+                "expires_on": "2030-01-02T03:04:05.000Z",
+                "meta": {
+                    "certificate_key": "test-key-not-real",
+                    "dns_provider_credentials": "test-credential-not-real",
+                },
+                "extra": "ignored",
+            }
+        )
+        self.assertEqual(cert.expires_on, datetime(2030, 1, 2, 3, 4, 5, tzinfo=UTC))
+        self.assertEqual(
+            set(asdict(cert)),
+            {"id", "nice_name", "domain_names", "provider", "expires_on"},
+        )
+        self.assertNotIn("test-key-not-real", repr(cert))
+
+    def test_ambiguous_certificate_expiry_is_rejected(self):
+        with self.assertRaises(InvalidResponse):
+            Certificate.from_json({"id": 1, "expires_on": "2030-01-02 03:04:05"})
+        self.assertIsNone(Certificate.from_json({"id": 1}).expires_on)
+
+    def test_identity_survives_rename_and_distinguishes_instances(self):
+        old = ProxyHost.from_json({"id": 9, "domain_names": ["old.example.test"]})
+        new = ProxyHost.from_json({"id": 9, "domain_names": ["new.example.test"]})
+        uid = resource_identity("entry-a", "proxy_host", old.id)
+        self.assertEqual(uid, resource_identity("entry-a", "proxy_host", new.id))
+        self.assertNotEqual(uid, resource_identity("entry-b", "proxy_host", new.id))
+        self.assertNotEqual(uid, resource_identity("entry-a", "certificate", new.id))

@@ -1,2 +1,269 @@
-# nginx-proxy-insight
-Home Assistant integration for monitoring Nginx Proxy Manager.
+# Nginx Proxy Insight
+
+Independent Home Assistant integration for monitoring of Nginx Proxy Manager (read-only by default).
+
+**Development test only.** No stable release or HACS listing has been published. Development packages are built by validation; explicitly requested pre-releases are published only after CI passes. Test on a non-production Home Assistant instance before relying on it.
+
+## Features
+
+- Native config flow, reauthentication and reconfiguration for the same NPM server.
+- API status/version, visible proxy host and certificate counts.
+- One device for each visible proxy host and SSL certificate, discovered automatically.
+- Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry. The NPM online count includes only enabled hosts with a positive NPM configuration status.
+- Stable HA entity and device identities scoped to the config entry and resource ID.
+- Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
+- Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
+
+NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration does not change NPM configuration.
+
+## Setup
+
+Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; installation, inventory reading, active reachability and backend failure/recovery were tested against this version. Other server versions still require testing.
+
+For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` as a custom integration repository and select the development pre-release, if available. A Marketplace catalog listing is not required. If the first repository registration does not accept a pre-release-only repository, use the manual test package until repository registration is resolved.
+
+For manual testing, extract the validated workflow artifact's `nginx_proxy_insight.zip` into `custom_components/nginx_proxy_insight`, restart HA, then add Nginx Proxy Insight under Devices & services.
+
+Enter the NPM **server origin**, not a proxy host or path. Prefer HTTPS with a trusted certificate. HTTP requires explicit opt-in because it exposes credentials and tokens in transit. Use a dedicated NPM user with proxy-host read permissions; certificate monitoring also needs certificate read permission. Two-factor authentication is not yet supported; it is not bypassed.
+
+Automatic cleanup is disabled by default; enabling it permits HA device/entity registry removal only after the documented completeness checks succeed. The integration does not delete anything on NPM itself. Disabled HA devices and unconfirmed resources are retained. A different NPM server must be configured as a new entry to preserve identity boundaries.
+
+## Development
+
+Changes go through a dedicated feature or fix branch and pull request into `develop`. The `main` branch is reserved for explicitly approved releases. Passing tests do not constitute permission to publish.
+
+See [API contract](docs/api-contract.md) and [development rules](CONTRIBUTING.md). The project uses the MIT license. The pinned development harness runs real Home Assistant Core with mocked NPM API responses plus independent mock HTTP tests.
+
+### Optional active reachability monitoring
+
+Open the integration's options (Configure → Global defaults) to enable active checks and set their
+interval (30–3600 seconds, default 60). They are off by default, including for
+existing entries. Enable only for trusted NPM instances and destinations that
+you manage; checks originate from the Home Assistant network.
+
+- The primary configured domain is checked using an unauthenticated HEAD request
+  to its root, HTTPS when a certificate ID is assigned and HTTP otherwise.
+  Redirects are not followed, TLS certificates are verified, and response bodies
+  are not read. A 2xx, 3xx or 4xx response indicates HTTP connectivity without a
+  server error (including access-denied or method-not-allowed responses); a 5xx
+  response, DNS/connection/TLS error or timeout does not. This does not prove a
+  particular application or redirect destination is healthy.
+- A separate TCP connection to the configured forwarding host and port tests
+  reachability from HA, not from the NPM container. Docker-only names, firewall
+  rules or different network routes can therefore produce different results.
+  No application data is sent to the target.
+- Each host has HTTP connectivity, target TCP connectivity, HTTP status code
+  and response time to headers. Disabled hosts, missing/malformed destinations,
+  and checks that have not completed have unknown values rather than fabricated
+  zeros. Central counts distinguish reachable, failed, and unverified hosts.
+- Checks run independently of the 60-second API update schedule, with up to
+  four hosts concurrently, five-second connection/request timeouts and a
+  20-second round budget. Large inventories rotate priority across rounds.
+  Results are not used to modify NPM, infer inventory completeness or delete
+  devices. Config changes invalidate earlier observations of changed targets.
+
+### Nginx Proxy Insight dashboard card
+
+The integration registers its read-only Lovelace card resource automatically in
+storage-managed dashboards. If your resources are managed manually (YAML), add
+`/nginx_proxy_insight/nginx-proxy-insight-card.js` as a JavaScript module.
+After updating, reload the browser frontend if needed. Add **Nginx Proxy Insight**
+in the dashboard card picker, or use:
+
+```yaml
+type: custom:nginx-proxy-insight-card
+appearance: home_assistant
+show_header: true
+show_summary: true
+show_health: true
+show_incidents: true
+show_hosts: true
+show_certificates: true
+```
+
+With a single instance the card selects the dashboard overview sensor
+automatically. For multiple instances, select the desired sensor in the visual
+editor or set `entity` to its actual entity ID. Optional `title` and `appearance` customize presentation. Under **Visible
+sections** in the visual editor, the header (title/API status/version),
+summary counters, health summary, incidents and their history, proxy hosts,
+and SSL certificates can be independently switched on or off. All six
+sections default to on, preserving existing card configurations. You can
+place several cards for the same NPM instance on a dashboard, each with its
+own section selection, title, appearance and expanded details. For example,
+use a dedicated proxy host list:
+
+```yaml
+type: custom:nginx-proxy-insight-card
+show_header: false
+show_summary: false
+show_health: false
+show_incidents: false
+show_hosts: true
+show_certificates: false
+```
+
+Show the health summary without incident details with only `show_health`
+enabled, or the incident list alone with only `show_incidents` enabled.
+If both are shown, they share the same health panel. If no sections are
+enabled, the card asks you to select at least one. Unavailable inventory still
+shows an explicit status instead of stale results. These settings affect only
+the individual dashboard card, not monitoring, incident collection or HA
+entities. Changes in hidden data do not rebuild unrelated visible sections.
+By default (`appearance: home_assistant` or omitted), the card inherits the
+active Home Assistant theme, including light/dark mode, card surface, border,
+typography, and semantic status colors. Theme changes apply via CSS without
+reloading or recalculating monitoring data. Select **Insight** in the visual
+editor (or set `appearance: insight`) to retain the original blue/turquoise
+gradient. The compact layout and host details are the same in both styles.
+Proxy hosts are initially collapsed; the summary displays HTTP reachability,
+status code and response time. Open a host to inspect all details. Expansion
+state is retained during live data updates, separately for each NPM instance.
+The card follows the Home Assistant user interface language (de, en, nl, it,
+fr, pl, es; fallback English), with localized dates and numbers. It shows only
+the backend's latest inventory and observations; it makes no requests to NPM.
+A diagnostic dashboard overview sensor exposes the allowlisted data via normal
+Home Assistant entity permissions. The detailed overview attribute is excluded
+from Recorder; the card does not store a second history. No existing entities
+are renamed or removed. Active checks remain opt-in; certificate monitoring follows the existing integration settings.
+
+
+### Observed HTTP history
+
+With active checks enabled, Nginx Proxy Insight maintains its own bounded
+30-day history per NPM instance, starting with the first check after installation.
+No extra requests, Recorder dependency, or backfilled uptime values are used.
+Each checked target retains up to 720 hourly UTC buckets (including the current
+partial hour). The 24-hour, 7-day and 30-day windows use this hourly resolution.
+A target change starts a new measurement series; historical values are not
+attributed to a different destination. Inactive hosts' old buckets expire
+during active monitoring. Removing an integration instance removes its history.
+
+- Availability is the percentage of estimated reachable time over **observed**
+  time, not over the entire requested period. Consecutive valid measurements
+  up to the configured probe interval plus 30 seconds establish an interval;
+  the previous measured status is assumed until the next check. Rates are
+  unknown until at least one such interval exists. The card displays observed
+  duration next to each percentage.
+- Disabled hosts, missing checks, failed inventory/API access, restart or reload,
+  and long gaps break continuity; these gaps never count as uptime or downtime.
+  Outages are observed failure episodes (including a first failure after a
+  gap), not a claim about exact real-world outage starts. Duration and outage
+  timestamps reflect the checks' resolution. An episode can begin before the
+  selected window; its downtime within the window still contributes.
+- A 24-hour hourly-average response-time chart shows only measured response
+  times (including HTTP error responses); red marks hours with failed checks.
+  Missing data is not plotted as zero. HTTP failure, independent target TCP
+  failure, and unavailable NPM inventory are distinguished without inferring
+  a root cause.
+- Native availability sensors for the three windows expose observed coverage;
+  24-hour outage count, estimated downtime and last observed outage are also
+  available. Existing device and entity IDs are unchanged.
+- Aggregate history is saved locally through Home Assistant Storage, with
+  delayed writes (up to five minutes), a flush on normal config-entry unload,
+  and HA final writes on graceful shutdown. An abrupt crash can lose recent
+  unsaved measurements. No credentials, names, response bodies, or raw HTTP
+  traffic are stored. Turning off active probes stops collecting history.
+
+### Central health overview
+
+The native **Health overview** sensor and its dashboard section summarize the
+latest active HTTP and independent destination TCP checks. Hosts are counted
+once each: HTTP failures have priority over warnings, followed by incomplete
+checks. A reachable HTTP service with a failed destination TCP check is a
+warning, not proof of a service outage. Unknown and disabled hosts are separate
+from confirmed failures. An unavailable NPM API/inventory has its own status
+and does not imply failed hosts; their current counts become unknown. This
+sensor remains informative during a runtime inventory failure.
+
+Configure the slow-response threshold in the integration options (default
+1000 ms, 0 disables latency warnings). Only reachable HTTP responses above
+the threshold count as slow; failed HTTP requests do not create latency
+warnings. No additional network probes are required.
+
+Use Configure → Global defaults to set the required number of consecutive failed
+checks (1–10, default 1 for compatibility). HTTP failures, TCP warnings and slow
+responses are confirmed independently; missing samples, long gaps, changed
+targets, and restarts reset unconfirmed streaks. Raw HTTP/TCP measurements,
+HTTP counts and observed HTTP statistics continue to show every measurement
+immediately. A confirmed problem/warning is not the same as a raw failed check.
+The incident starts at the first check of the confirming consecutive series.
+
+Use Configure → Configure a proxy host to choose a current proxy host by its
+stable NPM ID. Each host can override the default response threshold (-1 means
+inherit, 0 disables latency warnings) and number of failed checks (0 means
+inherit). Turning off local monitoring or enabling manual maintenance mode
+suspends HTTP/TCP probes and incident alerts without changing NPM configuration.
+Maintenance persists until explicitly turned off. Existing measurements remain
+historical; paused time is never counted as uptime or downtime, and ending
+monitoring does not mean recovery. Global probes must still be enabled for any
+per-host policy to take effect. Settings are saved per NPM instance, persist
+across reloads and renames, and can be reset by enabling monitoring, switching
+maintenance off and selecting both inherited values.
+
+The native **Maintenance mode** switch on each proxy host device uses the same
+persisted setting as Configure → Configure a proxy host. It can be controlled
+with standard Home Assistant switch actions, dashboards and automations.
+Switching it does not reload the integration. By default it does not request changes from NPM.
+The selected host's previous observations and pending failure streak are
+invalidated immediately; an already running probe's result is discarded.
+Resuming monitoring requires a new measurement on the normal probe schedule.
+Other hosts retain their observations and history. The switch is available
+for currently visible hosts even when global active monitoring is off.
+
+### Optional NPM-coupled maintenance
+
+In the per-host configuration, enable **Also disable proxy host in NPM during
+maintenance** before using the native maintenance switch. This is off by default
+and requires NPM 2.17.1 and proxy-host manage permissions. A direct NPM API URL
+is recommended; do not control the proxy through which the integration accesses
+NPM. The coupled switch pauses monitoring, requests NPM's native disable action
+and verifies the actual activation flag. Switching maintenance off restores a
+previously enabled host only when this integration confirmed that it disabled it.
+A host that was already disabled is not automatically enabled. The native
+**Enabled** sensor and raw activation counts reflect NPM's returned state;
+maintenance takes precedence in the health overview. Historical statistics are
+preserved, and maintenance time is excluded.
+
+Restoration evidence survives restarts. Settings, polling, startup and removal
+never automatically change NPM. If a write or readback fails or the proxy changes
+while paused, the switch reports an error and may remain in maintenance. Check
+NPM directly; if ownership is uncertain, manually verify and restore the
+intended activation state before switching maintenance off. Avoid concurrent
+edits to the same host: NPM does not offer a conditional activation operation.
+End coupled maintenance before removing the integration. This disables only
+the NPM proxy entry, not the upstream container or actual service, and does not
+provide a custom maintenance page.
+
+Every proxy host exposes a native **Host health** enum and **Confirmed
+warning** / **Confirmed outage** binary sensors. They are intended for
+automations rather than the instantaneous raw connectivity sensors. Paused,
+disabled or unverified conditions are unknown, not a confirmed recovery.
+A TCP or latency warning can coexist with a confirmed HTTP outage. The
+card keeps its existing sections and compact layout.
+
+The state (`healthy`, `warning`, `problem`, `unverified`,
+`monitoring_disabled`, `no_checks`, or `inventory_unavailable`) and the
+numeric `problem_hosts`, `warning_hosts`, `healthy_hosts`,
+`unverified_hosts`, `disabled_hosts`, `monitoring_disabled_hosts`, and
+`maintenance_hosts` attributes can be used in Home
+Assistant automations. Notifications are not sent automatically.
+
+HTTP failures, TCP warnings, slow responses and inventory failures have
+independent incident records. One host may have multiple symptoms without
+being double counted in the health overview. The card displays current
+incidents, last measured evidence, estimated observed duration and recent
+incident history. A successful corresponding check confirms recovery; a
+missing check suspends confirmation. Disabling monitoring, losing visibility
+of a host, or changing the target, confirmation count or latency criterion ends its monitoring
+record without claiming recovery. Paused intervals, reloads and long
+measurement gaps do not count toward duration.
+
+Incidents are stored separately per instance using Home Assistant Storage,
+with the most recent 50 completed records from the last 30 days and current
+unresolved records. The local store includes observed host labels, IDs,
+timestamps and measurement evidence, but no credentials or HTTP content.
+It starts collecting after this version is installed; there is no historical
+backfill. Delayed writes (up to five minutes), normal unload flushes and
+graceful shutdown behavior are the same as for HTTP statistics. Removing the
+instance removes its health history. Detailed incident data is excluded from
+Recorder and never included in exported diagnostics.

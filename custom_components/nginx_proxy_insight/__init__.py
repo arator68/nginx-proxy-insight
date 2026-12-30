@@ -1,0 +1,74 @@
+"""Nginx Proxy Insight."""
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+
+from .card_resources import async_remove_card_resource, async_setup_card
+from .cleanup import track_cleanup
+from .const import CONF_ACTIVE_PROBES, DOMAIN, PLATFORMS
+from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
+from .entity import instance_identity, track_device_metadata
+from .health_store import HealthTracker, health_store
+from .history_store import history_store
+from .maintenance import maintenance_store
+from .probe_coordinator import ProbeCoordinator
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register frontend assets independently of the NPM connection."""
+    await async_setup_card(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
+    """Set up a Nginx Proxy Manager instance from a validated config entry."""
+    coordinator = NpmCoordinator(hass, entry, make_api(hass, entry.data))
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+    await coordinator.maintenance.async_load()
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, instance_identity(entry))},
+        name=entry.title,
+        model="Nginx Proxy Manager",
+        sw_version=coordinator.data.health.version,
+        configuration_url=entry.data["url"],
+    )
+    if entry.options.get(CONF_ACTIVE_PROBES, False):
+        coordinator.probes = ProbeCoordinator(coordinator, entry)
+        await coordinator.probes.history.async_load()
+        await coordinator.probes.async_refresh()
+    coordinator.health_tracker = HealthTracker(coordinator, entry)
+    await coordinator.health_tracker.async_start()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    track_device_metadata(entry)
+    track_cleanup(entry)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
+    """Unload platforms; Home Assistant owns the shared HTTP session."""
+    maintenance = entry.runtime_data.maintenance
+    maintenance.closing = True
+    async with maintenance.lock:
+        pass
+    unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not unloaded:
+        maintenance.closing = False
+    if unloaded and entry.runtime_data.probes is not None:
+        await entry.runtime_data.probes.history.async_flush()
+    if unloaded:
+        await entry.runtime_data.health_tracker.async_flush()
+    return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None:
+    """Remove only this instance's history; preserve the shared card."""
+    await maintenance_store(hass, entry.entry_id).async_remove()
+    await history_store(hass, entry.entry_id).async_remove()
+    await health_store(hass, entry.entry_id).async_remove()
+    if not any(
+        item.entry_id != entry.entry_id
+        for item in hass.config_entries.async_entries(DOMAIN)
+    ):
+        await async_remove_card_resource(hass)
