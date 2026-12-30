@@ -20,9 +20,12 @@ from .const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_PROBE_INTERVAL,
+    CONF_SLOW_RESPONSE_MS,
     DEFAULT_PROBE_INTERVAL,
+    DEFAULT_SLOW_RESPONSE_MS,
     DOMAIN,
     MAX_PROBE_INTERVAL,
+    MAX_SLOW_RESPONSE_MS,
     MIN_PROBE_INTERVAL,
 )
 from .coordinator import make_api, validate_access
@@ -181,6 +184,9 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 data={
                     CONF_ACTIVE_PROBES: user_input[CONF_ACTIVE_PROBES],
                     CONF_PROBE_INTERVAL: int(user_input[CONF_PROBE_INTERVAL]),
+                    CONF_SLOW_RESPONSE_MS: int(
+                        user_input.get(CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS)
+                    ),
                 },
             )
         options = self.config_entry.options
@@ -204,6 +210,20 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                             step=1,
                             mode=selector.NumberSelectorMode.BOX,
                             unit_of_measurement="s",
+                        )
+                    ),
+                    vol.Required(
+                        CONF_SLOW_RESPONSE_MS,
+                        default=options.get(
+                            CONF_SLOW_RESPONSE_MS, DEFAULT_SLOW_RESPONSE_MS
+                        ),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=MAX_SLOW_RESPONSE_MS,
+                            step=1,
+                            mode=selector.NumberSelectorMode.BOX,
+                            unit_of_measurement="ms",
                         )
                     ),
                 }

@@ -29,6 +29,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_PROBE_INTERVAL,
+    CONF_SLOW_RESPONSE_MS,
     DOMAIN,
 )
 from custom_components.nginx_proxy_insight.diagnostics import (
@@ -502,7 +503,11 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
         assert result["type"] is FlowResultType.FORM
         result = await hass.config_entries.options.async_configure(
             result["flow_id"],
-            user_input={CONF_ACTIVE_PROBES: True, CONF_PROBE_INTERVAL: 45},
+            user_input={
+                CONF_ACTIVE_PROBES: True,
+                CONF_PROBE_INTERVAL: 45,
+                CONF_SLOW_RESPONSE_MS: 1500,
+            },
         )
         await hass.async_block_till_done()
         assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -566,7 +571,11 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         await hass.config_entries.options.async_configure(
             result["flow_id"],
-            user_input={CONF_ACTIVE_PROBES: False, CONF_PROBE_INTERVAL: 45},
+            user_input={
+                CONF_ACTIVE_PROBES: False,
+                CONF_PROBE_INTERVAL: 45,
+                CONF_SLOW_RESPONSE_MS: 1500,
+            },
         )
         await hass.async_block_till_done()
         assert entry.runtime_data.probes is None
@@ -739,3 +748,117 @@ async def test_history_native_sensors_api_gap_and_reload(hass, entry, api):
         view = hass.states.get(overview).attributes["overview"]["hosts"][0]
         assert view["statistics"]["periods"]["24h"]["checks"] == 1
         assert view["statistics"]["last_outage"] is None
+
+
+@pytest.mark.asyncio
+async def test_health_incidents_restart_and_inventory_loss(hass, entry, api):
+    """Health stays meaningful while inventory is unavailable, with no fake recovery."""
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_PROBE_INTERVAL: 60,
+            CONF_SLOW_RESPONSE_MS: 500,
+        },
+    )
+    target = ProbeTarget.from_host(host())
+    ok = HostObservation(target, HttpResult(True, 302, 20.0), True)
+    failed = HostObservation(target, HttpResult(False, 502, 5.0), False)
+    start = 1_800_000_000
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: ok},
+        ) as scan,
+        patch(
+            "custom_components.nginx_proxy_insight.health_store.time",
+            return_value=start,
+        ) as clock,
+    ):
+        await setup_entry(hass, entry)
+        health_id = entity_id(hass, entry, "sensor", "instance:network_health")
+        overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        assert hass.states.get(health_id).state == "healthy"
+        assert (
+            hass.states.get(health_id).attributes["nginx_proxy_insight_health"]
+            == hass.states.get(overview_id).attributes["nginx_proxy_insight_instance"]
+        )
+        scan.return_value = {
+            3: HostObservation(target, HttpResult(True, 200, 501.0), True)
+        }
+        clock.return_value = start + 60
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(health_id).state == "warning"
+        assert hass.states.get(health_id).attributes["warning_hosts"] == 1
+        scan.return_value = {3: failed}
+        clock.return_value = start + 120
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(health_id).state == "problem"
+        assert hass.states.get(health_id).attributes["problem_hosts"] == 1
+        clock.return_value = start + 180
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
+        clock.return_value = start + 210
+        await refresh(hass, entry)
+        state = hass.states.get(health_id)
+        assert state.state == "inventory_unavailable"
+        assert state.attributes["problem_hosts"] is None
+        assert hass.states.get(overview_id).state == STATE_UNAVAILABLE
+        active = state.attributes["health"]["active"]
+        assert {item["kind"] for item in active} == {"api", "http", "tcp", "slow"}
+        assert all(not item["confirmed"] for item in active if item["kind"] != "api")
+        assert not state.attributes["health"]["recent"]
+        api.proxy_hosts.side_effect = None
+        clock.return_value = start + 270
+        await refresh(hass, entry)
+        assert hass.states.get(health_id).state == "unverified"
+        scan.return_value = {3: failed}
+        clock.return_value = start + 300
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(health_id).state == "problem"
+        clock.return_value = start + 360
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entity_id(hass, entry, "sensor", "instance:network_health") == health_id
+        active = hass.states.get(health_id).attributes["health"]["active"]
+        assert next(item for item in active if item["kind"] == "http")["seconds"] == 60
+        scan.return_value = {3: ok}
+        clock.return_value = start + 420
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        state = hass.states.get(health_id)
+        assert state.state == "healthy"
+        assert state.attributes["health"]["active"] == []
+        recent = state.attributes["health"]["recent"]
+        assert next(item for item in recent if item["kind"] == "http")["seconds"] == 120
+        assert all(item["outcome"] == "recovered" for item in recent)
+
+
+@pytest.mark.asyncio
+async def test_health_invalidated_probe_is_not_reused(hass, entry, api):
+    """A disable/re-enable cycle needs a new measurement, even at the same target."""
+    hass.config_entries.async_update_entry(entry, options={CONF_ACTIVE_PROBES: True})
+    observed = host()
+    target = ProbeTarget.from_host(observed)
+    with patch(
+        "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+        new_callable=AsyncMock,
+        return_value={3: HostObservation(target, HttpResult(False, 502, 5), True)},
+    ):
+        await setup_entry(hass, entry)
+        health_id = entity_id(hass, entry, "sensor", "instance:network_health")
+        assert hass.states.get(health_id).state == "problem"
+        api.proxy_hosts.return_value = (host(enabled=False),)
+        await refresh(hass, entry)
+        assert hass.states.get(health_id).state == "no_checks"
+        api.proxy_hosts.return_value = (observed,)
+        await refresh(hass, entry)
+        state = hass.states.get(health_id)
+        assert state.state == "unverified"
+        assert not state.attributes["health"]["active"]
+        assert state.attributes["health"]["recent"][0]["outcome"] == "monitoring_ended"

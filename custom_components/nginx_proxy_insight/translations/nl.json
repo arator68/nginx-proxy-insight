@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Laatste waargenomen HTTP-storing"
+      },
+      "network_health": {
+        "name": "Gezondheidsoverzicht",
+        "state": {
+          "healthy": "In orde",
+          "warning": "Waarschuwing",
+          "problem": "Storing",
+          "unverified": "Niet volledig gecontroleerd",
+          "monitoring_disabled": "Controles uitgeschakeld",
+          "no_checks": "Geen actieve hosts",
+          "inventory_unavailable": "Inventaris niet beschikbaar"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Actieve controles worden uitgevoerd vanuit Home Assistant. Schakel dit alleen in voor vertrouwde bestemmingen die je beheert.",
         "data": {
           "active_probes": "Actieve bereikbaarheidscontroles",
-          "probe_interval": "Controle-interval"
+          "probe_interval": "Controle-interval",
+          "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons"
         },
         "data_description": {
           "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
-          "probe_interval": "Seconden tussen controles (30–3600)."
+          "probe_interval": "Seconden tussen controles (30–3600).",
+          "slow_response_ms": "Bereikbare HTTP-responsen boven deze drempel geven een waarschuwing. 0 schakelt waarschuwingen voor responstijd uit."
         }
       }
     }

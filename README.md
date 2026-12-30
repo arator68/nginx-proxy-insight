@@ -135,3 +135,45 @@ during active monitoring. Removing an integration instance removes its history.
   and HA final writes on graceful shutdown. An abrupt crash can lose recent
   unsaved measurements. No credentials, names, response bodies, or raw HTTP
   traffic are stored. Turning off active probes stops collecting history.
+
+### Central health overview
+
+The native **Health overview** sensor and its dashboard section summarize the
+latest active HTTP and independent destination TCP checks. Hosts are counted
+once each: HTTP failures have priority over warnings, followed by incomplete
+checks. A reachable HTTP service with a failed destination TCP check is a
+warning, not proof of a service outage. Unknown and disabled hosts are separate
+from confirmed failures. An unavailable NPM API/inventory has its own status
+and does not imply failed hosts; their current counts become unknown. This
+sensor remains informative during a runtime inventory failure.
+
+Configure the slow-response threshold in the integration options (default
+1000 ms, 0 disables latency warnings). Only reachable HTTP responses above
+the threshold count as slow; failed HTTP requests do not create latency
+warnings. No additional network probes are required.
+
+The state (`healthy`, `warning`, `problem`, `unverified`,
+`monitoring_disabled`, `no_checks`, or `inventory_unavailable`) and the
+numeric `problem_hosts`, `warning_hosts`, `healthy_hosts`,
+`unverified_hosts`, and `disabled_hosts` attributes can be used in Home
+Assistant automations. Notifications are not sent automatically.
+
+HTTP failures, TCP warnings, slow responses and inventory failures have
+independent incident records. One host may have multiple symptoms without
+being double counted in the health overview. The card displays current
+incidents, last measured evidence, estimated observed duration and recent
+incident history. A successful corresponding check confirms recovery; a
+missing check suspends confirmation. Disabling monitoring, losing visibility
+of a host, or changing the target or latency criterion ends its monitoring
+record without claiming recovery. Paused intervals, reloads and long
+measurement gaps do not count toward duration.
+
+Incidents are stored separately per instance using Home Assistant Storage,
+with the most recent 50 completed records from the last 30 days and current
+unresolved records. The local store includes observed host labels, IDs,
+timestamps and measurement evidence, but no credentials or HTTP content.
+It starts collecting after this version is installed; there is no historical
+backfill. Delayed writes (up to five minutes), normal unload flushes and
+graceful shutdown behavior are the same as for HTTP statistics. Removing the
+instance removes its health history. Detailed incident data is excluded from
+Recorder and never included in exported diagnostics.

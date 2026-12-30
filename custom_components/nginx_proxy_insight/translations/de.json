@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Letzter beobachteter HTTP-Ausfall"
+      },
+      "network_health": {
+        "name": "Gesundheitsübersicht",
+        "state": {
+          "healthy": "In Ordnung",
+          "warning": "Warnung",
+          "problem": "Störung",
+          "unverified": "Nicht vollständig geprüft",
+          "monitoring_disabled": "Prüfungen deaktiviert",
+          "no_checks": "Keine aktiven Hosts",
+          "inventory_unavailable": "Inventar nicht verfügbar"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Aktive Prüfungen erfolgen aus Sicht von Home Assistant. Aktiviere sie nur für vertrauenswürdige, von dir verwaltete Ziele.",
         "data": {
           "active_probes": "Aktive Erreichbarkeitsprüfung",
-          "probe_interval": "Prüfintervall"
+          "probe_interval": "Prüfintervall",
+          "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
-          "probe_interval": "Sekunden zwischen Prüfungen (30–3600)."
+          "probe_interval": "Sekunden zwischen Prüfungen (30–3600).",
+          "slow_response_ms": "Erreichbare HTTP-Antworten oberhalb dieser Schwelle erzeugen eine Warnung. 0 deaktiviert die Antwortzeitwarnungen."
         }
       }
     }

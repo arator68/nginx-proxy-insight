@@ -219,3 +219,77 @@ styleField.change();
 assert.equal(editor.lastEvent.type, "config-changed");
 assert.deepEqual(editor.lastEvent.detail.config, {entity:example.entity_id, appearance:"home_assistant"});
 console.log("Seven complete card dictionaries, appearance selection and rendering regression checks passed.");
+
+// The health entity is associated by entry identity, not entity name or host ID,
+// and can still describe API loss while the overview itself is unavailable.
+const monitored = structuredClone(historical);
+monitored.attributes.nginx_proxy_insight_instance = "entry-one";
+const health = {
+  entity_id:"sensor.renamed_health",
+  state:"problem",
+  attributes:{
+    nginx_proxy_insight_health:"entry-one",
+    health:{
+      state:"problem", counts:{healthy:0, warning:0, problem:1, unverified:0, disabled:0},
+      threshold_ms:1000,
+      active:[{host_id:1, kind:"http", name:"<img src=x onerror=alert(1)>",
+        started:"2026-01-02T03:00:00Z", last_seen:"2026-01-02T03:01:00Z",
+        seconds:60, confirmed:true, ended:null, outcome:null, http_status:502}],
+      recent:[],
+    },
+  },
+};
+const otherHealth = structuredClone(health);
+otherHealth.entity_id = "sensor.other_health";
+otherHealth.attributes.nginx_proxy_insight_health = "entry-two";
+otherHealth.attributes.health.state = "healthy";
+otherHealth.attributes.health.active = [];
+card.hass = hass("de", {
+  [monitored.entity_id]:monitored, [otherHealth.entity_id]:otherHealth, [health.entity_id]:health,
+});
+assert.ok(content.innerHTML.includes(dictionaries.de.health_title));
+assert.ok(content.innerHTML.includes(dictionaries.de.incident_http));
+assert.ok(content.innerHTML.includes(dictionaries.de.health_problem));
+assert.ok(!content.innerHTML.includes("<img"));
+const onlyHealthChanged = structuredClone(health);
+onlyHealthChanged.attributes.health.active[0].seconds = 120;
+card.hass = hass("de", {[monitored.entity_id]:monitored, [health.entity_id]:onlyHealthChanged});
+assert.ok(content.innerHTML.includes("2 min"), "health updates render without an overview update");
+const inventoryLost = {...monitored, state:"unavailable", attributes:{
+  nginx_proxy_insight_dashboard:true, nginx_proxy_insight_instance:"entry-one",
+}};
+card.hass = hass("de", {[inventoryLost.entity_id]:inventoryLost, [health.entity_id]:health});
+assert.ok(content.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(!content.innerHTML.includes(dictionaries.de.incident_http), "do not render stale current health on inventory loss");
+const apiFailure = structuredClone(health);
+apiFailure.state = "inventory_unavailable";
+apiFailure.attributes.health.state = "inventory_unavailable";
+apiFailure.attributes.health.counts = {healthy:null, warning:null, problem:null, unverified:null, disabled:null};
+apiFailure.attributes.health.active[0].confirmed = false;
+apiFailure.attributes.health.active.push({
+  ...apiFailure.attributes.health.active[0], kind:"api", host_id:null, name:null, confirmed:true, http_status:null,
+});
+card.hass = hass("de", {[inventoryLost.entity_id]:inventoryLost, [health.entity_id]:apiFailure});
+assert.ok(content.innerHTML.includes(dictionaries.de.inventory_unavailable));
+assert.ok(content.innerHTML.includes(dictionaries.de.incident_api));
+assert.ok(content.innerHTML.includes(dictionaries.de.incident_unconfirmed));
+assert.equal(content.rows.length, 0);
+const resolved = structuredClone(health);
+resolved.state = "healthy";
+resolved.attributes.health.state = "healthy";
+resolved.attributes.health.active = [];
+resolved.attributes.health.recent = [{
+  ...health.attributes.health.active[0], confirmed:false, outcome:"recovered", ended:"2026-01-02T03:02:00Z",
+}];
+card.hass = hass("de", {[monitored.entity_id]:monitored, [health.entity_id]:resolved});
+assert.ok(content.innerHTML.includes(dictionaries.de.health_recent));
+assert.ok(content.innerHTML.includes(dictionaries.de.incident_recovered));
+for (const lang of expected) {
+  for (const key of ["healthy", "warning", "problem", "unverified", "monitoring_disabled", "no_checks", "inventory_unavailable"]) {
+    assert.ok(dictionaries[lang]["health_" + key]);
+  }
+  for (const key of ["http", "tcp", "slow", "api", "recovered", "monitoring_ended", "active", "unconfirmed"]) {
+    assert.ok(dictionaries[lang]["incident_" + key]);
+  }
+}
+console.log("Health rendering, API gaps, incident recovery and instance isolation passed.");

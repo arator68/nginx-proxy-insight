@@ -20,6 +20,7 @@ from .const import (
     DOMAIN,
     UPDATE_INTERVAL,
 )
+from .health_store import HealthTracker
 from .models import AccountScope, Certificate, Health, InvalidResponse, ProxyHost
 from .probe_coordinator import ProbeCoordinator
 
@@ -67,13 +68,14 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             config_entry=entry,
             name=DOMAIN,
             update_interval=UPDATE_INTERVAL,
-            always_update=entry.data.get(CONF_AUTO_CLEANUP, False),
+            always_update=True,
         )
         self.api = api
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
         self.probes: ProbeCoordinator | None = None
+        self.health_tracker: HealthTracker | None = None
 
     async def _read_scope(self) -> AccountScope | None:
         try:

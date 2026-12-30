@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Last observed HTTP outage"
+      },
+      "network_health": {
+        "name": "Health overview",
+        "state": {
+          "healthy": "Healthy",
+          "warning": "Warning",
+          "problem": "Problem",
+          "unverified": "Not fully checked",
+          "monitoring_disabled": "Checks disabled",
+          "no_checks": "No active hosts",
+          "inventory_unavailable": "Inventory unavailable"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Active checks run from Home Assistant. Enable only for trusted destinations you manage.",
         "data": {
           "active_probes": "Active reachability checks",
-          "probe_interval": "Check interval"
+          "probe_interval": "Check interval",
+          "slow_response_ms": "Slow HTTP response threshold"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
-          "probe_interval": "Seconds between checks (30–3600)."
+          "probe_interval": "Seconds between checks (30–3600).",
+          "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings."
         }
       }
     }

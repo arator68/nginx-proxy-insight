@@ -151,6 +151,18 @@
       },
       "last_outage": {
         "name": "Último fallo HTTP observado"
+      },
+      "network_health": {
+        "name": "Resumen de salud",
+        "state": {
+          "healthy": "Correcto",
+          "warning": "Advertencia",
+          "problem": "Incidencia",
+          "unverified": "Verificación incompleta",
+          "monitoring_disabled": "Comprobaciones desactivadas",
+          "no_checks": "Sin hosts activos",
+          "inventory_unavailable": "Inventario no disponible"
+        }
       }
     },
     "binary_sensor": {
@@ -175,11 +187,13 @@
         "description": "Las comprobaciones activas se realizan desde Home Assistant. Actívalas solo para destinos de confianza que administres.",
         "data": {
           "active_probes": "Comprobaciones activas de accesibilidad",
-          "probe_interval": "Intervalo de comprobación"
+          "probe_interval": "Intervalo de comprobación",
+          "slow_response_ms": "Umbral de aviso de respuestas HTTP lentas"
         },
         "data_description": {
           "active_probes": "Solicitud HTTP HEAD al dominio principal y conexión TCP al puerto de destino. Sin autenticación ni redirecciones. Se verifican los certificados HTTPS.",
-          "probe_interval": "Segundos entre comprobaciones (30–3600)."
+          "probe_interval": "Segundos entre comprobaciones (30–3600).",
+          "slow_response_ms": "Las respuestas HTTP accesibles superiores al umbral generan una advertencia. 0 desactiva los avisos de latencia."
         }
       }
     }
