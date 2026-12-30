@@ -3,11 +3,18 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 
+from .card_resources import async_remove_card_resource, async_setup_card
 from .cleanup import track_cleanup
 from .const import CONF_ACTIVE_PROBES, DOMAIN, PLATFORMS
 from .coordinator import NpmConfigEntry, NpmCoordinator, make_api
 from .entity import instance_identity, track_device_metadata
 from .probe_coordinator import ProbeCoordinator
+
+
+async def async_setup(hass: HomeAssistant, config: dict) -> bool:
+    """Register frontend assets independently of the NPM connection."""
+    await async_setup_card(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
@@ -35,3 +42,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
 async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Unload platforms; Home Assistant owns the shared HTTP session."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> None:
+    """Preserve the shared card until the final instance is removed."""
+    if not any(
+        item.entry_id != entry.entry_id
+        for item in hass.config_entries.async_entries(DOMAIN)
+    ):
+        await async_remove_card_resource(hass)

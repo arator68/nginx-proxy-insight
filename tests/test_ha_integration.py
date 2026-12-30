@@ -572,3 +572,83 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
         assert entry.runtime_data.probes is None
         assert er.async_get(hass).async_get(proxy) is not None
         assert entity_id(hass, entry, "sensor", "proxy_host:3:forward_port") == original
+
+
+@pytest.mark.asyncio
+async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
+    """Use the same observed counts as native sensors throughout a real update."""
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_ACTIVE_PROBES: True, CONF_PROBE_INTERVAL: 45}
+    )
+    observed = host()
+    target = ProbeTarget.from_host(observed)
+    with patch(
+        "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+        new_callable=AsyncMock,
+        return_value={3: HostObservation(target, HttpResult(True, 302, 12.5), True)},
+    ) as scan:
+        await setup_entry(hass, entry)
+        overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        state = hass.states.get(overview_id)
+        assert state.state == "ready"
+        assert state.attributes["nginx_proxy_insight_dashboard"] is True
+        view = state.attributes["overview"]
+        assert view["schema_version"] == 1
+        assert view["counts"]["proxy_reachable_count"] == 1
+        assert view["counts"]["proxy_unreachable_count"] == 0
+        assert view["counts"]["certificate_count"] == 1
+        assert view["hosts"][0]["http_status"] == 302
+        assert view["hosts"][0]["tcp_reachable"] is True
+        assert view["certificates"][0]["expires_on"] == "2030-01-02T03:04:05+00:00"
+        assert "synthetic-password" not in repr(view)
+        assert "do-not-export" not in repr(view)
+        api_calls = api.proxy_hosts.await_count
+
+        scan.return_value = {
+            3: HostObservation(target, HttpResult(False, 502, 5), False)
+        }
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        view = hass.states.get(overview_id).attributes["overview"]
+        assert view["counts"]["proxy_reachable_count"] == 0
+        assert view["counts"]["proxy_unreachable_count"] == 1
+        assert view["hosts"][0]["nginx_online"] is True
+        assert view["hosts"][0]["http_status"] == 502
+        assert api.proxy_hosts.await_count == api_calls
+
+        scan.return_value = {
+            3: HostObservation(target, HttpResult(True, 200, 19.4), True)
+        }
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        view = hass.states.get(overview_id).attributes["overview"]
+        assert view["counts"]["proxy_reachable_count"] == 1
+        assert view["counts"]["proxy_unreachable_count"] == 0
+
+        api.proxy_hosts.return_value = (host(name="renamed.example.test"),)
+        api.certificates.side_effect = PermissionDenied("synthetic")
+        await refresh(hass, entry)
+        view = hass.states.get(overview_id).attributes["overview"]
+        assert view["counts"]["proxy_unverified_count"] == 1
+        assert view["hosts"][0]["http_status"] is None
+        assert view["certificates"] is None
+        assert view["counts"]["certificate_count"] is None
+
+        api.proxy_hosts.side_effect = ConnectionFailed("synthetic")
+        await refresh(hass, entry)
+        state = hass.states.get(overview_id)
+        assert state.state == STATE_UNAVAILABLE
+        assert "overview" not in state.attributes
+
+
+@pytest.mark.asyncio
+async def test_dashboard_without_active_checks(hass, entry, api):
+    """No disabled monitoring mode can be rendered as an observed zero."""
+    await setup_entry(hass, entry)
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    view = hass.states.get(overview_id).attributes["overview"]
+    assert view["probes_enabled"] is False
+    assert view["counts"]["proxy_host_count"] == 1
+    assert view["counts"]["proxy_reachable_count"] is None
+    assert view["counts"]["proxy_unreachable_count"] is None
+    assert view["hosts"][0]["http_reachable"] is None

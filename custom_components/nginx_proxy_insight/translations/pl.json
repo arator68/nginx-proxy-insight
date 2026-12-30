@@ -1,0 +1,169 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Skonfiguruj Nginx Proxy Insight",
+        "description": "Połącz konto NPM z uprawnieniami do odczytu. Integracja nie zmienia konfiguracji proxy.",
+        "data": {
+          "url": "Adres URL serwera NPM",
+          "username": "Nazwa użytkownika (e-mail)",
+          "password": "Hasło",
+          "allow_http": "Zezwól wyraźnie na nieszyfrowany HTTP",
+          "monitor_certificates": "Monitoruj certyfikaty SSL",
+          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone"
+        },
+        "data_description": {
+          "url": "Wprowadź tylko protokół, nazwę serwera i port, bez ścieżki.",
+          "allow_http": "HTTP przesyła dane logowania i tokeny bez szyfrowania. Zalecany jest HTTPS.",
+          "monitor_certificates": "Wymaga uprawnień do odczytu certyfikatów w NPM.",
+          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Ponownie uwierzytelnij NPM",
+        "description": "Wprowadź aktualne dane logowania do tej samej instancji NPM.",
+        "data": {
+          "username": "Nazwa użytkownika (e-mail)",
+          "password": "Hasło"
+        }
+      },
+      "reconfigure": {
+        "title": "Skonfiguruj ponownie NPM",
+        "description": "Zmień konto lub monitorowanie certyfikatów. Dodaj nową integrację dla innego serwera.",
+        "data": {
+          "url": "Adres URL serwera NPM",
+          "username": "Nazwa użytkownika (e-mail)",
+          "password": "Hasło",
+          "allow_http": "Zezwól wyraźnie na nieszyfrowany HTTP",
+          "monitor_certificates": "Monitoruj certyfikaty SSL",
+          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone"
+        },
+        "data_description": {
+          "url": "Wprowadź tylko protokół, nazwę serwera i port, bez ścieżki.",
+          "allow_http": "HTTP przesyła dane logowania i tokeny bez szyfrowania. Zalecany jest HTTPS.",
+          "monitor_certificates": "Wymaga uprawnień do odczytu certyfikatów w NPM.",
+          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Nieprawidłowy adres URL serwera. Użyj HTTPS lub wyraźnie zezwól na HTTP.",
+      "invalid_auth": "Nieprawidłowe dane logowania.",
+      "insufficient_permissions": "Brak wymaganych uprawnień do odczytu.",
+      "cannot_connect": "Nie można połączyć się z NPM. Sprawdź adres URL i certyfikat TLS.",
+      "invalid_response": "Nieoczekiwana odpowiedź API lub NPM nie jest gotowy.",
+      "two_factor_required": "To konto wymaga uwierzytelniania dwuskładnikowego. Logowanie interaktywne nie jest jeszcze obsługiwane.",
+      "different_server": "Dodaj inny serwer jako nową integrację, aby zachować tożsamość urządzeń."
+    },
+    "abort": {
+      "already_configured": "Ta instancja NPM jest już skonfigurowana.",
+      "reauth_successful": "Ponowne uwierzytelnienie powiodło się.",
+      "reconfigure_successful": "Konfiguracja została zaktualizowana."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "Stan API",
+        "state": {
+          "ok": "OK",
+          "other": "Inny stan"
+        }
+      },
+      "version": {
+        "name": "Wersja"
+      },
+      "proxy_host_count": {
+        "name": "Widoczne hosty proxy"
+      },
+      "enabled_host_count": {
+        "name": "Włączone hosty proxy"
+      },
+      "disabled_host_count": {
+        "name": "Wyłączone hosty proxy"
+      },
+      "nginx_online_count": {
+        "name": "Hosty proxy zgłaszane przez NPM jako online"
+      },
+      "certificate_count": {
+        "name": "Widoczne certyfikaty SSL"
+      },
+      "primary_domain": {
+        "name": "Domena główna"
+      },
+      "forward_host": {
+        "name": "Host docelowy"
+      },
+      "forward_port": {
+        "name": "Port docelowy"
+      },
+      "forward_scheme": {
+        "name": "Protokół przekazywania",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Identyfikator certyfikatu"
+      },
+      "provider": {
+        "name": "Dostawca certyfikatu"
+      },
+      "expires_on": {
+        "name": "Data wygaśnięcia certyfikatu"
+      },
+      "proxy_http_status": {
+        "name": "Kod stanu HTTP"
+      },
+      "proxy_response_time": {
+        "name": "Czas odpowiedzi HTTP"
+      },
+      "proxy_reachable_count": {
+        "name": "Hosty proxy dostępne przez HTTP"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP niedostępny lub błąd serwera"
+      },
+      "proxy_unverified_count": {
+        "name": "Niezweryfikowane hosty proxy"
+      },
+      "dashboard_overview": {
+        "name": "Przegląd pulpitu",
+        "state": {
+          "ready": "Gotowy"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Włączony"
+      },
+      "nginx_online": {
+        "name": "Stan konfiguracji nginx w NPM"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP dostępny (bez błędu serwera)"
+      },
+      "target_tcp_reachable": {
+        "name": "Port docelowy dostępny"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Monitorowanie dostępności",
+        "description": "Aktywne kontrole są wykonywane z Home Assistant. Włączaj je tylko dla zaufanych miejsc docelowych, którymi zarządzasz.",
+        "data": {
+          "active_probes": "Aktywne kontrole dostępności",
+          "probe_interval": "Interwał kontroli"
+        },
+        "data_description": {
+          "active_probes": "Żądanie HTTP HEAD do domeny głównej i połączenie TCP z portem docelowym. Bez uwierzytelniania i przekierowań. Certyfikaty HTTPS są weryfikowane.",
+          "probe_interval": "Sekundy między kontrolami (30–3600)."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer Nginx Proxy Insight",
+        "description": "Connectez un compte NPM disposant de droits de lecture. L’intégration ne modifie pas la configuration des proxys.",
+        "data": {
+          "url": "URL du serveur NPM",
+          "username": "Nom d’utilisateur (e-mail)",
+          "password": "Mot de passe",
+          "allow_http": "Autoriser explicitement le HTTP non chiffré",
+          "monitor_certificates": "Surveiller les certificats SSL",
+          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée"
+        },
+        "data_description": {
+          "url": "Saisissez uniquement le protocole, le nom du serveur et le port, sans chemin.",
+          "allow_http": "HTTP transmet les identifiants et les jetons sans chiffrement. HTTPS est recommandé.",
+          "monitor_certificates": "Nécessite des droits de lecture des certificats dans NPM.",
+          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Réauthentifier NPM",
+        "description": "Saisissez les identifiants actuels de la même instance NPM.",
+        "data": {
+          "username": "Nom d’utilisateur (e-mail)",
+          "password": "Mot de passe"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurer NPM",
+        "description": "Modifiez le compte ou la surveillance des certificats. Ajoutez une nouvelle intégration pour un autre serveur.",
+        "data": {
+          "url": "URL du serveur NPM",
+          "username": "Nom d’utilisateur (e-mail)",
+          "password": "Mot de passe",
+          "allow_http": "Autoriser explicitement le HTTP non chiffré",
+          "monitor_certificates": "Surveiller les certificats SSL",
+          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée"
+        },
+        "data_description": {
+          "url": "Saisissez uniquement le protocole, le nom du serveur et le port, sans chemin.",
+          "allow_http": "HTTP transmet les identifiants et les jetons sans chiffrement. HTTPS est recommandé.",
+          "monitor_certificates": "Nécessite des droits de lecture des certificats dans NPM.",
+          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "URL de serveur non valide. Utilisez HTTPS ou autorisez explicitement HTTP.",
+      "invalid_auth": "Identifiants non valides.",
+      "insufficient_permissions": "Les droits de lecture nécessaires sont manquants.",
+      "cannot_connect": "Impossible de se connecter à NPM. Vérifiez l’URL et le certificat TLS.",
+      "invalid_response": "Réponse API inattendue ou NPM n’est pas prêt.",
+      "two_factor_required": "Ce compte nécessite une authentification à deux facteurs. Le processus de connexion interactif n’est pas encore pris en charge.",
+      "different_server": "Ajoutez un autre serveur en tant que nouvelle intégration pour conserver l’identité des appareils."
+    },
+    "abort": {
+      "already_configured": "Cette instance NPM est déjà configurée.",
+      "reauth_successful": "Réauthentification réussie.",
+      "reconfigure_successful": "Configuration mise à jour."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "État de l’API",
+        "state": {
+          "ok": "OK",
+          "other": "Autre état"
+        }
+      },
+      "version": {
+        "name": "Version"
+      },
+      "proxy_host_count": {
+        "name": "Hôtes proxy visibles"
+      },
+      "enabled_host_count": {
+        "name": "Hôtes proxy activés"
+      },
+      "disabled_host_count": {
+        "name": "Hôtes proxy désactivés"
+      },
+      "nginx_online_count": {
+        "name": "Hôtes proxy signalés en ligne par NPM"
+      },
+      "certificate_count": {
+        "name": "Certificats SSL visibles"
+      },
+      "primary_domain": {
+        "name": "Domaine principal"
+      },
+      "forward_host": {
+        "name": "Hôte de destination"
+      },
+      "forward_port": {
+        "name": "Port de destination"
+      },
+      "forward_scheme": {
+        "name": "Protocole de transfert",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "ID du certificat"
+      },
+      "provider": {
+        "name": "Fournisseur du certificat"
+      },
+      "expires_on": {
+        "name": "Expiration du certificat"
+      },
+      "proxy_http_status": {
+        "name": "Code d’état HTTP"
+      },
+      "proxy_response_time": {
+        "name": "Temps de réponse HTTP"
+      },
+      "proxy_reachable_count": {
+        "name": "Hôtes proxy accessibles via HTTP"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP inaccessible ou erreur du serveur"
+      },
+      "proxy_unverified_count": {
+        "name": "Hôtes proxy non vérifiés"
+      },
+      "dashboard_overview": {
+        "name": "Vue d’ensemble du tableau de bord",
+        "state": {
+          "ready": "Prêt"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Activé"
+      },
+      "nginx_online": {
+        "name": "État de la configuration nginx de NPM"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP accessible (sans erreur du serveur)"
+      },
+      "target_tcp_reachable": {
+        "name": "Port de destination accessible"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Surveillance de l’accessibilité",
+        "description": "Les contrôles actifs sont exécutés depuis Home Assistant. Activez-les uniquement pour les destinations de confiance que vous gérez.",
+        "data": {
+          "active_probes": "Contrôles actifs de l’accessibilité",
+          "probe_interval": "Intervalle de contrôle"
+        },
+        "data_description": {
+          "active_probes": "Requête HTTP HEAD vers le domaine principal et connexion TCP au port de destination. Sans authentification ni redirection. Les certificats HTTPS sont vérifiés.",
+          "probe_interval": "Secondes entre les contrôles (30–3600)."
+        }
+      }
+    }
+  }
+}

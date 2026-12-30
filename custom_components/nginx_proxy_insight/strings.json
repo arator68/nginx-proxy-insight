@@ -127,6 +127,12 @@
       },
       "proxy_unverified_count": {
         "name": "Unverified proxy hosts"
+      },
+      "dashboard_overview": {
+        "name": "Dashboard overview",
+        "state": {
+          "ready": "Ready"
+        }
       }
     },
     "binary_sensor": {

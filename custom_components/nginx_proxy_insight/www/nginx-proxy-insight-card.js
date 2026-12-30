@@ -1,0 +1,219 @@
+/* Read-only NPM overview. All monitoring data, counts and flags come from HA. */
+import { language, locale, localize } from "./localize.js";
+
+const TAG = "nginx-proxy-insight-card";
+const EDITOR = TAG + "-editor";
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+const candidates = (hass) => Object.values(hass?.states ?? {})
+  .filter((state) => state.attributes?.nginx_proxy_insight_dashboard === true)
+  .sort((a, b) => a.entity_id.localeCompare(b.entity_id));
+
+const STYLES = `
+  :host { --npi-bg: #0c202e; --npi-panel: #112b3b; --npi-border: #254759;
+    --npi-text: #e2eff7; --npi-muted: #a4bdcc; --npi-accent: #14c8e7;
+    --npi-ok: #5be3a5; --npi-error: #ff8a87; --npi-idle: #b6c8d2; }
+  ha-card { background: linear-gradient(160deg, #132c3b, #071522);
+    color: var(--npi-text); border: 1px solid var(--npi-border);
+    border-radius: var(--ha-card-border-radius, 16px); overflow: hidden; }
+  .content { padding: 18px; container-type: inline-size; }
+  .heading { display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; margin-bottom: 16px; }
+  .heading h2 { font-size: 19px; line-height: 1.3; margin: 0; color: var(--npi-text); }
+  .sub { font-size: 12px; line-height: 1.35; color: var(--npi-muted); overflow-wrap: anywhere; }
+  .api { text-align: right; white-space: nowrap; }
+  .api small { display: block; color: var(--npi-muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); gap: 8px; }
+  .tile, .panel { background: var(--npi-panel); border: 1px solid var(--npi-border); border-radius: 9px; }
+  .tile { padding: 10px 12px; min-width: 0; }
+  .label { font-size: 11px; font-weight: 500; color: var(--npi-muted); line-height: 1.35; overflow-wrap: anywhere; }
+  .number { font-size: 24px; font-weight: 650; color: var(--npi-accent); margin-top: 4px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .number.unknown { font-size: 15px; color: var(--npi-muted); }
+  .number.good { color: var(--npi-ok); } .number.bad { color: var(--npi-error); }
+  .section { margin-top: 18px; }
+  h3 { margin: 0 0 9px; font-size: 15px; color: var(--npi-accent); }
+  .panel { padding: 12px; margin-top: 7px; }
+  .row-head { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .domain { font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; min-width: 0; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { display: inline-flex; gap: 5px; align-items: center; border: 1px solid currentColor;
+    border-radius: 5px; padding: 3px 6px; font-size: 11px; line-height: 1.2; white-space: normal; }
+  .tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+  .good { color: var(--npi-ok); } .bad { color: var(--npi-error); } .idle { color: var(--npi-idle); }
+  .details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(105px, 100%), 1fr)); gap: 10px; margin-top: 12px; }
+  .detail { min-width: 0; }
+  .value { display: block; font-size: 13px; font-weight: 550; margin-top: 4px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .hint { margin: 10px 0 0; color: var(--npi-muted); font-size: 12px; line-height: 1.45; }
+  .empty { color: var(--npi-muted); font-size: 13px; padding: 16px 0; }
+  @container (max-width: 420px) { .heading { flex-wrap: wrap; } .api { text-align: left; } }
+`;
+
+class NginxProxyInsightCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `<style>${STYLES}</style><ha-card><div class="content"></div></ha-card>`;
+    this._content = this.shadowRoot.querySelector(".content");
+    this._config = {};
+  }
+  static getConfigElement() { return document.createElement(EDITOR); }
+  static getStubConfig() { return { show_hosts: true, show_certificates: true }; }
+  setConfig(config) { this._config = { ...config }; this._render(); }
+  set hass(hass) { this._hass = hass; this._render(); }
+  getCardSize() { return 5; }
+  _t(key) { return escapeHtml(localize(this._hass, key)); }
+  _text(value) { return value === null || value === undefined || value === "" ? this._t("unknown") : escapeHtml(value); }
+  _number(value, decimals = 0) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return this._t("unknown");
+    try {
+      return escapeHtml(new Intl.NumberFormat(locale(this._hass), { maximumFractionDigits: decimals }).format(value));
+    } catch { return escapeHtml(value); }
+  }
+  _date(value) {
+    if (typeof value !== "string" || !value) return this._t("unknown");
+    const date = new Date(value);
+    if (!Number.isFinite(date.valueOf())) return this._t("unknown");
+    try {
+      return escapeHtml(new Intl.DateTimeFormat(locale(this._hass), {
+        dateStyle: "medium", timeStyle: "short", timeZone: this._hass?.config?.time_zone,
+      }).format(date));
+    } catch { return escapeHtml(date.toISOString()); }
+  }
+  _tag(value, on, off, unknown = "unknown") {
+    const tone = value === true ? "good" : value === false ? "bad" : "idle";
+    const key = value === true ? on : value === false ? off : unknown;
+    return `<span class="tag ${tone}">${this._t(key)}</span>`;
+  }
+  _settingTag(value) {
+    const key = value === true ? "enabled" : value === false ? "disabled" : "unknown";
+    return `<span class="tag ${value === true ? "good" : "idle"}">${this._t(key)}</span>`;
+  }
+  _detail(key, value) { return `<div class="detail"><div class="label">${this._t(key)}</div><span class="value">${value}</span></div>`; }
+  _tile(key, count, tone = "") {
+    return `<div class="tile"><div class="label">${this._t(key)}</div><div class="number ${count === null || count === undefined ? "unknown" : tone}">${this._number(count)}</div></div>`;
+  }
+  _host(host) {
+    const name = host.domain_names?.[0] ?? null;
+    const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
+    const target = host.forward_host === null || host.forward_host === undefined
+      ? this._t("unknown")
+      : this._text(host.forward_host);
+    const http = this._tag(host.http_reachable, "reachable", "unreachable", "not_checked");
+    const tcp = this._tag(host.tcp_reachable, "reachable", "unreachable", "not_checked");
+    const code = host.http_status === null || host.http_status === undefined ? "" : ` · ${this._number(host.http_status)}`;
+    const time = typeof host.response_ms === "number" ? `${this._number(host.response_ms, 1)} ms` : this._t("unknown");
+    const certificate = host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id);
+    return `<article class="panel">
+      <div class="row-head"><div class="domain">${this._text(name)}${aliases ? `<div class="sub">${aliases}</div>` : ""}</div>
+        <div class="tags">${this._settingTag(host.enabled)}</div></div>
+      <div class="details">
+        ${this._detail("target", `<span>${target}</span><div class="sub">${this._text(host.forward_scheme?.toUpperCase())} · ${this._text(host.forward_port)}</div>`)}
+        ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
+        ${this._detail("http", http + code)}
+        ${this._detail("tcp", tcp)}
+        ${this._detail("proxy_response_time", time)}
+        ${this._detail("certificate", certificate)}
+      </div></article>`;
+  }
+  _certificate(cert) {
+    const names = Array.isArray(cert.domain_names) ? cert.domain_names.map(escapeHtml).join(", ") : "";
+    return `<article class="panel"><div class="domain">${this._text(cert.name || cert.domain_names?.[0])}</div>
+      ${names ? `<div class="sub">${names}</div>` : ""}
+      <div class="details">${this._detail("provider", this._text(cert.provider))}
+        ${this._detail("expires_on", this._date(cert.expires_on))}</div></article>`;
+  }
+  _render() {
+    if (!this._hass) return;
+    const all = this._config.entity ? [] : candidates(this._hass);
+    const entity = this._config.entity ? this._hass.states?.[this._config.entity] : (all.length === 1 ? all[0] : null);
+    const attributes = entity?.attributes;
+    const view = attributes?.overview;
+    const metadata = JSON.stringify([this._config, language(this._hass), locale(this._hass),
+      this._hass.config?.time_zone, all.map((item) => item.entity_id)]);
+    if (entity === this._previousEntity && metadata === this._previousMetadata) return;
+    this._previousEntity = entity;
+    this._previousMetadata = metadata;
+    const signature = JSON.stringify([metadata, entity?.entity_id, entity?.state, attributes?.instance_name,
+      attributes?.nginx_proxy_insight_dashboard, view]);
+    if (signature === this._signature) return;
+    this._signature = signature;
+    const title = this._config.title?.trim() ? escapeHtml(this._config.title) : this._t("title");
+    const header = (extra = "") => `<div class="heading"><div><h2>${title}</h2>
+      ${attributes?.instance_name ? `<div class="sub">${escapeHtml(attributes.instance_name)}</div>` : ""}</div>${extra}</div>`;
+    let error = null;
+    if (!entity || (this._config.entity && attributes?.nginx_proxy_insight_dashboard !== true)) {
+      error = this._config.entity ? "missing_instance" : all.length > 1 ? "multiple_instances" : "no_instance";
+    } else if (entity.state === "unavailable" || entity.state === "unknown" || !view) {
+      error = "unavailable";
+    } else if (view.schema_version !== 1) {
+      error = "unsupported_schema";
+    }
+    if (error) {
+      this._content.innerHTML = header() + `<div class="empty" role="status">${this._t(error)}</div>`;
+      return;
+    }
+    const counts = view.counts ?? {};
+    const api = `<div class="api"><small>${this._t("api_status")}</small>${this._tag(view.api_status === "ok" ? true : view.api_status === "other" ? false : null, "api_ok", "other")}<small>${this._t("version")}: ${this._text(view.version)}</small></div>`;
+    const tiles = [
+      this._tile("proxy_host_count", counts.proxy_host_count),
+      this._tile("enabled_host_count", counts.enabled_host_count),
+      this._tile("nginx_online_count", counts.nginx_online_count),
+      this._tile("disabled_host_count", counts.disabled_host_count),
+      this._tile("proxy_reachable_count", counts.proxy_reachable_count, "good"),
+      this._tile("proxy_unreachable_count", counts.proxy_unreachable_count, counts.proxy_unreachable_count > 0 ? "bad" : ""),
+      this._tile("proxy_unverified_count", counts.proxy_unverified_count),
+      this._tile("certificate_count", counts.certificate_count),
+    ].join("");
+    const hosts = Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host)).join("") : "";
+    const certificates = Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
+    const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
+    this._content.innerHTML = header(api) + `<div class="grid">${tiles}</div>
+      <div class="hint">${this._t(view.probes_enabled ? "read_only" : "checks_disabled")}</div>
+      ${this._config.show_hosts !== false ? `<section class="section"><h3>${this._t("proxy_hosts")}</h3>${hosts || `<div class="empty">${this._t("no_hosts")}</div>`}</section>` : ""}
+      ${this._config.show_certificates !== false ? `<section class="section"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
+  }
+}
+
+class NginxProxyInsightCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._config = {};
+  }
+  setConfig(config) { this._config = { ...config }; this._render(); }
+  set hass(hass) { this._hass = hass; this._render(); }
+  _t(key) { return escapeHtml(localize(this._hass, key)); }
+  _change(key, value) {
+    const config = { ...this._config };
+    if (value === "") delete config[key]; else config[key] = value;
+    this._config = config;
+    this.dispatchEvent(new CustomEvent("config-changed", {
+      detail: { config }, bubbles: true, composed: true,
+    }));
+  }
+  _render() {
+    const all = candidates(this._hass);
+    const signature = JSON.stringify([this._config, language(this._hass), all.map((item) => [item.entity_id, item.attributes.instance_name])]);
+    if (signature === this._signature) return;
+    this._signature = signature;
+    const selected = this._config.entity ?? "";
+    const options = all.map((item) => `<option value="${escapeHtml(item.entity_id)}"${selected === item.entity_id ? " selected" : ""}>${escapeHtml(item.attributes.instance_name || item.entity_id)}</option>`).join("");
+    const missing = selected && !all.some((item) => item.entity_id === selected) ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)}</option>` : "";
+    this.shadowRoot.innerHTML = `<style>:host{display:block;color:var(--primary-text-color);font:inherit} label{display:block;margin:10px 0} label span{display:block;margin-bottom:5px;font-size:13px} select,input[type=text]{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--divider-color);border-radius:8px;font:inherit;color:var(--primary-text-color);background:var(--card-background-color)} input[type=checkbox]{margin-right:8px;accent-color:var(--primary-color)}</style>
+      <label><span>${this._t("instance")}</span><select id="entity"><option value="">${this._t("automatic")}</option>${options}${missing}</select></label>
+      <label><span>${this._t("title_label")}</span><input id="title" type="text" value="${escapeHtml(this._config.title ?? "")}"></label>
+      <label><input id="show_hosts" type="checkbox" ${this._config.show_hosts !== false ? "checked" : ""}>${this._t("show_hosts")}</label>
+      <label><input id="show_certificates" type="checkbox" ${this._config.show_certificates !== false ? "checked" : ""}>${this._t("show_certificates")}</label>`;
+    for (const id of ["entity", "title", "show_hosts", "show_certificates"]) {
+      const field = this.shadowRoot.getElementById(id);
+      field.addEventListener("change", () => this._change(id, field.type === "checkbox" ? field.checked : field.value));
+    }
+  }
+}
+
+if (!customElements.get(TAG)) customElements.define(TAG, NginxProxyInsightCard);
+if (!customElements.get(EDITOR)) customElements.define(EDITOR, NginxProxyInsightCardEditor);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((card) => card.type === TAG)) {
+  window.customCards.push({ type: TAG, name: "Nginx Proxy Insight", description: localize({language: navigator.language}, "description"), preview: true });
+}

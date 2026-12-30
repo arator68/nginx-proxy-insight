@@ -1,8 +1,10 @@
 """Ensure config flow and every exposed state/name are translated."""
 
 import json
+import re
 from pathlib import Path
 
+from custom_components.nginx_proxy_insight.overview_sensor import OVERVIEW_DESCRIPTION
 from custom_components.nginx_proxy_insight.sensor import (
     CERTIFICATE_COUNT,
     CERTIFICATE_SENSORS,
@@ -13,6 +15,7 @@ from custom_components.nginx_proxy_insight.sensor import (
 )
 
 ROOT = Path(__file__).parents[1] / "custom_components/nginx_proxy_insight"
+LANGUAGES = ("de", "en", "nl", "it", "fr", "pl", "es")
 
 
 def leaves(value, prefix=()):
@@ -20,14 +23,25 @@ def leaves(value, prefix=()):
         for key, child in value.items():
             yield from leaves(child, (*prefix, key))
     else:
-        yield prefix
+        yield prefix, value
 
 
 def test_native_translation_key_parity():
     source = json.loads((ROOT / "strings.json").read_text())
-    for locale in ("en", "de"):
+    assert source == json.loads((ROOT / "translations/en.json").read_text())
+    reference = dict(leaves(source))
+    assert {path.stem for path in (ROOT / "translations").glob("*.json")} == set(
+        LANGUAGES
+    )
+    for locale in LANGUAGES:
         translated = json.loads((ROOT / "translations" / f"{locale}.json").read_text())
-        assert set(leaves(source)) == set(leaves(translated))
+        actual = dict(leaves(translated))
+        assert set(reference) == set(actual)
+        for key, value in actual.items():
+            assert isinstance(value, str) and value.strip(), (locale, key)
+            assert sorted(re.findall(r"\{(\w+)\}", value)) == sorted(
+                re.findall(r"\{(\w+)\}", reference[key])
+            ), (locale, key)
         assert all(
             isinstance(translation, str) and translation.strip()
             for step in translated["config"]["step"].values()
@@ -41,6 +55,7 @@ def test_native_translation_key_parity():
             *CERTIFICATE_SENSORS,
             *PROBE_COUNT_SENSORS,
             *PROBE_HOST_SENSORS,
+            OVERVIEW_DESCRIPTION,
         ):
             assert sensors[description.key]["name"]
             if description.options:

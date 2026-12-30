@@ -1,0 +1,121 @@
+"""Language-neutral presentation data shared by sensors and the dashboard."""
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING
+
+from .models import ProxyHost
+from .probe import HostObservation, current_observation
+
+if TYPE_CHECKING:
+    from .coordinator import Snapshot
+
+
+def enabled_count(snapshot: "Snapshot", enabled: bool) -> int | None:
+    """A missing configuration flag prevents an authoritative count."""
+    if any(host.enabled is None for host in snapshot.hosts.values()):
+        return None
+    return sum(host.enabled is enabled for host in snapshot.hosts.values())
+
+
+def nginx_count(snapshot: "Snapshot") -> int | None:
+    """Count reported NPM configuration state, not measured reachability."""
+    hosts = snapshot.hosts.values()
+    if any(host.nginx_online is None for host in hosts):
+        return None
+    return sum(host.nginx_online is True for host in hosts)
+
+
+def probe_counts(
+    hosts: Mapping[int, ProxyHost], observations: Mapping[int, HostObservation]
+) -> dict[str, int]:
+    """Use exactly the same observations and semantics as the native sensors."""
+    counts = {
+        "proxy_reachable_count": 0,
+        "proxy_unreachable_count": 0,
+        "proxy_unverified_count": 0,
+    }
+    for host in hosts.values():
+        if host.enabled is False:
+            continue
+        observation = current_observation(host, observations)
+        value = observation.http.reachable if observation else None
+        key = {
+            True: "proxy_reachable_count",
+            False: "proxy_unreachable_count",
+            None: "proxy_unverified_count",
+        }[value]
+        counts[key] += 1
+    return counts
+
+
+def build_overview(
+    snapshot: "Snapshot",
+    observations: Mapping[int, HostObservation] | None,
+    *,
+    probes_enabled: bool,
+    certificates_enabled: bool,
+) -> dict:
+    """Publish only allowlisted current fields, with unknown distinct from zero."""
+    counts = {
+        "proxy_host_count": len(snapshot.hosts),
+        "enabled_host_count": enabled_count(snapshot, True),
+        "disabled_host_count": enabled_count(snapshot, False),
+        "nginx_online_count": nginx_count(snapshot),
+        "certificate_count": (
+            len(snapshot.certificates) if snapshot.certificates is not None else None
+        ),
+        "proxy_reachable_count": None,
+        "proxy_unreachable_count": None,
+        "proxy_unverified_count": None,
+    }
+    if probes_enabled and observations is not None:
+        counts.update(probe_counts(snapshot.hosts, observations))
+    hosts = []
+    for host in sorted(snapshot.hosts.values(), key=lambda item: item.id):
+        result = (
+            current_observation(host, observations)
+            if probes_enabled and observations is not None
+            else None
+        )
+        hosts.append(
+            {
+                "id": host.id,
+                "domain_names": (
+                    list(host.domain_names) if host.domain_names is not None else None
+                ),
+                "enabled": host.enabled,
+                "nginx_online": host.nginx_online,
+                "forward_host": host.forward_host,
+                "forward_port": host.forward_port,
+                "forward_scheme": host.forward_scheme,
+                "certificate_id": host.certificate_id,
+                "http_reachable": result.http.reachable if result else None,
+                "http_status": result.http.status if result else None,
+                "response_ms": result.http.response_ms if result else None,
+                "tcp_reachable": result.tcp_reachable if result else None,
+            }
+        )
+    certificates = None
+    if certificates_enabled and snapshot.certificates is not None:
+        certificates = [
+            {
+                "id": cert.id,
+                "name": cert.nice_name,
+                "domain_names": (
+                    list(cert.domain_names) if cert.domain_names is not None else None
+                ),
+                "provider": cert.provider,
+                "expires_on": cert.expires_on.isoformat() if cert.expires_on else None,
+            }
+            for cert in sorted(snapshot.certificates.values(), key=lambda item: item.id)
+        ]
+    return {
+        "schema_version": 1,
+        "api_status": "ok" if snapshot.health.status == "OK" else "other",
+        "version": snapshot.health.version,
+        "probes_enabled": probes_enabled,
+        "certificates_enabled": certificates_enabled,
+        "counts": counts,
+        "hosts": hosts,
+        "certificates": certificates,
+    }

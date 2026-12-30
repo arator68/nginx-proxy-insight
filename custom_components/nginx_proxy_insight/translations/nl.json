@@ -1,0 +1,169 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Nginx Proxy Insight instellen",
+        "description": "Verbind met een NPM-account met leesrechten. De integratie wijzigt de proxyconfiguratie niet.",
+        "data": {
+          "url": "NPM-server-URL",
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord",
+          "allow_http": "Onversleuteld HTTP expliciet toestaan",
+          "monitor_certificates": "SSL-certificaten bewaken",
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+        },
+        "data_description": {
+          "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
+          "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
+          "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+        }
+      },
+      "reauth_confirm": {
+        "title": "NPM opnieuw verifiëren",
+        "description": "Voer de huidige inloggegevens voor dezelfde NPM-instantie in.",
+        "data": {
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "NPM opnieuw configureren",
+        "description": "Wijzig het account of de certificaatbewaking. Voeg voor een andere server een nieuwe integratie toe.",
+        "data": {
+          "url": "NPM-server-URL",
+          "username": "Gebruikersnaam (e-mailadres)",
+          "password": "Wachtwoord",
+          "allow_http": "Onversleuteld HTTP expliciet toestaan",
+          "monitor_certificates": "SSL-certificaten bewaken",
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+        },
+        "data_description": {
+          "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
+          "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
+          "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Ongeldige server-URL. Gebruik HTTPS of expliciet toegestaan HTTP.",
+      "invalid_auth": "Ongeldige inloggegevens.",
+      "insufficient_permissions": "Vereiste leesrechten ontbreken.",
+      "cannot_connect": "Kan geen verbinding maken met NPM. Controleer de URL en het TLS-certificaat.",
+      "invalid_response": "Onverwacht API-antwoord of NPM is nog niet gereed.",
+      "two_factor_required": "Dit account vereist tweefactorauthenticatie. De interactieve aanmeldprocedure wordt nog niet ondersteund.",
+      "different_server": "Voeg een andere server als nieuwe integratie toe om apparaatidentiteiten te behouden."
+    },
+    "abort": {
+      "already_configured": "Deze NPM-instantie is al geconfigureerd.",
+      "reauth_successful": "Opnieuw verifiëren geslaagd.",
+      "reconfigure_successful": "Configuratie bijgewerkt."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "api_status": {
+        "name": "API-status",
+        "state": {
+          "ok": "OK",
+          "other": "Andere status"
+        }
+      },
+      "version": {
+        "name": "Versie"
+      },
+      "proxy_host_count": {
+        "name": "Zichtbare proxyhosts"
+      },
+      "enabled_host_count": {
+        "name": "Ingeschakelde proxyhosts"
+      },
+      "disabled_host_count": {
+        "name": "Uitgeschakelde proxyhosts"
+      },
+      "nginx_online_count": {
+        "name": "Door NPM als online gemelde proxyhosts"
+      },
+      "certificate_count": {
+        "name": "Zichtbare SSL-certificaten"
+      },
+      "primary_domain": {
+        "name": "Hoofddomein"
+      },
+      "forward_host": {
+        "name": "Doelhost"
+      },
+      "forward_port": {
+        "name": "Doelpoort"
+      },
+      "forward_scheme": {
+        "name": "Doorstuurprotocol",
+        "state": {
+          "http": "HTTP",
+          "https": "HTTPS"
+        }
+      },
+      "certificate_id": {
+        "name": "Certificaat-ID"
+      },
+      "provider": {
+        "name": "Certificaataanbieder"
+      },
+      "expires_on": {
+        "name": "Vervaldatum certificaat"
+      },
+      "proxy_http_status": {
+        "name": "HTTP-statuscode"
+      },
+      "proxy_response_time": {
+        "name": "HTTP-responstijd"
+      },
+      "proxy_reachable_count": {
+        "name": "Via HTTP bereikbare proxyhosts"
+      },
+      "proxy_unreachable_count": {
+        "name": "HTTP onbereikbaar of serverfout"
+      },
+      "proxy_unverified_count": {
+        "name": "Niet-gecontroleerde proxyhosts"
+      },
+      "dashboard_overview": {
+        "name": "Dashboardoverzicht",
+        "state": {
+          "ready": "Gereed"
+        }
+      }
+    },
+    "binary_sensor": {
+      "enabled": {
+        "name": "Ingeschakeld"
+      },
+      "nginx_online": {
+        "name": "NPM-nginx-configuratiestatus"
+      },
+      "proxy_http_reachable": {
+        "name": "HTTP bereikbaar (zonder serverfout)"
+      },
+      "target_tcp_reachable": {
+        "name": "Doelpoort bereikbaar"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Bereikbaarheidsbewaking",
+        "description": "Actieve controles worden uitgevoerd vanuit Home Assistant. Schakel dit alleen in voor vertrouwde bestemmingen die je beheert.",
+        "data": {
+          "active_probes": "Actieve bereikbaarheidscontroles",
+          "probe_interval": "Controle-interval"
+        },
+        "data_description": {
+          "active_probes": "HTTP HEAD-verzoek naar het hoofddomein en TCP-verbinding met de doelpoort. Geen authenticatie of omleidingen. HTTPS-certificaten worden geverifieerd.",
+          "probe_interval": "Seconden tussen controles (30–3600)."
+        }
+      }
+    }
+  }
+}
