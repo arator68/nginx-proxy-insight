@@ -4,6 +4,11 @@ import json
 import re
 from pathlib import Path
 
+from custom_components.nginx_proxy_insight.dead_host_entity import (
+    DEAD_HOST_COUNTS,
+    DEAD_HOST_PROBE_SENSORS,
+    DEAD_HOST_SENSORS,
+)
 from custom_components.nginx_proxy_insight.health_sensor import HEALTH_DESCRIPTION
 from custom_components.nginx_proxy_insight.history_sensor import HISTORY_SENSORS
 from custom_components.nginx_proxy_insight.host_health_entity import (
@@ -74,6 +79,9 @@ def test_native_translation_key_parity():
             *REDIRECTION_COUNTS,
             *REDIRECTION_SENSORS,
             *REDIRECTION_PROBE_SENSORS,
+            *DEAD_HOST_COUNTS,
+            *DEAD_HOST_SENSORS,
+            *DEAD_HOST_PROBE_SENSORS,
             *STREAM_COUNTS,
             *STREAM_SENSORS,
             STREAM_TIME,
@@ -103,17 +111,21 @@ def test_native_translation_key_parity():
             "udp_forwarding",
             "stream_tcp_reachable",
             "stream_target_tcp_reachable",
+            "dead_host_matches",
+            "dead_host_ssl_forced",
         }
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
             "select_host",
             "select_redirection_host",
             "select_stream",
+            "select_dead_host",
         }
         assert set(translated["options"]["step"]["global_settings"]["data"]) == {
             "active_probes",
             "active_redirection_probes",
             "active_stream_probes",
+            "active_dead_host_probes",
             "stream_probe_host",
             "probe_interval",
             "slow_response_ms",
@@ -122,17 +134,26 @@ def test_native_translation_key_parity():
         assert set(translated["options"]["step"]["host_settings"]["data"]) == {
             "slow_response_ms",
             "failure_count",
-            "host_monitoring",
-            "maintenance",
             "maintenance_npm",
         }
         assert set(
             translated["options"]["step"]["redirection_host_settings"]["data"]
         ) == {
-            "maintenance",
             "maintenance_npm",
         }
         assert set(translated["options"]["step"]["stream_settings"]["data"]) == {
-            "maintenance",
             "maintenance_npm",
         }
+        assert set(translated["options"]["step"]["dead_host_settings"]["data"]) == {
+            "maintenance_npm",
+        }
+        for step in (
+            "host_settings",
+            "redirection_host_settings",
+            "stream_settings",
+            "dead_host_settings",
+        ):
+            settings = translated["options"]["step"][step]
+            assert set(settings["data"]) == set(settings["data_description"])
+            assert "maintenance" not in settings["data"]
+        assert "use_maintenance_switch" not in translated["options"]["error"]

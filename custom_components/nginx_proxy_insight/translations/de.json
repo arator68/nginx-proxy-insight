@@ -265,6 +265,39 @@
       },
       "stream_last_outage": {
         "name": "Letzter beobachteter TCP-Ausfall"
+      },
+      "dead_host_count": {
+        "name": "404-Hosts"
+      },
+      "dead_host_enabled_count": {
+        "name": "404-Hosts – Aktiv"
+      },
+      "dead_host_disabled_count": {
+        "name": "404-Hosts – Deaktiviert"
+      },
+      "dead_host_online_count": {
+        "name": "404-Hosts – NPM online"
+      },
+      "dead_host_maintenance_count": {
+        "name": "404-Hosts – In Wartung"
+      },
+      "dead_host_unverified_count": {
+        "name": "404-Hosts – Nicht geprüft"
+      },
+      "dead_host_match_count": {
+        "name": "404-Hosts – Korrekt"
+      },
+      "dead_host_failed_count": {
+        "name": "404-Hosts – Fehler"
+      },
+      "dead_host_expected_status": {
+        "name": "Erwarteter HTTP-Status"
+      },
+      "dead_host_http_status": {
+        "name": "Gemessener HTTP-Status"
+      },
+      "dead_host_response_time": {
+        "name": "HTTP-Antwortzeit des 404-Hosts"
       }
     },
     "binary_sensor": {
@@ -303,6 +336,12 @@
       },
       "stream_target_tcp_reachable": {
         "name": "Ziel-TCP"
+      },
+      "dead_host_matches": {
+        "name": "404 korrekt"
+      },
+      "dead_host_ssl_forced": {
+        "name": "SSL erzwingen"
       }
     },
     "switch": {
@@ -319,7 +358,8 @@
           "global_settings": "Globale Vorgaben",
           "select_host": "Proxy-Host konfigurieren",
           "select_redirection_host": "Weiterleitungs-Host konfigurieren",
-          "select_stream": "Stream konfigurieren"
+          "select_stream": "Stream konfigurieren",
+          "select_dead_host": "404-Host konfigurieren"
         }
       },
       "global_settings": {
@@ -332,7 +372,8 @@
           "failure_count": "Aufeinanderfolgende Fehlprüfungen",
           "active_redirection_probes": "Aktive Weiterleitungsprüfungen",
           "active_stream_probes": "Aktive Stream-TCP-Prüfungen",
-          "stream_probe_host": "Prüfadresse"
+          "stream_probe_host": "Prüfadresse",
+          "active_dead_host_probes": "Aktive 404-Host-Prüfungen"
         },
         "data_description": {
           "active_probes": "HTTP-HEAD-Anfrage an die Hauptdomain und TCP-Verbindung zum Zielport. Keine Anmeldung, keine Weiterleitungen. HTTPS-Zertifikate werden geprüft.",
@@ -341,7 +382,8 @@
           "failure_count": "Anzahl aufeinanderfolgender Fehlprüfungen bis zu einer Störung oder Warnung (1–10). Rohmesswerte bleiben sofort sichtbar.",
           "active_redirection_probes": "Weiterleitungsprüfungen senden eine HEAD-Anfrage an die primäre Quelldomain und vergleichen Status und Ziel, ohne der Weiterleitung zu folgen.",
           "active_stream_probes": "TCP-Verbindungsprüfung, kein Nachweis der Weiterleitung oder TLS-Funktion. UDP wird nicht aktiv geprüft.",
-          "stream_probe_host": "Optionaler NPM-Hostname oder IP-Adresse für Eingangsport-Prüfungen. Leer verwendet den Hostnamen der API-URL."
+          "stream_probe_host": "Optionaler NPM-Hostname oder IP-Adresse für Eingangsport-Prüfungen. Leer verwendet den Hostnamen der API-URL.",
+          "active_dead_host_probes": "HEAD-Anfrage an die Hauptdomain mit erwartetem HTTP-Status 404. Keine Weiterleitungen; HTTPS-Zertifikate werden geprüft. Eine 404-Antwort allein identifiziert die NPM-Regel nicht."
         }
       },
       "select_host": {
@@ -352,17 +394,13 @@
       },
       "host_settings": {
         "title": "Proxy-Host-Einstellungen",
-        "description": "Überwachungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "description": "Überwachungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "host_monitoring": "Diesen Proxy-Host überwachen",
-          "maintenance": "Wartungsmodus",
           "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
           "failure_count": "Aufeinanderfolgende Fehlprüfungen",
           "maintenance_npm": "Proxy-Host während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "host_monitoring": "Deaktiviert nur die aktiven Prüfungen und Alarme dieses Hosts. Inventar und bisherige Statistiken bleiben erhalten.",
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "slow_response_ms": "−1 übernimmt die globale Warnschwelle, 0 deaktiviert Antwortzeitwarnungen; sonst Millisekunden.",
           "failure_count": "0 übernimmt die globale Vorgabe, 1–10 legt die Anzahl aufeinanderfolgender Fehlprüfungen fest.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Proxy-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
@@ -376,13 +414,11 @@
       },
       "redirection_host_settings": {
         "title": "Weiterleitungs-Host-Einstellungen",
-        "description": "Wartungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "description": "Wartungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "maintenance": "Wartungsmodus",
           "maintenance_npm": "Weiterleitungs-Host während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Weiterleitungs-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
         }
       },
@@ -394,14 +430,28 @@
       },
       "stream_settings": {
         "title": "Stream-Einstellungen",
-        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional.",
+        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "maintenance": "Wartungsmodus",
           "maintenance_npm": "Stream während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Erfordert NPM 2.17.1 und Stream-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
+        }
+      },
+      "select_dead_host": {
+        "title": "404-Host auswählen",
+        "data": {
+          "host_id": "404-Hosts"
+        }
+      },
+      "dead_host_settings": {
+        "title": "404-Host-Einstellungen",
+        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
+        "data": {
+          "maintenance_npm": "404-Host während der Wartung auch in NPM deaktivieren"
+        },
+        "data_description": {
+          "maintenance_npm": "Erfordert NPM 2.17.1 und 404-Host-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
         }
       }
     },
@@ -409,15 +459,16 @@
       "no_current_hosts": "Keine aktuellen Proxy-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
       "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut.",
       "no_current_redirections": "Keine aktuellen Weiterleitungs-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
-      "no_current_streams": "Keine aktuellen Streams vorhanden. Versuche es erneut, sobald das Inventar verfügbar ist."
+      "no_current_streams": "Keine aktuellen Streams vorhanden. Versuche es erneut, sobald das Inventar verfügbar ist.",
+      "no_current_dead_hosts": "Keine aktuellen 404-Hosts verfügbar. Erneut versuchen, wenn der Bestand verfügbar ist."
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",
-      "use_maintenance_switch": "Verwende den Wartungsschalter des Geräts, um den gekoppelten Wartungsmodus zu ändern.",
       "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst.",
       "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar.",
       "stream_unavailable": "Der ausgewählte Stream ist nicht mehr verfügbar.",
-      "invalid_stream_probe_host": "Gib einen gültigen Hostnamen oder eine IP-Adresse ein."
+      "invalid_stream_probe_host": "Gib einen gültigen Hostnamen oder eine IP-Adresse ein.",
+      "dead_host_unavailable": "Der ausgewählte 404-Host ist nicht mehr verfügbar."
     }
   },
   "exceptions": {

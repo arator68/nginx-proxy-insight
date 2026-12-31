@@ -381,6 +381,90 @@ class RedirectionHostControl:
 
 
 @dataclass(frozen=True, slots=True)
+class DeadHost:
+    """Configured NPM 404 host, not a proxy destination."""
+
+    id: int
+    domain_names: tuple[str, ...] | None
+    enabled: bool | None
+    nginx_online: bool | None
+    certificate_id: int | None
+    ssl_forced: bool | None
+
+    @classmethod
+    def from_json(cls, value: object) -> "DeadHost":
+        data = object_value(value)
+        meta = data.get("meta")
+        if meta is not None:
+            meta = object_value(meta)
+        return cls(
+            integer(data.get("id"), 1),
+            domains(data.get("domain_names")),
+            optional_boolean(data.get("enabled")),
+            optional_boolean(meta.get("nginx_online") if meta is not None else None),
+            optional_integer(data.get("certificate_id"), 0),
+            optional_boolean(data.get("ssl_forced")),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DeadHostControl:
+    """Fresh identity and revision for explicit NPM 404-host activation."""
+
+    host: DeadHost
+    identity: str
+    revision: str
+
+    @classmethod
+    def from_json(cls, value: object) -> "DeadHostControl":
+        data = object_value(value)
+        host = DeadHost.from_json(data)
+        flags = tuple(
+            optional_boolean(data.get(key))
+            for key in (
+                "ssl_forced",
+                "hsts_enabled",
+                "hsts_subdomains",
+                "http2_support",
+            )
+        )
+        advanced = data.get("advanced_config")
+        if (
+            not host.domain_names
+            or host.enabled is None
+            or host.certificate_id is None
+            or None in flags
+            or not isinstance(advanced, str)
+        ):
+            raise InvalidResponse("Incomplete 404 host configuration")
+
+        def revision_value(key):
+            try:
+                value = datetime.fromisoformat(string(data.get(key)))
+            except ValueError:
+                raise InvalidResponse("Invalid 404 host revision") from None
+            if value.tzinfo is not None:
+                value = value.astimezone(UTC)
+            return value.isoformat()
+
+        identity = sha256(
+            repr(
+                (
+                    "dead_host",
+                    host.id,
+                    revision_value("created_on"),
+                    integer(data.get("owner_user_id"), 1),
+                    host.domain_names,
+                    host.certificate_id,
+                    flags,
+                    advanced,
+                )
+            ).encode()
+        ).hexdigest()
+        return cls(host, identity, revision_value("modified_on"))
+
+
+@dataclass(frozen=True, slots=True)
 class Certificate:
     """Public certificate metadata only; never raw meta, key or credentials."""
 
@@ -403,7 +487,9 @@ class Certificate:
         )
 
 
-def parse_inventory[Record: (ProxyHost, Certificate, RedirectionHost)](
+def parse_inventory[
+    Record: (ProxyHost, Certificate, RedirectionHost, Stream, DeadHost)
+](
     payload: object, model: type[Record]
 ) -> tuple[Record, ...]:
     """Accept a valid list atomically; reject duplicate resource identifiers."""
@@ -423,6 +509,7 @@ def resource_identity(entry_id: str, resource_kind: str, resource_id: int) -> st
         "certificate",
         "redirection_host",
         "stream",
+        "dead_host",
     ):
         raise ValueError("Invalid resource identity")
     return f"{entry_id}:{resource_kind}:{integer(resource_id, 1)}"

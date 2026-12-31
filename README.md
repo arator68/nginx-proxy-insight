@@ -8,13 +8,13 @@ Independent Home Assistant integration for monitoring of Nginx Proxy Manager (re
 
 - Native config flow, reauthentication and reconfiguration for the same NPM server.
 - API status/version, visible proxy host and certificate counts.
-- One device for each visible proxy host and SSL certificate, discovered automatically.
+- One device for each visible proxy host, redirection host, stream, 404 host and monitored SSL certificate, discovered automatically.
 - Reported enabled and nginx configuration status, primary domain, forwarding host/port/scheme, certificate ID, certificate provider and expiry. The NPM online count includes only enabled hosts with a positive NPM configuration status.
 - Stable HA entity and device identities scoped to the config entry and resource ID.
 - Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
 
-NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration does not change NPM configuration.
+NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration is read-only except for explicitly opted-in, user-triggered coupled maintenance activation.
 
 ## Setup
 
@@ -81,6 +81,10 @@ show_hosts: true
 show_certificates: true
 show_redirection_summary: false
 show_redirection_hosts: false
+show_stream_summary: false
+show_streams: false
+show_dead_host_summary: false
+show_dead_hosts: false
 ```
 
 With a single instance the card selects the dashboard overview sensor
@@ -88,8 +92,8 @@ automatically. For multiple instances, select the desired sensor in the visual
 editor or set `entity` to its actual entity ID. Optional `title` and `appearance` customize presentation. Under **Visible
 sections** in the visual editor, the header (title/API status/version),
 summary counters, health summary, incidents and their history, proxy hosts,
-SSL certificates, redirection summary and redirection hosts can be independently switched on or off. The six existing
-sections default to on; both redirection sections default to off, preserving existing card configurations. You can
+SSL certificates, redirection summary/list, stream summary/list and 404 host summary/list can be independently switched on or off. The six original
+sections default to on; the six additional sections default to off, preserving existing card configurations. You can
 place several cards for the same NPM instance on a dashboard, each with its
 own section selection, title, appearance and expanded details. For example,
 use a dedicated proxy host list:
@@ -193,18 +197,25 @@ The incident starts at the first check of the confirming consecutive series.
 Use Configure → Configure a proxy host to choose a current proxy host by its
 stable NPM ID. Each host can override the default response threshold (-1 means
 inherit, 0 disables latency warnings) and number of failed checks (0 means
-inherit). Turning off local monitoring or enabling manual maintenance mode
-suspends HTTP/TCP probes and incident alerts without changing NPM configuration.
+inherit). Each enabled proxy host is monitored whenever global active checks
+are enabled, except while maintenance mode is active. Maintenance suspends
+HTTP/TCP probes and incident alerts; by default it does not change NPM.
 Maintenance persists until explicitly turned off. Existing measurements remain
 historical; paused time is never counted as uptime or downtime, and ending
 monitoring does not mean recovery. Global probes must still be enabled for any
 per-host policy to take effect. Settings are saved per NPM instance, persist
-across reloads and renames, and can be reset by enabling monitoring, switching
-maintenance off and selecting both inherited values.
+across reloads and renames, and can be reset by switching maintenance off,
+disabling optional coupling and selecting both inherited values. The retired
+per-host monitoring flag is ignored after upgrading: previously excluded hosts
+resume checks unless they are disabled in NPM, in maintenance, or global active
+checks are off. Other settings, history and entity IDs are retained.
 
-The native **Maintenance mode** switch on each proxy host device uses the same
-persisted setting as Configure → Configure a proxy host. It can be controlled
-with standard Home Assistant switch actions, dashboards and automations.
+The native **Maintenance mode** switch on each proxy host device is the only
+control for starting and ending maintenance. The per-host configuration only
+sets the alert thresholds and optional NPM coupling; saving it preserves the
+current maintenance state. All four resource types use the same separation.
+The device switch can be controlled with standard Home Assistant switch actions,
+dashboards and automations.
 Switching it does not reload the integration. By default it does not request changes from NPM.
 The selected host's previous observations and pending failure streak are
 invalidated immediately; an already running probe's result is discarded.
@@ -305,3 +316,16 @@ The same 24-hour / 7-day / 30-day observed-time history, outages, downtime, last
 Every visible stream has a native maintenance switch, independent of active checks. Default is local pause. Configure a stream to optionally couple it to NPM activation; native NPM 2.17.1 enable/disable routes use the same readback, ownership and revision safeguards as the other resource types. A stream using the integration API port cannot be disabled through the switch. Previously disabled streams stay disabled; no automatic cleanup or enable on startup.
 
 Select `show_stream_summary: true` and/or `show_streams: true` independently in the card editor. Both default to off, preserving existing card configurations.
+
+
+## 404 hosts
+
+NPM 404 hosts are discovered through their own optional inventory with 404-host view permission. Each visible host has a separate HA device with primary domain, domain aliases, activation, NPM nginx status, certificate ID, force-SSL flag and expected HTTP status (404). Unavailable inventory stays unknown, not empty; it never authorizes registry cleanup.
+
+Enable **Active 404 host checks** in the global settings (off by default). Home Assistant sends an unauthenticated HEAD request to the literal primary domain at the root path, using HTTPS if a certificate is configured, otherwise HTTP. TLS certificates are verified, redirects are not followed and no body is read. An actual HTTP 404 is a successful check; other statuses and connection errors are failed checks. A 404 response alone does not establish that the specific NPM host rule responded. NPM configuration status remains separate. Alternate domains and arbitrary paths are not checked.
+
+The same 24-hour, 7-day and 30-day observed-time availability, outages, downtime, last outage and hourly latency chart are available. History is stored independently of all other host types; disabled/paused hosts and missing observations do not accrue measured time. Changing the checked domain or certificate starts a new series. Existing proxy health and incident summaries remain proxy-specific.
+
+Every 404 host has a maintenance switch, even with active checks disabled. Local-only pause is the default. In **Configure → Configure a 404 host**, optionally enable NPM coupling (NPM 2.17.1 and 404-host manage permission). The shared transaction and readback safeguards restore only an activation owned by maintenance. No write retries, startup enables, or automatic registry cleanup.
+
+Enable `show_dead_host_summary: true` and/or `show_dead_hosts: true` in the card editor. Both default to off; they can be independently enabled in separate cards.

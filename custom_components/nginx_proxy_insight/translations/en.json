@@ -265,6 +265,39 @@
       },
       "stream_last_outage": {
         "name": "Last observed TCP outage"
+      },
+      "dead_host_count": {
+        "name": "404 hosts"
+      },
+      "dead_host_enabled_count": {
+        "name": "404 hosts – Enabled"
+      },
+      "dead_host_disabled_count": {
+        "name": "404 hosts – Disabled"
+      },
+      "dead_host_online_count": {
+        "name": "404 hosts – NPM online"
+      },
+      "dead_host_maintenance_count": {
+        "name": "404 hosts – In maintenance"
+      },
+      "dead_host_unverified_count": {
+        "name": "404 hosts – Unverified"
+      },
+      "dead_host_match_count": {
+        "name": "404 hosts – Correct"
+      },
+      "dead_host_failed_count": {
+        "name": "404 hosts – Failed"
+      },
+      "dead_host_expected_status": {
+        "name": "Expected HTTP status"
+      },
+      "dead_host_http_status": {
+        "name": "Observed HTTP status"
+      },
+      "dead_host_response_time": {
+        "name": "404 response time"
       }
     },
     "binary_sensor": {
@@ -303,6 +336,12 @@
       },
       "stream_target_tcp_reachable": {
         "name": "Target TCP"
+      },
+      "dead_host_matches": {
+        "name": "404 correct"
+      },
+      "dead_host_ssl_forced": {
+        "name": "Force SSL"
       }
     },
     "switch": {
@@ -319,7 +358,8 @@
           "global_settings": "Global defaults",
           "select_host": "Configure a proxy host",
           "select_redirection_host": "Configure a redirection host",
-          "select_stream": "Configure a stream"
+          "select_stream": "Configure a stream",
+          "select_dead_host": "Configure a 404 host"
         }
       },
       "global_settings": {
@@ -332,7 +372,8 @@
           "failure_count": "Consecutive failed checks",
           "active_redirection_probes": "Active redirection checks",
           "active_stream_probes": "Active stream TCP checks",
-          "stream_probe_host": "Probe address"
+          "stream_probe_host": "Probe address",
+          "active_dead_host_probes": "Active 404 host checks"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
@@ -341,7 +382,8 @@
           "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate.",
           "active_redirection_probes": "Redirection checks use HEAD on their primary source domain and compare the expected status and destination without following the redirect.",
           "active_stream_probes": "TCP connection checks do not prove forwarding or TLS functionality. UDP is not actively checked.",
-          "stream_probe_host": "Optional NPM hostname or IP address for listener checks. Leave blank to use the API URL hostname."
+          "stream_probe_host": "Optional NPM hostname or IP address for listener checks. Leave blank to use the API URL hostname.",
+          "active_dead_host_probes": "HEAD to the primary domain, expecting HTTP 404. No redirects are followed; HTTPS certificates are verified. A 404 alone does not identify the responding NPM rule."
         }
       },
       "select_host": {
@@ -352,17 +394,13 @@
       },
       "host_settings": {
         "title": "Proxy host settings",
-        "description": "Monitoring settings for {host}. NPM activation control is optional.",
+        "description": "Monitoring settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "host_monitoring": "Monitor this proxy host",
-          "maintenance": "Maintenance mode",
           "slow_response_ms": "Slow HTTP response threshold",
           "failure_count": "Consecutive failed checks",
           "maintenance_npm": "Also disable proxy host in NPM during maintenance"
         },
         "data_description": {
-          "host_monitoring": "Disable only the active checks and alarms for this host. Inventory and past statistics remain available.",
-          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "slow_response_ms": "Use -1 for the global threshold, 0 to disable latency warnings, or a value in milliseconds.",
           "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks.",
           "maintenance_npm": "Only NPM 2.17.1 with proxy host manage permissions. Use the maintenance switch to change NPM activation. The previous activation state is restored when safe."
@@ -376,13 +414,11 @@
       },
       "redirection_host_settings": {
         "title": "Redirection host settings",
-        "description": "Maintenance settings for {host}. NPM activation control is optional.",
+        "description": "Maintenance settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "maintenance": "Maintenance mode",
           "maintenance_npm": "Also disable redirection host in NPM during maintenance"
         },
         "data_description": {
-          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "maintenance_npm": "Requires NPM 2.17.1 with redirection-host manage permissions. Use the maintenance switch to control NPM. The previous activation state is restored when safe."
         }
       },
@@ -394,14 +430,28 @@
       },
       "stream_settings": {
         "title": "Stream settings",
-        "description": "Maintenance settings for {host}. NPM coupling is optional.",
+        "description": "Maintenance settings for {host}. NPM coupling is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "maintenance": "Maintenance mode",
           "maintenance_npm": "Also disable stream in NPM during maintenance"
         },
         "data_description": {
-          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "maintenance_npm": "Requires NPM 2.17.1 and stream manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
+        }
+      },
+      "select_dead_host": {
+        "title": "Select a 404 host",
+        "data": {
+          "host_id": "404 hosts"
+        }
+      },
+      "dead_host_settings": {
+        "title": "404 host settings",
+        "description": "Maintenance settings for {host}. NPM coupling is optional. Use the device maintenance switch to start and end maintenance.",
+        "data": {
+          "maintenance_npm": "Also disable 404 host in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance_npm": "Requires NPM 2.17.1 and 404-host manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
         }
       }
     },
@@ -409,15 +459,16 @@
       "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available.",
       "maintenance_busy": "A maintenance action is in progress. Try again when it finishes.",
       "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available.",
-      "no_current_streams": "No current streams are available. Retry when inventory is available."
+      "no_current_streams": "No current streams are available. Retry when inventory is available.",
+      "no_current_dead_hosts": "No current 404 hosts are available. Retry when inventory is available."
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available.",
-      "use_maintenance_switch": "Use the device maintenance switch to change coupled maintenance.",
       "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling.",
       "redirection_host_unavailable": "The selected redirection host is no longer available.",
       "stream_unavailable": "The selected stream is no longer available.",
-      "invalid_stream_probe_host": "Enter a valid hostname or IP address."
+      "invalid_stream_probe_host": "Enter a valid hostname or IP address.",
+      "dead_host_unavailable": "The selected 404 host is no longer available."
     }
   },
   "exceptions": {

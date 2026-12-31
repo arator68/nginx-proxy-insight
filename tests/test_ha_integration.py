@@ -34,6 +34,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
+    CONF_DEAD_HOST_PROBES,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
     CONF_SLOW_RESPONSE_MS,
@@ -41,12 +42,18 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_STREAM_PROBES,
     DOMAIN,
 )
+from custom_components.nginx_proxy_insight.dead_host_probe import (
+    DeadHostObservation,
+    DeadHostTarget,
+)
 from custom_components.nginx_proxy_insight.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.nginx_proxy_insight.models import (
     AccountScope,
     Certificate,
+    DeadHost,
+    DeadHostControl,
     Health,
     InvalidResponse,
     ProxyHost,
@@ -57,8 +64,8 @@ from custom_components.nginx_proxy_insight.models import (
     StreamControl,
 )
 from custom_components.nginx_proxy_insight.monitoring import (
+    CONF_DEAD_HOST_SETTINGS,
     CONF_FAILURE_COUNT,
-    CONF_HOST_MONITORING,
     CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
     CONF_MAINTENANCE_NPM,
@@ -129,6 +136,7 @@ def api():
         instance.proxy_hosts = AsyncMock(return_value=(host(),))
         instance.redirection_hosts = AsyncMock(return_value=())
         instance.streams = AsyncMock(return_value=())
+        instance.dead_hosts = AsyncMock(return_value=())
         instance.certificates = AsyncMock(return_value=(certificate(),))
         instance.account_scope = AsyncMock(return_value=AccountScope(1, True, True))
         yield instance
@@ -959,7 +967,12 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
     first, second = host(), host(4, "second.example.test")
     api.proxy_hosts.return_value = (first, second)
     hass.config_entries.async_update_entry(
-        entry, options={CONF_ACTIVE_PROBES: True, CONF_FAILURE_COUNT: 2}
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_FAILURE_COUNT: 2,
+            CONF_HOST_SETTINGS: {"3": {"host_monitoring": False}},
+        },
     )
 
     def observed(resource, ok=True, latency=20):
@@ -969,7 +982,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             ok,
         )
 
-    async def host_options(monitor=True, maintenance=False, threshold=-1, failures=0):
+    async def host_options(threshold=-1, failures=0):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["type"] is FlowResultType.MENU
         result = await hass.config_entries.options.async_configure(
@@ -983,8 +996,6 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         result = await hass.config_entries.options.async_configure(
             result["flow_id"],
             user_input={
-                CONF_HOST_MONITORING: monitor,
-                CONF_MAINTENANCE: maintenance,
                 CONF_SLOW_RESPONSE_MS: threshold,
                 CONF_FAILURE_COUNT: failures,
             },
@@ -1005,13 +1016,15 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             hass, entry, "binary_sensor", "proxy_host:3:proxy_http_reachable"
         )
         central = entity_id(hass, entry, "sensor", "instance:network_health")
+        assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(health).state == "healthy"
         assert hass.states.get(problem).state == "off"
         assert hass.states.get(warning).state == "off"
 
         switch_id = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
         assert hass.states.get(switch_id).state == STATE_OFF
-        await host_options(maintenance=True, threshold=50, failures=3)
+        await set_maintenance(hass, switch_id, True)
+        await host_options(threshold=50, failures=3)
         assert hass.states.get(switch_id).state == STATE_ON
         assert set(scan.call_args.args[0]) == {4}
         assert hass.states.get(health).state == "maintenance"
@@ -1019,6 +1032,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert hass.states.get(raw).state == STATE_UNKNOWN
         assert hass.states.get(central).attributes["maintenance_hosts"] == 1
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_FAILURE_COUNT] == 3
+        assert "host_monitoring" not in entry.options[CONF_HOST_SETTINGS]["3"]
 
         # Global settings do not discard per-host overrides.
         result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -1038,8 +1052,10 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_MAINTENANCE]
         assert set(scan.call_args.args[0]) == {4}
 
-        # Resume without reusing any old result or manufacturing a recovery.
-        await host_options(threshold=50, failures=3)
+        # Resume only through the switch, then wait for a fresh observation.
+        await set_maintenance(hass, switch_id, False)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert hass.states.get(switch_id).state == STATE_OFF
         assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(health).state == "healthy"
@@ -1060,20 +1076,27 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert hass.states.get(warning).state == "on"
         assert hass.states.get(central).state == "problem"
 
-        await host_options(monitor=False)
+        await set_maintenance(hass, switch_id, True)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert set(scan.call_args.args[0]) == {4}
-        assert hass.states.get(health).state == "monitoring_disabled"
+        assert hass.states.get(health).state == "maintenance"
         assert hass.states.get(problem).state == STATE_UNKNOWN
-        assert hass.states.get(central).attributes["monitoring_disabled_hosts"] == 1
+        assert hass.states.get(central).attributes["maintenance_hosts"] == 1
         assert all(
             item["outcome"] == "monitoring_ended"
             for item in hass.states.get(central).attributes["health"]["recent"]
         )
         assert entity_id(hass, entry, "sensor", "proxy_host:3:host_health") == health
         await host_options()
+        assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_MAINTENANCE]
+        await set_maintenance(hass, switch_id, False)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert "3" not in entry.options[CONF_HOST_SETTINGS]
         assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(problem).state == STATE_UNKNOWN
+        api.set_proxy_enabled.assert_not_awaited()
 
 
 async def set_maintenance(hass, switch_id, enabled):
@@ -1165,7 +1188,7 @@ async def test_maintenance_switch_no_reload_or_other_host_gap(hass, entry, api):
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_SLOW_RESPONSE_MS] == 500
         assert entry.options[CONF_HOST_SETTINGS]["4"] == {CONF_FAILURE_COUNT: 1}
 
-        # The options flow reads the switch's saved value and other overrides.
+        # The options flow retains overrides but cannot control the pause.
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], user_input={"next_step_id": "select_host"}
@@ -1174,7 +1197,7 @@ async def test_maintenance_switch_no_reload_or_other_host_gap(hass, entry, api):
             result["flow_id"], user_input={"host_id": "3"}
         )
         defaults = result["data_schema"]({})
-        assert defaults[CONF_MAINTENANCE] is True
+        assert CONF_MAINTENANCE not in defaults
         assert defaults[CONF_FAILURE_COUNT] == 3
 
         clock.return_value = start + 120
@@ -1669,17 +1692,17 @@ async def test_redirection_maintenance_options_no_probes(hass, entry, api):
     )
     assert result["step_id"] == "redirection_host_settings"
     defaults = result["data_schema"]({})
-    assert defaults[CONF_MAINTENANCE] is True
+    assert CONF_MAINTENANCE not in defaults
     assert defaults[CONF_MAINTENANCE_NPM] is False
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: True, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["errors"]["base"] == "maintenance_coupling_locked"
     await set_maintenance(hass, switch, False)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: False, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -2052,3 +2075,441 @@ async def test_stream_coupled_maintenance_ownership(hass, entry, api, enabled):
     assert api.set_stream_enabled.await_count == 2 * int(enabled)
     api.set_proxy_enabled.assert_not_awaited()
     api.set_redirection_enabled.assert_not_awaited()
+
+
+def dead_host(host_id=3, *, enabled=True, domain="404.example.test"):
+    return DeadHost.from_json(
+        {
+            "id": host_id,
+            "domain_names": [domain],
+            "ssl_forced": False,
+            "certificate_id": 0,
+            "enabled": enabled,
+            "meta": {"nginx_online": True},
+        }
+    )
+
+
+@pytest.mark.asyncio
+async def test_dead_host_local_maintenance_isolated_and_inflight(hass, entry, api):
+    first, second = dead_host(), dead_host(4, domain="second.example.test")
+    api.dead_hosts.return_value = (first, second)
+    hass.config_entries.async_update_entry(entry, options={CONF_DEAD_HOST_PROBES: True})
+    results = {
+        item.id: DeadHostObservation(DeadHostTarget.from_host(item), True, 404, 10.1)
+        for item in (first, second)
+    }
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def normal_scan(targets):
+        return {key: results[key] for key in targets}
+
+    async def delayed_scan(targets):
+        started.set()
+        await release.wait()
+        return await normal_scan(targets)
+
+    with patch(
+        "custom_components.nginx_proxy_insight.dead_host_coordinator.DeadHostRunner.scan",
+        new_callable=AsyncMock,
+        side_effect=normal_scan,
+    ) as scan:
+        await setup_entry(hass, entry)
+        switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
+        proxy_switch = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+        other = entity_id(hass, entry, "binary_sensor", "dead_host:4:dead_host_matches")
+        raw = entity_id(hass, entry, "binary_sensor", "dead_host:3:dead_host_matches")
+        count = entity_id(hass, entry, "sensor", "instance:dead_host_maintenance_count")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        coordinator = entry.runtime_data
+        probes = coordinator.dead_host_probes
+        scan.side_effect = delayed_scan
+        task = asyncio.create_task(probes.async_refresh())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            await set_maintenance(hass, switch, True)
+            assert hass.states.get(switch).state == STATE_ON
+            assert hass.states.get(proxy_switch).state == STATE_OFF
+            assert hass.states.get(raw).state == STATE_UNKNOWN
+            assert hass.states.get(other).state == STATE_ON
+            assert hass.states.get(count).state == "1"
+            view = hass.states.get(overview).attributes["overview"]["dead_hosts"]
+            assert view["hosts"][0]["maintenance"]
+            assert view["counts"]["dead_host_unverified_count"] == 0
+            assert view["counts"]["dead_host_enabled_count"] == 2
+            await set_maintenance(hass, switch, False)
+            assert hass.states.get(raw).state == STATE_UNKNOWN
+        finally:
+            release.set()
+            await task
+        await hass.async_block_till_done()
+        assert set(probes.data) == {4}
+        assert hass.states.get(other).state == STATE_ON
+        scan.side_effect = normal_scan
+        await probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(raw).state == STATE_ON
+        await set_maintenance(hass, switch, True)
+        assert entry.runtime_data is coordinator
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == STATE_ON
+        assert set(scan.call_args.args[0]) == {4}
+        api.set_dead_host_enabled.assert_not_awaited()
+        api.dead_host_control.assert_not_awaited()
+        api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_dead_host_maintenance_options_no_probes(hass, entry, api):
+    api.dead_hosts.return_value = (dead_host(),)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
+    count = entity_id(hass, entry, "sensor", "instance:dead_host_maintenance_count")
+    await set_maintenance(hass, switch, True)
+    assert hass.states.get(count).state == "1"
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "select_dead_host"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"host_id": "3"}
+    )
+    assert result["step_id"] == "dead_host_settings"
+    defaults = result["data_schema"]({})
+    assert CONF_MAINTENANCE not in defaults
+    assert defaults[CONF_MAINTENANCE_NPM] is False
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_MAINTENANCE_NPM: True},
+    )
+    assert result["errors"]["base"] == "maintenance_coupling_locked"
+    await set_maintenance(hass, switch, False)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        user_input={CONF_MAINTENANCE_NPM: True},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_DEAD_HOST_SETTINGS]["3"][CONF_MAINTENANCE_NPM] is True
+    assert CONF_HOST_SETTINGS not in entry.options
+    api.set_dead_host_enabled.assert_not_awaited()
+
+
+def coupled_dead_host(hass, entry, api, *, enabled=True):
+    hass.config_entries.async_update_entry(
+        entry, options={CONF_DEAD_HOST_SETTINGS: {"3": {CONF_MAINTENANCE_NPM: True}}}
+    )
+    state = {"enabled": enabled, "revision": 0}
+
+    def inventory():
+        return dead_host(enabled=state["enabled"])
+
+    async def read(host_id):
+        assert host_id == 3
+        return DeadHostControl(
+            inventory(), "b" * 64, f"2026-01-01T00:00:{state['revision']:02d}"
+        )
+
+    async def write(host_id, enabled):
+        assert host_id == 3
+        state["enabled"] = enabled
+        state["revision"] += 1
+        api.dead_hosts.return_value = (inventory(),)
+
+    api.dead_hosts.return_value = (inventory(),)
+    api.dead_host_control.side_effect = read
+    api.set_dead_host_enabled.side_effect = write
+    return state, write
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_coupled_dead_host_restores_only_owned_activation(
+    hass, entry, api, enabled
+):
+    state, _ = coupled_dead_host(hass, entry, api, enabled=enabled)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
+    proxy = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
+    raw = entity_id(hass, entry, "binary_sensor", "dead_host:3:enabled")
+    count = entity_id(hass, entry, "sensor", "instance:dead_host_online_count")
+    await set_maintenance(hass, switch, True)
+    assert hass.states.get(switch).state == STATE_ON
+    assert hass.states.get(proxy).state == STATE_OFF
+    assert hass.states.get(raw).state == STATE_OFF
+    assert hass.states.get(count).state == "0"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert api.set_dead_host_enabled.await_count == int(enabled)
+    await set_maintenance(hass, switch, False)
+    assert state["enabled"] is enabled
+    assert hass.states.get(raw).state == (STATE_ON if enabled else STATE_OFF)
+    assert hass.states.get(switch).state == STATE_OFF
+    assert api.set_dead_host_enabled.await_count == 2 * int(enabled)
+    api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_coupled_dead_host_ambiguous_disable_and_revision_guard(hass, entry, api):
+    state, write = coupled_dead_host(hass, entry, api)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
+    api.health.return_value = Health("OK", True, "2.18.0")
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, True)
+    api.set_dead_host_enabled.assert_not_awaited()
+    api.health.return_value = Health("OK", True, "2.17.1")
+
+    async def ambiguous(host_id, enabled):
+        await write(host_id, enabled)
+        raise ConnectionFailed("Response lost")
+
+    api.set_dead_host_enabled.side_effect = ambiguous
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, True)
+    assert hass.states.get(switch).state == STATE_ON
+    assert state["enabled"] is False
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, False)
+    api.set_dead_host_enabled.assert_awaited_once_with(3, False)
+    # Manual verified restoration is not repeated by HA.
+    await write(3, True)
+    await set_maintenance(hass, switch, False)
+    assert hass.states.get(switch).state == STATE_OFF
+    api.set_dead_host_enabled.side_effect = write
+    await set_maintenance(hass, switch, True)
+    state["revision"] += 1
+    with pytest.raises(HomeAssistantError):
+        await set_maintenance(hass, switch, False)
+    assert hass.states.get(switch).state == STATE_ON
+    assert api.set_dead_host_enabled.await_count == 2
+    api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_dead_host_history_statistics_gaps_and_reload(hass, entry, api):
+    """Correctness, not target reachability; isolate same-ID proxy history."""
+    redirect = dead_host()
+    api.dead_hosts.return_value = (redirect,)
+    target = DeadHostTarget.from_host(redirect)
+    ok = DeadHostObservation(target, True, 404, 12.0)
+    wrong = DeadHostObservation(target, False, 302, 6.0)
+    failed = DeadHostObservation(target, False)
+    proxy_ok = HostObservation(
+        ProbeTarget.from_host(host()), HttpResult(True, 200, 30.0), True
+    )
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_DEAD_HOST_PROBES: True,
+            CONF_PROBE_INTERVAL: 60,
+        },
+    )
+    start = 1_800_000_000
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: proxy_ok},
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.dead_host_coordinator.DeadHostRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: ok},
+        ) as scan,
+        patch(
+            "custom_components.nginx_proxy_insight.history_store.time",
+            return_value=start,
+        ) as clock,
+    ):
+        await setup_entry(hass, entry)
+        probes = entry.runtime_data.dead_host_probes
+        uptime = entity_id(hass, entry, "sensor", "dead_host:3:availability_24h")
+        downtime = entity_id(hass, entry, "sensor", "dead_host:3:downtime_24h")
+        count = entity_id(hass, entry, "sensor", "dead_host:3:outages_24h")
+        last = entity_id(hass, entry, "sensor", "dead_host:3:last_outage")
+        switch = entity_id(hass, entry, "switch", "dead_host:3:maintenance")
+        overview = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+        proxy_uptime = entity_id(hass, entry, "sensor", "proxy_host:3:availability_24h")
+        assert uptime != proxy_uptime
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+
+        async def sample(offset, results):
+            clock.return_value = start + offset
+            scan.return_value = results
+            await entry.runtime_data.dead_host_probes.async_refresh()
+            await hass.async_block_till_done()
+
+        await sample(60, {3: wrong})
+        await sample(120, {3: failed})
+        await sample(180, {3: ok})
+        assert float(hass.states.get(uptime).state) == 33.33
+        assert float(hass.states.get(downtime).state) == 120
+        assert hass.states.get(count).state == "1"
+        assert hass.states.get(last).state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+        for period in ("7d", "30d"):
+            sensor = entity_id(
+                hass, entry, "sensor", f"dead_host:3:availability_{period}"
+            )
+            assert float(hass.states.get(sensor).state) == 33.33
+        view = hass.states.get(overview).attributes["overview"]
+        stats = view["dead_hosts"]["hosts"][0]["statistics"]
+        assert stats["periods"]["24h"]["checks"] == 4
+        assert stats["latency"][-1]["response_ms"] == 10.0
+        assert stats["latency"][-1]["failed_checks"] == 2
+        assert stats["last_outage_seconds"] == 120
+        assert view["hosts"][0]["statistics"]["periods"]["24h"]["checks"] == 1
+
+        # A local pause breaks continuity even when no scheduled round runs.
+        clock.return_value = start + 190
+        await set_maintenance(hass, switch, True)
+        await set_maintenance(hass, switch, False)
+        await sample(240, {3: ok})
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+        # A missed result and temporary loss of the optional inventory are gaps.
+        await sample(300, {})
+        await sample(360, {3: ok})
+        api.dead_hosts.side_effect = PermissionDenied("synthetic")
+        await refresh(hass, entry)
+        assert hass.states.get(uptime).state == STATE_UNAVAILABLE
+        api.dead_hosts.side_effect = None
+        await refresh(hass, entry)
+        await sample(420, {3: ok})
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+
+        # Reload persists aggregates and does not bridge the unobserved time.
+        clock.return_value = start + 450
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert (
+            entity_id(hass, entry, "sensor", "dead_host:3:availability_24h") == uptime
+        )
+        assert hass.states.get(uptime).attributes["observed_seconds"] == 180
+        assert float(hass.states.get(downtime).state) == 120
+        assert hass.states.get(count).state == "1"
+        assert hass.states.get(proxy_uptime).state == STATE_UNKNOWN
+
+        # Same numeric ID with a changed domain starts a new series.
+        changed = replace(redirect, domain_names=("changed.example.test",))
+        api.dead_hosts.return_value = (changed,)
+        await refresh(hass, entry)
+        assert hass.states.get(uptime).state == STATE_UNKNOWN
+        await sample(
+            510,
+            {3: DeadHostObservation(DeadHostTarget.from_host(changed), True, 404, 7.0)},
+        )
+        stats = hass.states.get(overview).attributes["overview"]["dead_hosts"]["hosts"][
+            0
+        ]["statistics"]
+        assert stats["periods"]["24h"]["checks"] == 1
+        assert stats["periods"]["24h"]["observed_seconds"] == 0
+        assert stats["last_outage"] is None
+        assert hass.states.get(count).state == "0"
+        assert probes is not entry.runtime_data.dead_host_probes
+        api.set_dead_host_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_dead_host_optional_inventory_and_stable_entities(hass, entry, api):
+    api.dead_hosts.return_value = (dead_host(),)
+    await setup_entry(hass, entry)
+    count = entity_id(hass, entry, "sensor", "instance:dead_host_count")
+    domain = entity_id(hass, entry, "sensor", "dead_host:3:primary_domain")
+    expected = entity_id(hass, entry, "sensor", "dead_host:3:dead_host_expected_status")
+    assert hass.states.get(count).state == "1"
+    assert hass.states.get(expected).state == "404"
+    assert entry.runtime_data.dead_host_probes is None
+    api.dead_hosts.side_effect = PermissionDenied("synthetic")
+    await refresh(hass, entry)
+    assert hass.states.get(count).state == STATE_UNAVAILABLE
+    assert hass.states.get(domain).state == STATE_UNAVAILABLE
+    assert entry.runtime_data.last_update_success
+    api.dead_hosts.side_effect = None
+    api.dead_hosts.return_value = ()
+    await refresh(hass, entry)
+    assert hass.states.get(count).state == "0"
+    assert hass.states.get(domain).state == STATE_UNAVAILABLE
+    api.dead_hosts.return_value = (dead_host(domain="new-404.example.test"),)
+    await refresh(hass, entry)
+    assert hass.states.get(count).state == "1"
+    assert entity_id(hass, entry, "sensor", "dead_host:3:primary_domain") == domain
+    assert hass.states.get(domain).state == "new-404.example.test"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("resource", "select_step", "settings_key"),
+    [
+        ("proxy_host", "select_host", CONF_HOST_SETTINGS),
+        ("redirection_host", "select_redirection_host", CONF_REDIRECTION_SETTINGS),
+        ("stream", "select_stream", CONF_STREAM_SETTINGS),
+        ("dead_host", "select_dead_host", CONF_DEAD_HOST_SETTINGS),
+    ],
+)
+async def test_device_switch_exclusively_owns_maintenance_state(
+    hass, entry, api, resource, select_step, settings_key
+):
+    """Options must not overwrite live switch changes or send NPM writes."""
+    api.redirection_hosts.return_value = (redirection(),)
+    api.streams.return_value = (stream(),)
+    api.dead_hosts.return_value = (dead_host(),)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", f"{resource}:3:maintenance")
+    assert hass.states.get(switch).state == STATE_OFF
+
+    async def open_settings():
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": select_step}
+        )
+        return await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"host_id": "3"}
+        )
+
+    form = await open_settings()
+    defaults = form["data_schema"]({})
+    expected = {CONF_MAINTENANCE_NPM}
+    if resource == "proxy_host":
+        expected |= {CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
+    assert set(defaults) == expected
+    assert defaults[CONF_MAINTENANCE_NPM] is False
+
+    # Toggle after opening the settings: submitting that older form must
+    # preserve the current stored state, not the state when it was opened.
+    await set_maintenance(hass, switch, True)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=defaults
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE] is True
+
+    form = await open_settings()
+    requested = {**form["data_schema"]({}), CONF_MAINTENANCE_NPM: True}
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=requested
+    )
+    assert result["errors"]["base"] == "maintenance_coupling_locked"
+    assert hass.states.get(switch).state == STATE_ON
+
+    # Stop via the actual device switch. Saving the still-open form is
+    # now allowed and must not re-enter maintenance or activate NPM.
+    await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=requested
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_OFF
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE] is False
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE_NPM] is True
+    api.set_proxy_enabled.assert_not_awaited()
+    api.set_redirection_enabled.assert_not_awaited()
+    api.set_stream_enabled.assert_not_awaited()
+    api.set_dead_host_enabled.assert_not_awaited()

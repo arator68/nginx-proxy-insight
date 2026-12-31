@@ -8,6 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import NpmConfigEntry
+from .dead_host_entity import DEAD_HOST_BINARY_SENSORS, DeadHostFlag, DeadHostMatch
 from .entity import NpmEntity, track_resources
 from .host_health_entity import NpmHostAlarm
 from .models import ProxyHost
@@ -62,6 +63,14 @@ async def async_setup_entry(
     """Add the reported configuration flags for all discovered proxy hosts."""
 
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "dead_host":
+            dead_hosts: list[NpmEntity] = [
+                DeadHostFlag(entry, resource_id, key)
+                for key in DEAD_HOST_BINARY_SENSORS
+            ]
+            if entry.runtime_data.dead_host_probes is not None:
+                dead_hosts.append(DeadHostMatch(entry, resource_id))
+            return dead_hosts
         if kind == "stream":
             streams: list[NpmEntity] = [
                 StreamFlag(entry, resource_id, key) for key in STREAM_FLAGS
@@ -103,4 +112,5 @@ async def async_setup_entry(
         representative_key="enabled",
         include_redirections=True,
         include_streams=True,
+        include_dead_hosts=True,
     )
