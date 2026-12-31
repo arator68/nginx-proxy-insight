@@ -371,7 +371,8 @@
           "select_host": "Proxyhost configureren",
           "select_redirection_host": "Een omleidingshost configureren",
           "select_stream": "Een stream configureren",
-          "select_dead_host": "Configureer een 404-host"
+          "select_dead_host": "Configureer een 404-host",
+          "tls_settings": "HTTPS-vertrouwensinstellingen"
         }
       },
       "global_settings": {
@@ -465,6 +466,13 @@
         "data_description": {
           "maintenance_npm": "Vereist NPM 2.17.1 en beheerrechten voor 404-hosts. Gebruik de onderhoudsschakelaar; de vorige status wordt hersteld als dat veilig is."
         }
+      },
+      "tls_settings": {
+        "title": "Eigen CA voor HTTPS-controles",
+        "description": "Plak openbare CA-certificaten in PEM-formaat. Systeemvertrouwen, certificaat- en hostnaamcontrole blijven actief. Geldt alleen voor HTTPS-controles van deze instantie, niet voor de NPM-API. Laat leeg om de eigen CA te verwijderen. Plak nooit privésleutels.",
+        "data": {
+          "probe_ca_pem": "Openbare CA-certificaten (PEM)"
+        }
       }
     },
     "abort": {
@@ -481,7 +489,8 @@
       "redirection_host_unavailable": "De geselecteerde omleidingshost is niet meer beschikbaar.",
       "stream_unavailable": "De geselecteerde stream is niet meer beschikbaar.",
       "invalid_stream_probe_host": "Voer een geldige hostnaam of IP-adres in.",
-      "dead_host_unavailable": "De geselecteerde 404-host is niet meer beschikbaar."
+      "dead_host_unavailable": "De geselecteerde 404-host is niet meer beschikbaar.",
+      "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten."
     }
   },
   "exceptions": {

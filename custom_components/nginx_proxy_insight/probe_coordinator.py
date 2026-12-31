@@ -17,6 +17,7 @@ from .probe import (
     ProbeTarget,
     current_observation,
 )
+from .tls import ProbeSSL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -24,7 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
     """Observe the latest inventory without delaying or failing its API updates."""
 
-    def __init__(self, inventory, entry) -> None:
+    def __init__(self, inventory, entry, *, ssl_context: ProbeSSL = True) -> None:
         super().__init__(
             inventory.hass,
             _LOGGER,
@@ -52,7 +53,8 @@ class ProbeCoordinator(DataUpdateCoordinator[dict[int, HostObservation]]):
         self.runner = ProbeRunner(
             async_create_clientsession(
                 inventory.hass, cookie_jar=DummyCookieJar(), trust_env=False
-            )
+            ),
+            ssl_context=ssl_context,
         )
 
     def _current_targets(self) -> dict[int, ProbeTarget]:

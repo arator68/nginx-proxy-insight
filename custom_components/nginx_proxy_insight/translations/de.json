@@ -371,7 +371,8 @@
           "select_host": "Proxy-Host konfigurieren",
           "select_redirection_host": "Weiterleitungs-Host konfigurieren",
           "select_stream": "Stream konfigurieren",
-          "select_dead_host": "404-Host konfigurieren"
+          "select_dead_host": "404-Host konfigurieren",
+          "tls_settings": "HTTPS-Vertrauenseinstellungen"
         }
       },
       "global_settings": {
@@ -465,6 +466,13 @@
         "data_description": {
           "maintenance_npm": "Erfordert NPM 2.17.1 und 404-Host-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
         }
+      },
+      "tls_settings": {
+        "title": "Eigene CA für HTTPS-Prüfungen",
+        "description": "Füge öffentliche CA-Zertifikate im PEM-Format ein (Root-CA oder ausstellende CA). Systemvertrauen, Zertifikats- und Hostnamenprüfung bleiben aktiv. Gilt nur für aktive HTTPS-Prüfungen dieser Instanz, nicht für die NPM-API. Leer lassen, um die eigene CA zu entfernen. Niemals private Schlüssel einfügen.",
+        "data": {
+          "probe_ca_pem": "Öffentliche CA-Zertifikate (PEM)"
+        }
       }
     },
     "abort": {
@@ -481,7 +489,8 @@
       "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar.",
       "stream_unavailable": "Der ausgewählte Stream ist nicht mehr verfügbar.",
       "invalid_stream_probe_host": "Gib einen gültigen Hostnamen oder eine IP-Adresse ein.",
-      "dead_host_unavailable": "Der ausgewählte 404-Host ist nicht mehr verfügbar."
+      "dead_host_unavailable": "Der ausgewählte 404-Host ist nicht mehr verfügbar.",
+      "invalid_probe_ca": "Gib gültige öffentliche CA-Zertifikate im PEM-Format ein, ohne private Schlüssel oder Server-Zertifikate."
     }
   },
   "exceptions": {

@@ -11,6 +11,7 @@ from .monitoring import HostPolicy, MonitoringSettings
 from .probe import HostObservation, ProbeTarget, current_observation
 from .redirection_probe import RedirectionTarget, current_redirection
 from .stream_probe import StreamTarget, current_stream
+from .tls import TLS_ERRORS
 
 HEALTH_STATES = (
     "healthy",
@@ -84,6 +85,7 @@ class HealthResource:
     checks: Mapping[str, bool | None]
     http_status: int | None
     response_ms: float | None
+    tls_error: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,7 +123,7 @@ def build_group(
             )
         )
         name = None
-        status = latency = None
+        status = latency = tls_error = None
         if kind != "stream":
             name = host.domain_names[0] if host.domain_names else None
         if kind == "proxy_host":
@@ -131,6 +133,7 @@ def build_group(
             checks = conditions(result, policy.threshold)
             if result is not None:
                 status, latency = result.http.status, result.http.response_ms
+                tls_error = result.http.tls_error
         elif kind == "stream":
             target = StreamTarget.from_host(host, listener_host)
             result = current_stream(host, observations, listener_host)
@@ -159,6 +162,7 @@ def build_group(
             checks = {problem_kind: None if result is None else not result.matches}
             if result is not None:
                 status, latency = result.status, result.response_ms
+                tls_error = result.tls_error
         if policy.threshold:
             checks["slow"] = (
                 latency > policy.threshold
@@ -177,6 +181,7 @@ def build_group(
             checks,
             status,
             latency,
+            tls_error,
         )
     return HealthGroup(resources, probes_enabled, probe_sample, max_gap)
 
@@ -198,6 +203,7 @@ class Incident:
     http_status: int | None = None
     response_ms: float | None = None
     resource_type: str = "proxy_host"
+    tls_error: str | None = None
 
     @property
     def key(self) -> tuple[str, int | None, str]:
@@ -217,6 +223,7 @@ class Incident:
             "outcome": self.outcome,
             "http_status": self.http_status,
             "response_ms": self.response_ms,
+            "tls_error": self.tls_error,
         }
 
     @classmethod
@@ -232,6 +239,7 @@ class Incident:
             item.resource_type = "api"
         if (
             item.kind not in KINDS
+            or item.tls_error not in (None, *TLS_ERRORS)
             or (item.kind != "api" and item.resource_type not in RESOURCE_TYPES)
             or not isinstance(item.fingerprint, str)
             or (item.name is not None and not isinstance(item.name, str))
@@ -374,6 +382,9 @@ class HealthMonitor:
             if resource is not None:
                 item.http_status = resource.http_status
                 item.response_ms = resource.response_ms
+                item.tls_error = (
+                    resource.tls_error if key[2] == resource.problem_kind else None
+                )
 
     def _confirmed_check(
         self,

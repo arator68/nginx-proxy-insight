@@ -54,6 +54,17 @@ you manage; checks originate from the Home Assistant network.
   server error (including access-denied or method-not-allowed responses); a 5xx
   response, DNS/connection/TLS error or timeout does not. This does not prove a
   particular application or redirect destination is healthy.
+- For a private CA (for example mkcert on a local network), open the integration's
+  options and choose **HTTPS trust settings**. Paste the public CA PEM (for mkcert,
+  the contents of `rootCA.pem`, never `rootCA-key.pem` or the server certificate).
+  The CA is trusted only for this instance's proxy, redirection and 404 HTTPS
+  checks. The system trust store and hostname/certificate verification remain
+  active. Clear the field to remove the additional CA. NPM API authentication,
+  API TLS settings and TCP stream checks are unchanged.
+- HTTPS verification errors are failed secure checks, not proof that the upstream
+  service is offline. The dashboard identifies untrusted CAs, expired/not-yet-valid
+  certificates, hostname mismatches and other TLS failures. When available, names
+  from certificate inventory are displayed instead of only their numeric IDs.
 - A separate TCP connection to the configured forwarding host and port tests
   reachability from HA, not from the NPM container. Docker-only names, firewall
   rules or different network routes can therefore produce different results.

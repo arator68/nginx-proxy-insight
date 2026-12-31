@@ -24,6 +24,7 @@ from .const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
+    CONF_PROBE_CA_PEM,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
     CONF_SERVER_PRODUCT,
@@ -55,6 +56,7 @@ from .monitoring import (
     with_redirection_options,
 )
 from .probe import literal_host
+from .tls import build_probe_ssl_context
 
 
 class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -253,11 +255,46 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "global_settings",
+                "tls_settings",
                 "select_host",
                 "select_redirection_host",
                 "select_stream",
                 "select_dead_host",
             ],
+        )
+
+    async def async_step_tls_settings(self, user_input=None):
+        """Trust an explicit public CA only for this entry's HTTPS probes."""
+        errors = {}
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            pem = user_input.get(CONF_PROBE_CA_PEM, "")
+            try:
+                await self.hass.async_add_executor_job(build_probe_ssl_context, pem)
+            except ValueError:
+                errors[CONF_PROBE_CA_PEM] = "invalid_probe_ca"
+            else:
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if coordinator is not None and coordinator.maintenance_busy:
+                    return self.async_abort(reason="maintenance_busy")
+                if pem.strip():
+                    options[CONF_PROBE_CA_PEM] = pem.strip()
+                else:
+                    options.pop(CONF_PROBE_CA_PEM, None)
+                return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="tls_settings",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_PROBE_CA_PEM,
+                        default=options.get(CONF_PROBE_CA_PEM, ""),
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
+                }
+            ),
         )
 
     @staticmethod

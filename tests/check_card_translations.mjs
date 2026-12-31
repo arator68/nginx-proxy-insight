@@ -690,3 +690,27 @@ const beforeDeadUpdate=content.writes;
 card.hass=hass("de-DE",{[example.entity_id]:deadExample});
 assert.equal(content.writes,beforeDeadUpdate);
 console.log("404 hosts: independent sections, status 404 success, incorrect status, history, maintenance, empty and missing inventory passed.");
+
+// Verified HTTPS errors and certificate names are backend evidence, not inferred.
+const tlsHost = {id: 44, domain_names:["nas.example.test"], enabled:true,
+  nginx_online:true, certificate_id:5, certificate_name:"<Private CA>",
+  probe_scheme:"https", tls_error:"tls_untrusted_ca", http_reachable:false,
+  matches:false, http_status:null, response_ms:null, tcp_reachable:true};
+for (const lang of expected) {
+  card.hass = hass(lang, {[example.entity_id]:deadExample});
+  for (const html of [
+    card._host(tlsHost, new Set(), true),
+    card._redirection(tlsHost, new Set(), true),
+    card._deadHost(tlsHost, {probes_enabled:true}, new Set())
+  ]) {
+    assert.ok(html.includes("HTTPS"));
+    assert.ok(html.includes(dictionaries[lang].tls_failed));
+    assert.ok(html.includes(dictionaries[lang].tls_untrusted_ca));
+    assert.ok(html.includes("&lt;Private CA&gt;"));
+    assert.ok(!html.includes("<Private CA>"));
+  }
+  const incident = card._incident({kind:"http", name:"nas.example.test",
+    tls_error:"tls_untrusted_ca", confirmed:true, seconds:0});
+  assert.ok(incident.includes(dictionaries[lang].tls_untrusted_ca));
+}
+console.log("HTTPS protocol, trusted CA errors and escaped certificate names passed.");

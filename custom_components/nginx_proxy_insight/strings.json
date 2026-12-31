@@ -371,7 +371,8 @@
           "select_host": "Configure a proxy host",
           "select_redirection_host": "Configure a redirection host",
           "select_stream": "Configure a stream",
-          "select_dead_host": "Configure a 404 host"
+          "select_dead_host": "Configure a 404 host",
+          "tls_settings": "HTTPS trust settings"
         }
       },
       "global_settings": {
@@ -465,6 +466,13 @@
         "data_description": {
           "maintenance_npm": "Requires NPM 2.17.1 and 404-host manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
         }
+      },
+      "tls_settings": {
+        "title": "Private CA for HTTPS checks",
+        "description": "Paste public CA certificates in PEM format (root or issuing CA). Existing system trust, certificate and hostname verification remain enabled. This applies only to active HTTPS checks for this instance, not the NPM API. Leave empty to remove the custom CA. Never paste private keys.",
+        "data": {
+          "probe_ca_pem": "Public CA certificates (PEM)"
+        }
       }
     },
     "abort": {
@@ -481,7 +489,8 @@
       "redirection_host_unavailable": "The selected redirection host is no longer available.",
       "stream_unavailable": "The selected stream is no longer available.",
       "invalid_stream_probe_host": "Enter a valid hostname or IP address.",
-      "dead_host_unavailable": "The selected 404 host is no longer available."
+      "dead_host_unavailable": "The selected 404 host is no longer available.",
+      "invalid_probe_ca": "Enter valid public CA certificates in PEM format, without private keys or server certificates."
     }
   },
   "exceptions": {

@@ -36,6 +36,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
+    CONF_PROBE_CA_PEM,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
     CONF_SERVER_PRODUCT,
@@ -686,6 +687,49 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
 
 
 @pytest.mark.asyncio
+async def test_probe_ca_options_validation_and_removal(hass, entry, api):
+    """Do not persist private keys or invalid input; preserve existing settings."""
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from test_probe import generate_probe_certificates
+
+    def material():
+        with TemporaryDirectory() as directory:
+            pem, _, key_path = generate_probe_certificates(Path(directory))
+            return pem, key_path.read_text()
+
+    await setup_entry(hass, entry)
+    pem, invalid = await hass.async_add_executor_job(material)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "tls_settings"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: invalid}
+    )
+    assert result["errors"][CONF_PROBE_CA_PEM] == "invalid_probe_ca"
+    assert CONF_PROBE_CA_PEM not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: pem}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_PROBE_CA_PEM] == pem.strip()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "tls_settings"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: ""}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_PROBE_CA_PEM not in entry.options
+
+
+@pytest.mark.asyncio
 async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
     """Use the same observed counts as native sensors throughout a real update."""
     hass.config_entries.async_update_entry(
@@ -709,6 +753,8 @@ async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
         assert view["counts"]["proxy_unreachable_count"] == 0
         assert view["counts"]["certificate_count"] == 1
         assert view["hosts"][0]["http_status"] == 302
+        assert view["hosts"][0]["probe_scheme"] == "https"
+        assert view["hosts"][0]["certificate_name"] == "Example certificate"
         assert view["hosts"][0]["tcp_reachable"] is True
         assert view["certificates"][0]["expires_on"] == "2030-01-02T03:04:05+00:00"
         assert "synthetic-password" not in repr(view)
@@ -726,6 +772,19 @@ async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
         assert view["hosts"][0]["nginx_online"] is True
         assert view["hosts"][0]["http_status"] == 502
         assert api.proxy_hosts.await_count == api_calls
+
+        scan.return_value = {
+            3: HostObservation(
+                target, HttpResult(False, tls_error="tls_untrusted_ca"), True
+            )
+        }
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        view = hass.states.get(overview_id).attributes["overview"]
+        assert view["hosts"][0]["tls_error"] == "tls_untrusted_ca"
+        assert view["hosts"][0]["failure_kind"] == "tls_untrusted_ca"
+        assert view["hosts"][0]["http_status"] is None
+        assert view["hosts"][0]["tcp_reachable"] is True
 
         scan.return_value = {
             3: HostObservation(target, HttpResult(True, 200, 19.4), True)

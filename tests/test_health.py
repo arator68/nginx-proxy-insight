@@ -110,6 +110,24 @@ class HealthTests(unittest.TestCase):
         self.assertEqual({i["kind"] for i in view["active"]}, {"http", "tcp"})
         self.assertEqual(view["active"][0]["http_status"], 502)
 
+    def test_tls_failure_remains_a_measured_problem_with_specific_evidence(self):
+        self.host = replace(self.host, certificate_id=1)
+        self.hosts = {3: self.host}
+        result = HostObservation(
+            ProbeTarget.from_host(self.host),
+            HttpResult(False, tls_error="tls_untrusted_ca"),
+            True,
+        )
+        view = self.update(result)
+        self.assertEqual(view["state"], "problem")
+        self.assertEqual(view["active"][0]["tls_error"], "tls_untrusted_ca")
+        view = self.update(self.observation())
+        self.assertEqual(view["state"], "healthy")
+        self.assertEqual(view["recent"][0]["tls_error"], "tls_untrusted_ca")
+        restored = HealthMonitor()
+        restored.load(self.monitor.dump(), self.now)
+        self.assertEqual(restored.recent[0].tls_error, "tls_untrusted_ca")
+
     def test_latency_threshold_only_successful_http(self):
         self.assertEqual(
             self.update(self.observation(latency=1000))["state"], "healthy"

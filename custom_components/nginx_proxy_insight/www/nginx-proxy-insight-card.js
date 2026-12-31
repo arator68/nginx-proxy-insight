@@ -203,7 +203,7 @@ class NginxProxyInsightCard extends HTMLElement {
     const key = value === true ? "enabled" : value === false ? "disabled" : "unknown";
     return `<span class="tag ${value === true ? "good" : "idle"}">${this._t(key)}</span>`;
   }
-  _detail(key, value) { return `<div class="detail"><div class="label">${this._t(key)}</div><span class="value">${value}</span></div>`; }
+  _detail(key, value, scheme = "http") { return `<div class="detail"><div class="label">${this._protocolText(key, scheme)}</div><span class="value">${value}</span></div>`; }
   _tile(key, count, tone = "") {
     return `<div class="tile" title="${this._t(key)}"><div class="label">${this._t(key + "_short")}</div><div class="number ${count === null || count === undefined ? "unknown" : tone}">${this._number(count)}</div></div>`;
   }
@@ -226,7 +226,11 @@ class NginxProxyInsightCard extends HTMLElement {
     if (seconds < 3600) return `${this._number(seconds / 60, 1)} min`;
     return `${this._number(seconds / 3600, 1)} h`;
   }
-  _history(stats, tcp = false) {
+  _protocolText(key, scheme) {
+    return scheme === "https" ? this._t(key).replace("HTTP", "HTTPS") : this._t(key);
+  }
+  _history(stats, tcp = false, scheme = "http") {
+    const protocolText = (key) => this._protocolText(key, tcp ? "tcp" : scheme);
     if (!stats?.periods) return `<div class="history"><div class="hint">${this._t("history_no_data")}</div></div>`;
     const rows = ["24h", "7d", "30d"].map((key) => {
       const row = stats.periods[key];
@@ -236,8 +240,8 @@ class NginxProxyInsightCard extends HTMLElement {
     }).join("");
     const points = Array.isArray(stats.latency) ? stats.latency.slice(0, 24) : [];
     const hasChart = points.some((point) => Number.isFinite(point.response_ms) || point.failed_checks > 0);
-    const chart = hasChart ? `<h4 class="hint">${this._t(tcp ? "stream_latency_history" : "latency_history")}</h4>
-      <div class="history-chart" role="img" aria-label="${this._t(tcp ? "stream_latency_history" : "latency_history")}">
+    const chart = hasChart ? `<h4 class="hint">${protocolText(tcp ? "stream_latency_history" : "latency_history")}</h4>
+      <div class="history-chart" role="img" aria-label="${protocolText(tcp ? "stream_latency_history" : "latency_history")}">
       ${points.map((point) => {
         const measured = Number.isFinite(point.response_ms) && Number.isFinite(point.height_percent);
         const height = measured ? Math.min(100, Math.max(0, point.height_percent)) : 0;
@@ -247,12 +251,25 @@ class NginxProxyInsightCard extends HTMLElement {
       }).join("")}</div>
       <div class="history-scale sub"><span>${this._date(points[0]?.time)}</span><span>${this._date(points.at(-1)?.time)}</span></div>
       <div class="history-legend">${this._t("latency_max")}: ${Number.isFinite(stats.latency_max_ms) ? this._number(stats.latency_max_ms, 1) + " ms" : this._t("unknown")} · ${this._t("latency_red")}</div>` : `<div class="hint">${this._t("history_no_latency")}</div>`;
-    return `<section class="history"><h4>${this._t(tcp ? "stream_history" : "history")}</h4>
+    return `<section class="history"><h4>${protocolText(tcp ? "stream_history" : "history")}</h4>
       <table class="history-table"><thead><tr><th scope="col">${this._t("history_period")}</th><th scope="col">${this._t("history_availability")}</th><th scope="col">${this._t("history_coverage")}</th><th scope="col">${this._t("history_outages")}</th><th scope="col">${this._t("history_downtime")}</th></tr></thead><tbody>${rows}</tbody></table>
       <div class="hint">${this._t("history_note")}</div>
       <div class="details">${this._detail("history_last_outage", stats.last_outage ? this._date(stats.last_outage) : this._t("unknown"))}
       ${this._detail("history_last_duration", this._duration(stats.last_outage_seconds))}</div>
       ${chart}</section>`;
+  }
+  _probeScheme(host) {
+    return host.probe_scheme === "https" ? "https" : "http";
+  }
+  _certificateLabel(host) {
+    return host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_name || host.certificate_id);
+  }
+  _tlsError(item) {
+    return ["tls_untrusted_ca", "tls_expired", "tls_not_yet_valid", "tls_hostname_mismatch", "tls_certificate_invalid", "tls_handshake_failed"].includes(item.tls_error) ? this._t(item.tls_error) : "";
+  }
+  _tlsDetail(host) {
+    const error = this._tlsError(host);
+    return error ? `<div class="failure">${error}</div>` : "";
   }
   _host(host, openHosts, probesEnabled = false) {
     const name = host.domain_names?.[0] ?? null;
@@ -263,22 +280,22 @@ class NginxProxyInsightCard extends HTMLElement {
     const pausedLabel = host.monitoring_mode === "maintenance" ? "host_maintenance"
       : host.monitoring_mode === "monitoring_disabled" ? "host_monitoring_disabled" : null;
     const pausedTag = pausedLabel ? `<span class="tag idle">${this._t(pausedLabel)}</span>` : null;
-    const http = pausedTag ?? this._tag(host.http_reachable, "reachable", "unreachable", "not_checked");
+    const http = pausedTag ?? this._tag(host.http_reachable, "reachable", this._tlsError(host) ? "tls_failed" : "unreachable", "not_checked");
     const tcp = pausedTag ?? this._tag(host.tcp_reachable, "reachable", "unreachable", "not_checked");
     const code = host.http_status === null || host.http_status === undefined ? "" : ` · ${this._number(host.http_status)}`;
     const measuredTime = typeof host.response_ms === "number" && Number.isFinite(host.response_ms);
     const time = measuredTime ? `${this._number(host.response_ms, 1)} ms` : this._t("unknown");
-    const certificate = host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id);
+    const certificate = this._certificateLabel(host);
     const id = String(host.id);
     const isOpen = openHosts.has(id);
     const compactStatus = host.monitoring_mode === "maintenance" && pausedTag ? pausedTag : (host.enabled === false
       ? this._settingTag(host.enabled)
-      : pausedTag ?? `<span class="summary-http"><span class="label">${this._t("http")}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`);
+      : pausedTag ?? `<span class="summary-http"><span class="label">${this._t(this._probeScheme(host))}</span>${http}${code ? `<span class="http-code">${code}</span>` : ""}</span>`);
     const latency = measuredTime ? time : "—";
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${isOpen ? " open" : ""}>
       <summary class="host-summary">
         <span class="domain host-name">${this._text(name)}</span>
-        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._t("proxy_response_time")}">${latency}</span></span>
+        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._protocolText("proxy_response_time", this._probeScheme(host))}">${latency}</span></span>
         <span class="chevron" aria-hidden="true"></span>
       </summary>
       <div class="host-body">
@@ -287,15 +304,16 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("target", `<span>${target}</span><div class="sub">${this._text(host.forward_scheme?.toUpperCase())} · ${this._text(host.forward_port)}</div>`)}
           ${this._detail("enabled", this._settingTag(host.enabled))}
           ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
-          ${this._detail("http", http + code)}
+          ${this._detail(this._probeScheme(host), http + code)}
           ${this._detail("tcp", tcp)}
-          ${this._detail("proxy_response_time", time)}
+          ${this._detail("proxy_response_time", time, this._probeScheme(host))}
           ${this._detail("certificate", certificate)}
           ${Number.isFinite(host.threshold_override_ms) ? this._detail("host_threshold", host.threshold_override_ms === 0 ? this._t("disabled") : this._number(host.threshold_override_ms) + " ms") : ""}
           ${Number.isFinite(host.failure_count_override) ? this._detail("host_failure_count", this._number(host.failure_count_override)) : ""}
         </div>
+        ${this._tlsDetail(host)}
         ${["http_error_and_tcp_failure", "http_error", "http_connection_and_tcp_failure", "http_connection_failure"].includes(host.failure_kind) ? `<div class="failure">${this._t(host.failure_kind)}</div>` : ""}
-        ${probesEnabled && (host.enabled === true || host.monitoring_mode === "maintenance") ? this._history(host.statistics) : ""}
+        ${probesEnabled && (host.enabled === true || host.monitoring_mode === "maintenance") ? this._history(host.statistics, false, this._probeScheme(host)) : ""}
       </div>
     </details>`;
   }
@@ -304,17 +322,17 @@ class NginxProxyInsightCard extends HTMLElement {
     const paused = host.maintenance === true;
     const badge = paused ? `<span class="tag idle">${this._t("host_maintenance")}</span>`
       : host.enabled === false ? this._settingTag(false)
-      : this._tag(host.matches, "redirection_matches", "redirection_mismatch", "not_checked");
+      : this._tag(host.matches, "redirection_matches", this._tlsError(host) ? "tls_failed" : "redirection_mismatch", "not_checked");
     const code = Number.isFinite(host.http_status) ? ` · ${this._number(host.http_status)}` : "";
     const measuredTime = Number.isFinite(host.response_ms);
     const time = measuredTime ? this._number(host.response_ms, 1) + " ms" : this._t("unknown");
     const target = this._text(host.forward_domain_name);
     const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
-    const compactStatus = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+    const compactStatus = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t(this._probeScheme(host))}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
       <summary class="host-summary">
         <span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
-        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._t("redirection_response_time")}">${measuredTime ? time : "—"}</span></span>
+        <span class="host-metrics">${compactStatus}<span class="latency" title="${this._protocolText("redirection_response_time", this._probeScheme(host))}">${measuredTime ? time : "—"}</span></span>
         <span class="chevron" aria-hidden="true"></span>
       </summary>
       <div class="host-body">
@@ -324,12 +342,13 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("forward_http_code", this._number(host.forward_http_code))}
           ${this._detail("enabled", this._settingTag(host.enabled))}
           ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
-          ${this._detail("http", badge + code)}
-          ${this._detail("redirection_response_time", time)}
+          ${this._detail(this._probeScheme(host), badge + code)}
+          ${this._detail("redirection_response_time", time, this._probeScheme(host))}
           ${this._detail("preserve_path", this._tag(host.preserve_path, "config_on", "config_off"))}
-          ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
+          ${this._detail("certificate", this._certificateLabel(host))}
         </div>
-        ${probesEnabled && (host.enabled === true || paused) ? this._history(host.statistics) : ""}
+        ${this._tlsDetail(host)}
+        ${probesEnabled && (host.enabled === true || paused) ? this._history(host.statistics, false, this._probeScheme(host)) : ""}
       </div>
     </details>`;
   }
@@ -383,7 +402,7 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("stream_tcp_reachable", badge)}
           ${this._detail("stream_target_tcp_reachable", paused ? badge : this._tag(host.target_reachable, "reachable", "unreachable", "not_checked"))}
           ${this._detail("stream_connection_time", time)}
-          ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
+          ${this._detail("certificate", this._certificateLabel(host))}
         </div>
         ${view.probes_enabled && host.tcp_forwarding === true && (host.enabled === true || paused) ? this._history(host.statistics, true) : ""}
       </div>
@@ -413,16 +432,16 @@ class NginxProxyInsightCard extends HTMLElement {
     const paused = host.maintenance === true;
     const badge = paused ? `<span class="tag idle">${this._t("host_maintenance")}</span>`
       : host.enabled === false ? this._settingTag(false)
-      : this._tag(host.matches, "dead_host_matches", "dead_host_mismatch", "not_checked");
+      : this._tag(host.matches, "dead_host_matches", this._tlsError(host) ? "tls_failed" : "dead_host_mismatch", "not_checked");
     const code = Number.isFinite(host.http_status) ? ` · ${this._number(host.http_status)}` : "";
     const measured = Number.isFinite(host.response_ms);
     const time = measured ? this._number(host.response_ms, 1) + " ms" : this._t("unknown");
     const aliases = Array.isArray(host.domain_names) ? host.domain_names.slice(1).map(escapeHtml).join(", ") : "";
-    const compact = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t("http")}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
+    const compact = paused || host.enabled === false ? badge : `<span class="summary-http"><span class="label">${this._t(this._probeScheme(host))}</span>${badge}${code ? `<span class="http-code">${code}</span>` : ""}</span>`;
     return `<details class="panel host-panel" data-host-id="${escapeHtml(id)}"${openHosts.has(id) ? " open" : ""}>
       <summary class="host-summary">
         <span class="domain host-name">${this._text(host.domain_names?.[0] ?? `#${host.id}`)}</span>
-        <span class="host-metrics">${compact}${measured ? `<span class="latency" title="${this._t("dead_host_response_time")}">${time}</span>` : ""}</span>
+        <span class="host-metrics">${compact}${measured ? `<span class="latency" title="${this._protocolText("dead_host_response_time", this._probeScheme(host))}">${time}</span>` : ""}</span>
         <span class="chevron" aria-hidden="true"></span>
       </summary>
       <div class="host-body">
@@ -431,12 +450,13 @@ class NginxProxyInsightCard extends HTMLElement {
           ${this._detail("forward_http_code", this._number(host.expected_status))}
           ${this._detail("enabled", this._settingTag(host.enabled))}
           ${this._detail("configuration", this._tag(host.nginx_online, "config_on", "config_off"))}
-          ${this._detail("http", badge + code)}
-          ${this._detail("dead_host_response_time", time)}
+          ${this._detail(this._probeScheme(host), badge + code)}
+          ${this._detail("dead_host_response_time", time, this._probeScheme(host))}
           ${this._detail("dead_host_ssl_forced", this._tag(host.ssl_forced, "config_on", "config_off"))}
-          ${this._detail("certificate", host.certificate_id === 0 ? this._t("no_certificate") : this._text(host.certificate_id))}
+          ${this._detail("certificate", this._certificateLabel(host))}
         </div>
-        ${view.probes_enabled && (host.enabled === true || paused) ? this._history(host.statistics) : ""}
+        ${this._tlsDetail(host)}
+        ${view.probes_enabled && (host.enabled === true || paused) ? this._history(host.statistics, false, this._probeScheme(host)) : ""}
       </div>
     </details>`;
   }
@@ -468,7 +488,7 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _incident(item) {
     const name = item.kind === "api" ? this._t("api_status") : (item.name ? this._text(item.name) : "#" + this._text(item.host_id));
-    const label = this._t(item.kind === "slow" && item.resource_type === "stream" ? "incident_slow_stream" : `incident_${item.kind}`);
+    const label = this._tlsError(item) || this._t(item.kind === "slow" && item.resource_type === "stream" ? "incident_slow_stream" : `incident_${item.kind}`);
     const tone = item.outcome || !item.confirmed ? "idle" : ["http", "api", "redirection", "listener_tcp", "dead_host"].includes(item.kind) ? "bad" : "warning";
     const status = item.outcome ? this._t(`incident_${item.outcome}`) : item.confirmed ? this._t("incident_active") : this._t("incident_unconfirmed");
     const measured = ["http", "redirection", "dead_host"].includes(item.kind) && Number.isFinite(item.http_status) ? " · " + this._number(item.http_status)

@@ -371,7 +371,8 @@
           "select_host": "Configurer un hôte proxy",
           "select_redirection_host": "Configurer un hôte de redirection",
           "select_stream": "Configurer un stream",
-          "select_dead_host": "Configurer un hôte 404"
+          "select_dead_host": "Configurer un hôte 404",
+          "tls_settings": "Confiance HTTPS"
         }
       },
       "global_settings": {
@@ -465,6 +466,13 @@
         "data_description": {
           "maintenance_npm": "Nécessite NPM 2.17.1 et les droits de gestion des hôtes 404. Utilisez l’interrupteur de maintenance ; l’état précédent est restauré si cela est sûr."
         }
+      },
+      "tls_settings": {
+        "title": "CA privée pour les vérifications HTTPS",
+        "description": "Collez les certificats publics de CA au format PEM. La confiance système et les vérifications du certificat et du nom d’hôte restent actives. Uniquement pour les vérifications HTTPS de cette instance, pas pour l’API NPM. Laissez vide pour supprimer la CA personnalisée. Ne collez jamais de clés privées.",
+        "data": {
+          "probe_ca_pem": "Certificats publics de CA (PEM)"
+        }
       }
     },
     "abort": {
@@ -481,7 +489,8 @@
       "redirection_host_unavailable": "L’hôte de redirection sélectionné n’est plus disponible.",
       "stream_unavailable": "Le stream sélectionné n’est plus disponible.",
       "invalid_stream_probe_host": "Saisissez un nom d’hôte ou une adresse IP valide.",
-      "dead_host_unavailable": "L’hôte 404 sélectionné n’est plus disponible."
+      "dead_host_unavailable": "L’hôte 404 sélectionné n’est plus disponible.",
+      "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur."
     }
   },
   "exceptions": {

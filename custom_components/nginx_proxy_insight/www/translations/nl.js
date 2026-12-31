@@ -225,5 +225,13 @@ export default {
   "dead_host_match_count": "404-hosts – Correct",
   "dead_host_match_count_short": "Correct",
   "dead_host_failed_count": "404-hosts – Mislukt",
-  "dead_host_failed_count_short": "Mislukt"
+  "dead_host_failed_count_short": "Mislukt",
+  "https": "HTTPS",
+  "tls_failed": "TLS-fout",
+  "tls_untrusted_ca": "Niet-vertrouwde certificaatautoriteit. Voeg de uitgevende CA toe in de HTTPS-vertrouwensinstellingen.",
+  "tls_expired": "Het certificaat is verlopen.",
+  "tls_not_yet_valid": "Het certificaat is nog niet geldig.",
+  "tls_hostname_mismatch": "Het certificaat komt niet overeen met de hostnaam.",
+  "tls_certificate_invalid": "Certificaatverificatie mislukt.",
+  "tls_handshake_failed": "TLS-handshake mislukt."
 };

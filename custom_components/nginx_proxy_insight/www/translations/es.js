@@ -225,5 +225,13 @@ export default {
   "dead_host_match_count": "Hosts 404 – Correctas",
   "dead_host_match_count_short": "Correctas",
   "dead_host_failed_count": "Hosts 404 – Fallidas",
-  "dead_host_failed_count_short": "Fallidas"
+  "dead_host_failed_count_short": "Fallidas",
+  "https": "HTTPS",
+  "tls_failed": "Error TLS",
+  "tls_untrusted_ca": "Autoridad de certificación no confiable. Añade la CA emisora en los ajustes de confianza HTTPS.",
+  "tls_expired": "El certificado ha caducado.",
+  "tls_not_yet_valid": "El certificado aún no es válido.",
+  "tls_hostname_mismatch": "El certificado no coincide con el nombre del host.",
+  "tls_certificate_invalid": "Falló la verificación del certificado.",
+  "tls_handshake_failed": "Falló la negociación TLS."
 };

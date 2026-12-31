@@ -371,7 +371,8 @@
           "select_host": "Skonfiguruj host proxy",
           "select_redirection_host": "Skonfiguruj host przekierowania",
           "select_stream": "Skonfiguruj strumień",
-          "select_dead_host": "Skonfiguruj host 404"
+          "select_dead_host": "Skonfiguruj host 404",
+          "tls_settings": "Zaufanie HTTPS"
         }
       },
       "global_settings": {
@@ -465,6 +466,13 @@
         "data_description": {
           "maintenance_npm": "Wymaga NPM 2.17.1 i uprawnień zarządzania hostami 404. Użyj przełącznika konserwacji; poprzedni stan jest przywracany, gdy jest to bezpieczne."
         }
+      },
+      "tls_settings": {
+        "title": "Prywatny CA dla kontroli HTTPS",
+        "description": "Wklej publiczne certyfikaty CA w formacie PEM. Zaufanie systemowe oraz weryfikacja certyfikatu i nazwy hosta pozostają aktywne. Dotyczy tylko kontroli HTTPS tej instancji, nie API NPM. Pozostaw puste, aby usunąć własny CA. Nigdy nie wklejaj kluczy prywatnych.",
+        "data": {
+          "probe_ca_pem": "Publiczne certyfikaty CA (PEM)"
+        }
       }
     },
     "abort": {
@@ -481,7 +489,8 @@
       "redirection_host_unavailable": "Wybrany host przekierowania nie jest już dostępny.",
       "stream_unavailable": "Wybrany strumień nie jest już dostępny.",
       "invalid_stream_probe_host": "Wprowadź poprawną nazwę hosta lub adres IP.",
-      "dead_host_unavailable": "Wybrany host 404 nie jest już dostępny."
+      "dead_host_unavailable": "Wybrany host 404 nie jest już dostępny.",
+      "invalid_probe_ca": "Wprowadź poprawne publiczne certyfikaty CA w formacie PEM, bez kluczy prywatnych lub certyfikatów serwera."
     }
   },
   "exceptions": {
