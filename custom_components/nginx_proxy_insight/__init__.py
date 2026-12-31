@@ -10,6 +10,7 @@ from .const import (
     CONF_ACTIVE_PROBES,
     CONF_DEAD_HOST_PROBES,
     CONF_REDIRECTION_PROBES,
+    CONF_SERVER_PRODUCT,
     CONF_STREAM_PROBES,
     DOMAIN,
     PLATFORMS,
@@ -30,6 +31,7 @@ from .maintenance import (
     redirection_maintenance_store,
     stream_maintenance_store,
 )
+from .models import NPM
 from .probe_coordinator import ProbeCoordinator
 from .redirection_coordinator import RedirectionCoordinator
 from .stream_coordinator import StreamCoordinator
@@ -45,7 +47,8 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Set up a Nginx Proxy Manager instance from a validated config entry."""
-    coordinator = NpmCoordinator(hass, entry, make_api(hass, entry.data))
+    api = make_api(hass, {CONF_SERVER_PRODUCT: NPM, **entry.data})
+    coordinator = NpmCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await coordinator.maintenance.async_load()
@@ -56,7 +59,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, instance_identity(entry))},
         name=entry.title,
-        model="Nginx Proxy Manager",
+        model=coordinator.data.health.product_name,
         sw_version=coordinator.data.health.version,
         configuration_url=entry.data["url"],
     )

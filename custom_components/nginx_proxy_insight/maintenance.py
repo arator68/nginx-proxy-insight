@@ -312,7 +312,11 @@ class MaintenanceController:
             health = await coordinator.api.health()
         except (NpmError, InvalidResponse) as err:
             raise _error("maintenance_api") from err
-        if health.version != "2.17.1" or health.status != "OK" or health.setup is False:
+        if (
+            not health.supports_coupled_controls
+            or health.status != "OK"
+            or health.setup is False
+        ):
             raise _error("maintenance_unsupported")
         state = await self._read(host_id)
         if enabled:

@@ -10,13 +10,15 @@
           "password": "Passwort",
           "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
           "monitor_certificates": "SSL-Zertifikate überwachen",
-          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen",
+          "tls_fingerprint": "SHA-256-Fingerabdruck des TLS-Zertifikats (optional)"
         },
         "data_description": {
           "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
           "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
           "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
-          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten.",
+          "tls_fingerprint": "Leer lassen für die reguläre TLS-Prüfung. Bei einem selbstsignierten Zertifikat dessen unabhängig überprüften SHA-256-Fingerabdruck eingeben."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Passwort",
           "allow_http": "Unverschlüsseltes HTTP ausdrücklich erlauben",
           "monitor_certificates": "SSL-Zertifikate überwachen",
-          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen"
+          "auto_cleanup": "Bestätigt entfernte Geräte automatisch bereinigen",
+          "tls_fingerprint": "SHA-256-Fingerabdruck des TLS-Zertifikats (optional)"
         },
         "data_description": {
           "url": "Nur Protokoll, Servername und Port eingeben, keinen Pfad.",
           "allow_http": "HTTP überträgt Zugangsdaten und Token unverschlüsselt. HTTPS wird empfohlen.",
           "monitor_certificates": "Erfordert Leseberechtigung für Zertifikate in NPM.",
-          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten."
+          "auto_cleanup": "Nur bei bestätigten vollständigen Leserechten und zwei vollständigen Abrufen. Fehlende Berechtigungen verhindern die Löschung. Entfernt auch zugehörige HA-Entitäten.",
+          "tls_fingerprint": "Leer lassen für die reguläre TLS-Prüfung. Bei einem selbstsignierten Zertifikat dessen unabhängig überprüften SHA-256-Fingerabdruck eingeben."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "NPM ist nicht erreichbar. Adresse und TLS-Zertifikat prüfen.",
       "invalid_response": "Unerwartete API-Antwort oder NPM ist noch nicht bereit.",
       "two_factor_required": "Dieser Account erfordert Zwei-Faktor-Authentifizierung. Der interaktive Anmeldevorgang wird noch nicht unterstützt.",
-      "different_server": "Eine andere Serveradresse als neue Integration hinzufügen, damit Geräteidentitäten erhalten bleiben."
+      "different_server": "Eine andere Serveradresse als neue Integration hinzufügen, damit Geräteidentitäten erhalten bleiben.",
+      "invalid_tls_fingerprint": "Ungültiger SHA-256-Fingerabdruck oder keine HTTPS-Adresse.",
+      "npmplus_https_required": "NPMplus benötigt HTTPS für die sichere Cookie-Anmeldung.",
+      "npmplus_password_disabled": "Die Passwortanmeldung ist auf diesem NPMplus-Server deaktiviert.",
+      "npmplus_cleanup_unsupported": "Das automatische Entfernen von Geräten wird für NPMplus noch nicht unterstützt."
     },
     "abort": {
       "already_configured": "Diese NPM-Instanz ist bereits eingerichtet.",
@@ -101,7 +109,11 @@
         "name": "Weiterleitungsprotokoll",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Pfad",
+          "empty": "Leer",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "Eine Wartungsaktion läuft. Versuche es nach deren Abschluss erneut.",
       "no_current_redirections": "Keine aktuellen Weiterleitungs-Hosts verfügbar. Versuche es erneut, sobald das NPM-Inventar verfügbar ist.",
       "no_current_streams": "Keine aktuellen Streams vorhanden. Versuche es erneut, sobald das Inventar verfügbar ist.",
-      "no_current_dead_hosts": "Keine aktuellen 404-Hosts verfügbar. Erneut versuchen, wenn der Bestand verfügbar ist."
+      "no_current_dead_hosts": "Keine aktuellen 404-Hosts verfügbar. Erneut versuchen, wenn der Bestand verfügbar ist.",
+      "npmplus_local_maintenance": "Verwende den Wartungsschalter des Geräts, um Prüfungen zu pausieren. Die NPMplus-Aktivierungssteuerung wird noch nicht unterstützt."
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",

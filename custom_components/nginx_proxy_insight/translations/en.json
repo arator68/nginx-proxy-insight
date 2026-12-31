@@ -10,13 +10,15 @@
           "password": "Password",
           "allow_http": "Explicitly allow unencrypted HTTP",
           "monitor_certificates": "Monitor SSL certificates",
-          "auto_cleanup": "Automatically remove confirmed deleted devices"
+          "auto_cleanup": "Automatically remove confirmed deleted devices",
+          "tls_fingerprint": "TLS certificate SHA-256 fingerprint (optional)"
         },
         "data_description": {
           "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
-          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed.",
+          "tls_fingerprint": "Leave blank for standard TLS verification. For a self-signed certificate, enter its independently verified SHA-256 fingerprint."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Password",
           "allow_http": "Explicitly allow unencrypted HTTP",
           "monitor_certificates": "Monitor SSL certificates",
-          "auto_cleanup": "Automatically remove confirmed deleted devices"
+          "auto_cleanup": "Automatically remove confirmed deleted devices",
+          "tls_fingerprint": "TLS certificate SHA-256 fingerprint (optional)"
         },
         "data_description": {
           "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
-          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed.",
+          "tls_fingerprint": "Leave blank for standard TLS verification. For a self-signed certificate, enter its independently verified SHA-256 fingerprint."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "Cannot connect to NPM. Check the URL and TLS certificate.",
       "invalid_response": "Unexpected API response or NPM is not ready.",
       "two_factor_required": "This account requires two-factor authentication. The interactive sign-in flow is not yet supported.",
-      "different_server": "Add a different server as a new integration to preserve device identities."
+      "different_server": "Add a different server as a new integration to preserve device identities.",
+      "invalid_tls_fingerprint": "Invalid SHA-256 fingerprint or non-HTTPS URL.",
+      "npmplus_https_required": "NPMplus requires HTTPS for secure cookie authentication.",
+      "npmplus_password_disabled": "Password authentication is disabled on this NPMplus server.",
+      "npmplus_cleanup_unsupported": "Automatic device removal is not yet supported for NPMplus."
     },
     "abort": {
       "already_configured": "This NPM instance is already configured.",
@@ -101,7 +109,11 @@
         "name": "Forward scheme",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Path",
+          "empty": "Empty",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "A maintenance action is in progress. Try again when it finishes.",
       "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available.",
       "no_current_streams": "No current streams are available. Retry when inventory is available.",
-      "no_current_dead_hosts": "No current 404 hosts are available. Retry when inventory is available."
+      "no_current_dead_hosts": "No current 404 hosts are available. Retry when inventory is available.",
+      "npmplus_local_maintenance": "Use the device maintenance switch to pause checks. NPMplus activation control is not yet supported."
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available.",

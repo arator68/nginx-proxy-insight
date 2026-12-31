@@ -52,12 +52,18 @@ class ProbeTarget:
             return None
         name = literal_host(host.domain_names[0]) if host.domain_names else None
         url = None
-        if name is not None and host.certificate_id is not None:
+        if (
+            name is not None
+            and host.certificate_id is not None
+            and host.forward_scheme not in ("grpc", "grpcs")
+        ):
             url = URL.build(
                 scheme="https" if host.certificate_id > 0 else "http",
                 host=name,
                 path="/",
             )
+        if host.forward_scheme in ("path", "empty"):
+            return cls(url, None, None)
         return cls(url, literal_host(host.forward_host), host.forward_port)
 
 

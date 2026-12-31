@@ -10,13 +10,15 @@
           "password": "Wachtwoord",
           "allow_http": "Onversleuteld HTTP expliciet toestaan",
           "monitor_certificates": "SSL-certificaten bewaken",
-          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen",
+          "tls_fingerprint": "SHA-256-vingerafdruk van TLS-certificaat (optioneel)"
         },
         "data_description": {
           "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
           "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
           "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
-          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd.",
+          "tls_fingerprint": "Laat leeg voor standaard TLS-verificatie. Voer bij een zelfondertekend certificaat de onafhankelijk geverifieerde SHA-256-vingerafdruk in."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Wachtwoord",
           "allow_http": "Onversleuteld HTTP expliciet toestaan",
           "monitor_certificates": "SSL-certificaten bewaken",
-          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen"
+          "auto_cleanup": "Bevestigd verwijderde apparaten automatisch verwijderen",
+          "tls_fingerprint": "SHA-256-vingerafdruk van TLS-certificaat (optioneel)"
         },
         "data_description": {
           "url": "Voer alleen het protocol, de servernaam en de poort in, zonder pad.",
           "allow_http": "HTTP verstuurt inloggegevens en tokens onversleuteld. HTTPS wordt aanbevolen.",
           "monitor_certificates": "Vereist leesrechten voor certificaten in NPM.",
-          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd."
+          "auto_cleanup": "Vereist bevestigde volledige leestoegang en twee volledige waarnemingen. Ontbrekende rechten verhinderen verwijdering. Bijbehorende HA-entiteiten worden ook verwijderd.",
+          "tls_fingerprint": "Laat leeg voor standaard TLS-verificatie. Voer bij een zelfondertekend certificaat de onafhankelijk geverifieerde SHA-256-vingerafdruk in."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "Kan geen verbinding maken met NPM. Controleer de URL en het TLS-certificaat.",
       "invalid_response": "Onverwacht API-antwoord of NPM is nog niet gereed.",
       "two_factor_required": "Dit account vereist tweefactorauthenticatie. De interactieve aanmeldprocedure wordt nog niet ondersteund.",
-      "different_server": "Voeg een andere server als nieuwe integratie toe om apparaatidentiteiten te behouden."
+      "different_server": "Voeg een andere server als nieuwe integratie toe om apparaatidentiteiten te behouden.",
+      "invalid_tls_fingerprint": "Ongeldige SHA-256-vingerafdruk of geen HTTPS-URL.",
+      "npmplus_https_required": "NPMplus vereist HTTPS voor veilige cookie-authenticatie.",
+      "npmplus_password_disabled": "Wachtwoordauthenticatie is op deze NPMplus-server uitgeschakeld.",
+      "npmplus_cleanup_unsupported": "Automatische verwijdering van apparaten wordt nog niet ondersteund voor NPMplus."
     },
     "abort": {
       "already_configured": "Deze NPM-instantie is al geconfigureerd.",
@@ -101,7 +109,11 @@
         "name": "Doorstuurprotocol",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Pad",
+          "empty": "Leeg",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "Er loopt een onderhoudsactie. Probeer het daarna opnieuw.",
       "no_current_redirections": "Geen actuele omleidingshosts beschikbaar. Probeer opnieuw wanneer de NPM-inventaris beschikbaar is.",
       "no_current_streams": "Geen actuele streams beschikbaar. Probeer opnieuw wanneer de inventaris beschikbaar is.",
-      "no_current_dead_hosts": "Geen 404-hosts beschikbaar. Probeer opnieuw wanneer de inventaris beschikbaar is."
+      "no_current_dead_hosts": "Geen 404-hosts beschikbaar. Probeer opnieuw wanneer de inventaris beschikbaar is.",
+      "npmplus_local_maintenance": "Gebruik de onderhoudsschakelaar van het apparaat om controles te pauzeren. Activeringsbesturing van NPMplus wordt nog niet ondersteund."
     },
     "error": {
       "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar.",

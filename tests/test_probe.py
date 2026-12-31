@@ -21,6 +21,7 @@ from custom_components.nginx_proxy_insight.dead_host_probe import (
     probe_dead_host,
 )
 from custom_components.nginx_proxy_insight.models import (
+    NPMPLUS,
     DeadHost,
     ProxyHost,
     RedirectionHost,
@@ -492,3 +493,61 @@ class DeadHostProbeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view["counts"]["dead_host_unverified_count"], 0)
         self.assertEqual(view["hosts"][0]["expected_status"], 404)
         self.assertIsNone(view["hosts"][0]["http_status"])
+
+
+class TestNpmplusProbeTargets(unittest.TestCase):
+    def test_special_proxy_modes_do_not_guess_connectivity(self):
+        for scheme in ("path", "empty", "grpc", "grpcs"):
+            with self.subTest(scheme=scheme):
+                record = ProxyHost.from_json(
+                    {
+                        "id": 1,
+                        "domain_names": ["app.example.test"],
+                        "forward_scheme": scheme,
+                        "forward_host": "upstream.example.test",
+                        "forward_port": 9000,
+                        "certificate_id": 0,
+                        "enabled": True,
+                    },
+                    product=NPMPLUS,
+                )
+                target = ProbeTarget.from_host(record)
+                if scheme in ("path", "empty"):
+                    self.assertIsNone(target.tcp_host)
+                    self.assertIsNone(target.tcp_port)
+                else:
+                    self.assertIsNone(target.url)
+                    self.assertEqual(target.tcp_port, 9000)
+
+    def test_port_ranges_and_dynamic_targets(self):
+        records = parse_npmplus_streams()
+        self.assertEqual(records[1].incoming_port, "20000-20010")
+        self.assertIsNone(StreamTarget.from_host(records[1], "127.0.0.1"))
+        target = StreamTarget.from_host(records[0], "127.0.0.1")
+        self.assertEqual(target.incoming_port, 19080)
+        self.assertIsNone(target.forwarding_port)
+        view = stream_view(
+            {r.id: r for r in reversed(records)},
+            {},
+            probes_enabled=True,
+            listener_host="127.0.0.1",
+        )
+        self.assertEqual([row["id"] for row in view["hosts"]], [1, 2])
+        self.assertTrue(all(row["reachable"] is None for row in view["hosts"]))
+
+
+def parse_npmplus_streams():
+    return tuple(
+        Stream.from_json(
+            {
+                "id": resource_id,
+                "incoming_port": port,
+                "forwarding_host": "upstream.example.test",
+                "forwarding_port": "$server_port",
+                "enabled": True,
+                "tcp_forwarding": True,
+            },
+            product=NPMPLUS,
+        )
+        for resource_id, port in ((1, "19080"), (2, "20000-20010"))
+    )

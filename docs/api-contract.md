@@ -71,3 +71,23 @@ The [NPM 2.17.1 404 host schema](https://github.com/NginxProxyManager/nginx-prox
 Only allowlisted ID, domains, enabled, nginx status, certificate ID and SSL forced flag are exposed. A configuration/creation/owner digest includes HSTS, HTTP/2 and advanced configuration for safe readback comparison; private values are never exported. Modified timestamp guards restoration. The independent settings, journal and history namespaces cannot collide with proxy, redirect or stream resource IDs. Optional inventory failure is unknown and supplies no cleanup authority.
 
 Opt-in HEAD checks use the primary literal source domain at the root with HTTPS when a certificate is configured, otherwise HTTP; no redirect, authentication, cookies or response body. Exact status 404 is expected by the default NPM template. Any other status or connection failure is a failed check; status and latency are recorded only when observed. A matching status does not establish which server block responded, particularly with a fallback/custom configuration. Disabled/paused/unsupported hosts are not probed, stale observations are rejected and missing measurements interrupt continuity. The independent history and dashboard use backend-owned counts and statistics; the proxy-only health tracker is unchanged.
+
+## NPMplus (experimental)
+
+Reference: https://github.com/ZoeyVid/NPMplus/tree/2026-12-19-r1.
+The public health endpoint returns a string version and boolean password/OIDC
+capabilities instead of the upstream numeric version structure. Password login
+and refresh return the expiry in JSON and the signed `__Host-Http-token` in
+a secure, HTTP-only host cookie; bearer authorization is not used. Only the
+same HTTPS origin receives that cookie, stored in the API instance rather than
+the shared HTTP session. Redirects are rejected. An explicit cleared-cookie
+403 or 401 can trigger one read-only reauthentication; permission denials do
+not. Standard TLS verification or an explicitly verified SHA-256 certificate
+pin is required. The product is bound to the config entry; a different server
+product must be added separately.
+
+Inventory endpoints are shared. NPMplus proxy schemes, redirection scheme
+`$scheme`, numeric string stream ports, listener ranges and dynamic target
+ports are normalized without inventing connectivity. Coupled activation
+writes and automatic HA registry cleanup are not supported for NPMplus until
+validated with a real installation. Local maintenance continues to work.

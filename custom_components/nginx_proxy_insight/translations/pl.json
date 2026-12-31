@@ -10,13 +10,15 @@
           "password": "Hasło",
           "allow_http": "Zezwól wyraźnie na nieszyfrowany HTTP",
           "monitor_certificates": "Monitoruj certyfikaty SSL",
-          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone"
+          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone",
+          "tls_fingerprint": "Odcisk SHA-256 certyfikatu TLS (opcjonalny)"
         },
         "data_description": {
           "url": "Wprowadź tylko protokół, nazwę serwera i port, bez ścieżki.",
           "allow_http": "HTTP przesyła dane logowania i tokeny bez szyfrowania. Zalecany jest HTTPS.",
           "monitor_certificates": "Wymaga uprawnień do odczytu certyfikatów w NPM.",
-          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte."
+          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte.",
+          "tls_fingerprint": "Pozostaw puste dla standardowej weryfikacji TLS. Dla certyfikatu samopodpisanego wprowadź niezależnie zweryfikowany odcisk SHA-256."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Hasło",
           "allow_http": "Zezwól wyraźnie na nieszyfrowany HTTP",
           "monitor_certificates": "Monitoruj certyfikaty SSL",
-          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone"
+          "auto_cleanup": "Automatycznie usuwaj urządzenia, których usunięcie zostało potwierdzone",
+          "tls_fingerprint": "Odcisk SHA-256 certyfikatu TLS (opcjonalny)"
         },
         "data_description": {
           "url": "Wprowadź tylko protokół, nazwę serwera i port, bez ścieżki.",
           "allow_http": "HTTP przesyła dane logowania i tokeny bez szyfrowania. Zalecany jest HTTPS.",
           "monitor_certificates": "Wymaga uprawnień do odczytu certyfikatów w NPM.",
-          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte."
+          "auto_cleanup": "Wymaga potwierdzonego pełnego dostępu do odczytu i dwóch kompletnych odczytów. Brak uprawnień uniemożliwia usunięcie. Powiązane encje HA również zostaną usunięte.",
+          "tls_fingerprint": "Pozostaw puste dla standardowej weryfikacji TLS. Dla certyfikatu samopodpisanego wprowadź niezależnie zweryfikowany odcisk SHA-256."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "Nie można połączyć się z NPM. Sprawdź adres URL i certyfikat TLS.",
       "invalid_response": "Nieoczekiwana odpowiedź API lub NPM nie jest gotowy.",
       "two_factor_required": "To konto wymaga uwierzytelniania dwuskładnikowego. Logowanie interaktywne nie jest jeszcze obsługiwane.",
-      "different_server": "Dodaj inny serwer jako nową integrację, aby zachować tożsamość urządzeń."
+      "different_server": "Dodaj inny serwer jako nową integrację, aby zachować tożsamość urządzeń.",
+      "invalid_tls_fingerprint": "Nieprawidłowy odcisk SHA-256 lub adres bez HTTPS.",
+      "npmplus_https_required": "NPMplus wymaga HTTPS do bezpiecznego uwierzytelniania za pomocą plików cookie.",
+      "npmplus_password_disabled": "Uwierzytelnianie hasłem jest wyłączone na tym serwerze NPMplus.",
+      "npmplus_cleanup_unsupported": "Automatyczne usuwanie urządzeń nie jest jeszcze obsługiwane w NPMplus."
     },
     "abort": {
       "already_configured": "Ta instancja NPM jest już skonfigurowana.",
@@ -101,7 +109,11 @@
         "name": "Protokół przekazywania",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Ścieżka",
+          "empty": "Pusty",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "Trwa operacja konserwacji. Spróbuj ponownie po jej zakończeniu.",
       "no_current_redirections": "Brak dostępnych hostów przekierowań. Spróbuj ponownie, gdy inwentarz NPM będzie dostępny.",
       "no_current_streams": "Brak aktualnych strumieni. Spróbuj ponownie, gdy inwentarz będzie dostępny.",
-      "no_current_dead_hosts": "Brak dostępnych hostów 404. Ponów po udostępnieniu listy."
+      "no_current_dead_hosts": "Brak dostępnych hostów 404. Ponów po udostępnieniu listy.",
+      "npmplus_local_maintenance": "Użyj przełącznika konserwacji urządzenia, aby wstrzymać testy. Sterowanie aktywacją NPMplus nie jest jeszcze obsługiwane."
     },
     "error": {
       "host_unavailable": "Wybrany host proxy nie jest już dostępny.",

@@ -34,14 +34,14 @@ class StreamTarget:
             host.enabled is not True
             or host.tcp_forwarding is not True
             or not name
-            or host.incoming_port is None
+            or type(host.incoming_port) is not int
         ):
             return None
         return cls(
             name,
             host.incoming_port,
             literal_host(host.forwarding_host),
-            host.forwarding_port,
+            host.forwarding_port if type(host.forwarding_port) is int else None,
             host.certificate_id,
         )
 

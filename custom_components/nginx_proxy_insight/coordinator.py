@@ -13,11 +13,13 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AuthenticationFailed, NpmApi, NpmError
+from .api import AuthenticationFailed, NpmApi, NpmError, PasswordLoginDisabled
 from .const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
+    CONF_SERVER_PRODUCT,
+    CONF_TLS_FINGERPRINT,
     DOMAIN,
     UPDATE_INTERVAL,
 )
@@ -67,22 +69,27 @@ class Snapshot:
 def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
     """Use Home Assistant's verified, centrally managed HTTP session."""
     return NpmApi(
-        async_get_clientsession(hass),
+        async_get_clientsession(hass, use_cookies=False),
         data[CONF_URL],
         data[CONF_USERNAME],
         data[CONF_PASSWORD],
         allow_http=data.get(CONF_ALLOW_HTTP, False),
+        expected_product=data.get(CONF_SERVER_PRODUCT),
+        tls_fingerprint=data.get(CONF_TLS_FINGERPRINT),
     )
 
 
-async def validate_access(api: NpmApi, *, certificates: bool) -> None:
+async def validate_access(api: NpmApi, *, certificates: bool) -> Health:
     """Validate all requested permissions before accepting configuration."""
     health = await api.health()
     if health.status != "OK" or health.setup is False:
         raise InvalidResponse("NPM is not ready")
+    if health.password_login is False:
+        raise PasswordLoginDisabled("Password authentication is disabled")
     await api.proxy_hosts()
     if certificates:
         await api.certificates()
+    return health
 
 
 class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
@@ -300,7 +307,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
                 raise InvalidResponse("NPM is not ready")
             before = (
                 await self._read_scope()
-                if self.auto_cleanup and health.version == "2.17.1"
+                if self.auto_cleanup and health.supports_coupled_controls
                 else None
             )
             hosts = await self.api.proxy_hosts()

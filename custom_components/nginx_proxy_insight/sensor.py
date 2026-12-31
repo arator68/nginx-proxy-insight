@@ -124,7 +124,7 @@ PROXY_SENSORS = (
     ResourceDescription(
         key="forward_scheme",
         device_class=SensorDeviceClass.ENUM,
-        options=["http", "https"],
+        options=["http", "https", "path", "empty", "grpc", "grpcs"],
         value=lambda r: r.forward_scheme,
     ),
     ResourceDescription(key="certificate_id", value=lambda r: r.certificate_id),

@@ -10,13 +10,15 @@
           "password": "Mot de passe",
           "allow_http": "Autoriser explicitement le HTTP non chiffré",
           "monitor_certificates": "Surveiller les certificats SSL",
-          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée"
+          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée",
+          "tls_fingerprint": "Empreinte SHA-256 du certificat TLS (facultatif)"
         },
         "data_description": {
           "url": "Saisissez uniquement le protocole, le nom du serveur et le port, sans chemin.",
           "allow_http": "HTTP transmet les identifiants et les jetons sans chiffrement. HTTPS est recommandé.",
           "monitor_certificates": "Nécessite des droits de lecture des certificats dans NPM.",
-          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées."
+          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées.",
+          "tls_fingerprint": "Laisser vide pour la vérification TLS standard. Pour un certificat autosigné, saisir son empreinte SHA-256 vérifiée indépendamment."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Mot de passe",
           "allow_http": "Autoriser explicitement le HTTP non chiffré",
           "monitor_certificates": "Surveiller les certificats SSL",
-          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée"
+          "auto_cleanup": "Supprimer automatiquement les appareils dont la suppression est confirmée",
+          "tls_fingerprint": "Empreinte SHA-256 du certificat TLS (facultatif)"
         },
         "data_description": {
           "url": "Saisissez uniquement le protocole, le nom du serveur et le port, sans chemin.",
           "allow_http": "HTTP transmet les identifiants et les jetons sans chiffrement. HTTPS est recommandé.",
           "monitor_certificates": "Nécessite des droits de lecture des certificats dans NPM.",
-          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées."
+          "auto_cleanup": "Nécessite un accès complet en lecture confirmé et deux relevés complets. Des droits manquants empêchent la suppression. Les entités HA associées sont également supprimées.",
+          "tls_fingerprint": "Laisser vide pour la vérification TLS standard. Pour un certificat autosigné, saisir son empreinte SHA-256 vérifiée indépendamment."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "Impossible de se connecter à NPM. Vérifiez l’URL et le certificat TLS.",
       "invalid_response": "Réponse API inattendue ou NPM n’est pas prêt.",
       "two_factor_required": "Ce compte nécessite une authentification à deux facteurs. Le processus de connexion interactif n’est pas encore pris en charge.",
-      "different_server": "Ajoutez un autre serveur en tant que nouvelle intégration pour conserver l’identité des appareils."
+      "different_server": "Ajoutez un autre serveur en tant que nouvelle intégration pour conserver l’identité des appareils.",
+      "invalid_tls_fingerprint": "Empreinte SHA-256 ou URL HTTPS non valide.",
+      "npmplus_https_required": "NPMplus nécessite HTTPS pour une authentification sécurisée par cookie.",
+      "npmplus_password_disabled": "L’authentification par mot de passe est désactivée sur ce serveur NPMplus.",
+      "npmplus_cleanup_unsupported": "La suppression automatique des appareils n’est pas encore prise en charge pour NPMplus."
     },
     "abort": {
       "already_configured": "Cette instance NPM est déjà configurée.",
@@ -101,7 +109,11 @@
         "name": "Protocole de transfert",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Chemin",
+          "empty": "Vide",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "Une action de maintenance est en cours. Réessayez ensuite.",
       "no_current_redirections": "Aucun hôte de redirection disponible. Réessayez lorsque l’inventaire NPM est disponible.",
       "no_current_streams": "Aucun stream actuel. Réessayez lorsque l’inventaire sera disponible.",
-      "no_current_dead_hosts": "Aucun hôte 404 disponible. Réessayez lorsque l’inventaire est disponible."
+      "no_current_dead_hosts": "Aucun hôte 404 disponible. Réessayez lorsque l’inventaire est disponible.",
+      "npmplus_local_maintenance": "Utilisez l’interrupteur de maintenance de l’appareil pour suspendre les vérifications. Le contrôle d’activation de NPMplus n’est pas encore pris en charge."
     },
     "error": {
       "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible.",

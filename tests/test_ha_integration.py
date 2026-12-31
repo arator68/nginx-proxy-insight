@@ -37,6 +37,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
+    CONF_SERVER_PRODUCT,
     CONF_SLOW_RESPONSE_MS,
     CONF_STREAM_PROBE_HOST,
     CONF_STREAM_PROBES,
@@ -50,6 +51,7 @@ from custom_components.nginx_proxy_insight.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.nginx_proxy_insight.models import (
+    NPMPLUS,
     AccountScope,
     Certificate,
     DeadHost,
@@ -2513,3 +2515,69 @@ async def test_device_switch_exclusively_owns_maintenance_state(
     api.set_redirection_enabled.assert_not_awaited()
     api.set_stream_enabled.assert_not_awaited()
     api.set_dead_host_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_npmplus_config_and_local_maintenance(hass, api):
+    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    api.redirection_hosts.return_value = (redirection(),)
+    api.streams.return_value = (stream(),)
+    api.dead_hosts.return_value = (dead_host(),)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data=DATA
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_SERVER_PRODUCT] == NPMPLUS
+    assert entry.title.startswith("NPMplus (")
+    assert entry.runtime_data.data.health.product_name == "NPMplus"
+
+    for resource, select_step in (
+        ("proxy_host", "select_host"),
+        ("redirection_host", "select_redirection_host"),
+        ("stream", "select_stream"),
+        ("dead_host", "select_dead_host"),
+    ):
+        switch = entity_id(hass, entry, "switch", f"{resource}:3:maintenance")
+        await set_maintenance(hass, switch, True)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == STATE_ON
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": select_step}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"host_id": "3"}
+        )
+        if resource == "proxy_host":
+            defaults = result["data_schema"]({})
+            assert set(defaults) == {CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], user_input=defaults
+            )
+            assert result["type"] is FlowResultType.CREATE_ENTRY
+        else:
+            assert result["type"] is FlowResultType.ABORT
+            assert result["reason"] == "npmplus_local_maintenance"
+        await hass.async_block_till_done()
+        await set_maintenance(hass, switch, False)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == STATE_OFF
+
+    api.set_proxy_enabled.assert_not_awaited()
+    api.set_redirection_enabled.assert_not_awaited()
+    api.set_stream_enabled.assert_not_awaited()
+    api.set_dead_host_enabled.assert_not_awaited()
+    api.account_scope.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_npmplus_rejects_automatic_cleanup(hass, api):
+    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data={**DATA, CONF_AUTO_CLEANUP: True}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "npmplus_cleanup_unsupported"}

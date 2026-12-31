@@ -329,3 +329,22 @@ The same 24-hour, 7-day and 30-day observed-time availability, outages, downtime
 Every 404 host has a maintenance switch, even with active checks disabled. Local-only pause is the default. In **Configure → Configure a 404 host**, optionally enable NPM coupling (NPM 2.17.1 and 404-host manage permission). The shared transaction and readback safeguards restore only an activation owned by maintenance. No write retries, startup enables, or automatic registry cleanup.
 
 Enable `show_dead_host_summary: true` and/or `show_dead_hosts: true` in the card editor. Both default to off; they can be independently enabled in separate cards.
+
+### Experimental NPMplus support
+
+NPMplus (API contract checked against ZoeyVid/NPMplus 2026-12-19-r1) is
+automatically detected when adding a new integration instance. Both products
+can be monitored independently. Use the NPMplus **HTTPS administration URL**
+(typically HTTPS on port 81) and a password-enabled account with read access.
+Use normal trusted TLS certificates or enter the SHA-256 fingerprint of the
+administration server's certificate, verified independently before entering it.
+An explicit pin must be updated after certificate replacement; TLS verification
+cannot be disabled. Interactive 2FA and OIDC-only accounts are not supported.
+
+Proxy hosts, redirections, streams, 404 hosts, certificates and supported active
+checks use the existing Home Assistant entities, dashboard and history. Port
+ranges are displayed but not scanned, dynamic target ports are not guessed,
+and gRPC services are not evaluated using HTTP HEAD. UDP is not actively
+checked. Local maintenance pauses monitoring; NPMplus activation writes and
+automatic HA device removal are deliberately disabled pending real-server
+validation. Existing NPM instances keep their identities and behavior.

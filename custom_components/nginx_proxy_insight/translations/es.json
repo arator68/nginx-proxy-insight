@@ -10,13 +10,15 @@
           "password": "Contraseña",
           "allow_http": "Permitir explícitamente HTTP sin cifrar",
           "monitor_certificates": "Supervisar certificados SSL",
-          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado",
+          "tls_fingerprint": "Huella SHA-256 del certificado TLS (opcional)"
         },
         "data_description": {
           "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
           "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
           "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
-          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas.",
+          "tls_fingerprint": "Deje el campo vacío para verificar TLS normalmente. Para certificados autofirmados, indique su huella SHA-256 verificada de forma independiente."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Contraseña",
           "allow_http": "Permitir explícitamente HTTP sin cifrar",
           "monitor_certificates": "Supervisar certificados SSL",
-          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado"
+          "auto_cleanup": "Eliminar automáticamente dispositivos cuya eliminación se haya confirmado",
+          "tls_fingerprint": "Huella SHA-256 del certificado TLS (opcional)"
         },
         "data_description": {
           "url": "Introduce solo el protocolo, el nombre del servidor y el puerto, sin ruta.",
           "allow_http": "HTTP transmite credenciales y tokens sin cifrado. Se recomienda HTTPS.",
           "monitor_certificates": "Requiere permisos de lectura de certificados en NPM.",
-          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas."
+          "auto_cleanup": "Requiere acceso completo de lectura confirmado y dos observaciones completas. La falta de permisos impide la eliminación. También se eliminan las entidades de HA asociadas.",
+          "tls_fingerprint": "Deje el campo vacío para verificar TLS normalmente. Para certificados autofirmados, indique su huella SHA-256 verificada de forma independiente."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "No se puede conectar a NPM. Comprueba la URL y el certificado TLS.",
       "invalid_response": "Respuesta inesperada de la API o NPM no está listo.",
       "two_factor_required": "Esta cuenta requiere autenticación de dos factores. El inicio de sesión interactivo aún no es compatible.",
-      "different_server": "Añade otro servidor como nueva integración para conservar la identidad de los dispositivos."
+      "different_server": "Añade otro servidor como nueva integración para conservar la identidad de los dispositivos.",
+      "invalid_tls_fingerprint": "Huella SHA-256 o URL HTTPS no válida.",
+      "npmplus_https_required": "NPMplus requiere HTTPS para autenticar mediante cookies de forma segura.",
+      "npmplus_password_disabled": "La autenticación por contraseña está desactivada en este servidor NPMplus.",
+      "npmplus_cleanup_unsupported": "La eliminación automática de dispositivos todavía no es compatible con NPMplus."
     },
     "abort": {
       "already_configured": "Esta instancia de NPM ya está configurada.",
@@ -101,7 +109,11 @@
         "name": "Protocolo de reenvío",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Ruta",
+          "empty": "Vacío",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -460,7 +472,8 @@
       "maintenance_busy": "Hay una acción de mantenimiento en curso. Inténtalo más tarde.",
       "no_current_redirections": "No hay hosts de redirección disponibles. Reintenta cuando el inventario de NPM esté disponible.",
       "no_current_streams": "No hay streams actuales. Reintenta cuando el inventario esté disponible.",
-      "no_current_dead_hosts": "No hay hosts 404 disponibles. Inténtalo cuando el inventario esté disponible."
+      "no_current_dead_hosts": "No hay hosts 404 disponibles. Inténtalo cuando el inventario esté disponible.",
+      "npmplus_local_maintenance": "Use el interruptor de mantenimiento del dispositivo para pausar las comprobaciones. El control de activación de NPMplus aún no está disponible."
     },
     "error": {
       "host_unavailable": "El host proxy seleccionado ya no está disponible.",
