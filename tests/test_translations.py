@@ -145,6 +145,7 @@ def test_native_translation_key_parity():
         }
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
+            "tls_settings",
             "select_host",
             "select_redirection_host",
             "select_stream",
@@ -160,6 +161,10 @@ def test_native_translation_key_parity():
             "slow_response_ms",
             "failure_count",
         }
+        assert set(translated["options"]["step"]["tls_settings"]["data"]) == {
+            "probe_ca_pem",
+        }
+        assert translated["options"]["error"]["invalid_probe_ca"]
         assert set(translated["options"]["step"]["host_settings"]["data"]) == {
             "slow_response_ms",
             "failure_count",
