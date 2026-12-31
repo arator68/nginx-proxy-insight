@@ -394,17 +394,15 @@
       },
       "host_settings": {
         "title": "Proxy-Host-Einstellungen",
-        "description": "Überwachungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "description": "Überwachungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
           "host_monitoring": "Diesen Proxy-Host überwachen",
-          "maintenance": "Wartungsmodus",
           "slow_response_ms": "Warnschwelle für langsame HTTP-Antworten",
           "failure_count": "Aufeinanderfolgende Fehlprüfungen",
           "maintenance_npm": "Proxy-Host während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
           "host_monitoring": "Deaktiviert nur die aktiven Prüfungen und Alarme dieses Hosts. Inventar und bisherige Statistiken bleiben erhalten.",
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "slow_response_ms": "−1 übernimmt die globale Warnschwelle, 0 deaktiviert Antwortzeitwarnungen; sonst Millisekunden.",
           "failure_count": "0 übernimmt die globale Vorgabe, 1–10 legt die Anzahl aufeinanderfolgender Fehlprüfungen fest.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Proxy-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
@@ -418,13 +416,11 @@
       },
       "redirection_host_settings": {
         "title": "Weiterleitungs-Host-Einstellungen",
-        "description": "Wartungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional.",
+        "description": "Wartungseinstellungen für {host}. Die NPM-Aktivierungssteuerung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "maintenance": "Wartungsmodus",
           "maintenance_npm": "Weiterleitungs-Host während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Nur NPM 2.17.1 mit Verwaltungsrechten für Weiterleitungs-Hosts. Verwende den Wartungsschalter zur NPM-Steuerung. Der vorherige Aktivierungszustand wird wiederhergestellt, sofern dies sicher möglich ist."
         }
       },
@@ -436,13 +432,11 @@
       },
       "stream_settings": {
         "title": "Stream-Einstellungen",
-        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional.",
+        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "maintenance": "Wartungsmodus",
           "maintenance_npm": "Stream während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Erfordert NPM 2.17.1 und Stream-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
         }
       },
@@ -454,13 +448,11 @@
       },
       "dead_host_settings": {
         "title": "404-Host-Einstellungen",
-        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional.",
+        "description": "Wartungseinstellungen für {host}. NPM-Kopplung ist optional. Den Wartungsmodus ausschließlich über den Wartungsschalter des Geräts ein- und ausschalten.",
         "data": {
-          "maintenance": "Wartungsmodus",
           "maintenance_npm": "404-Host während der Wartung auch in NPM deaktivieren"
         },
         "data_description": {
-          "maintenance": "Prüfungen und Alarme pausieren. Bei aktiver NPM-Kopplung den Wartungsschalter des Geräts verwenden.",
           "maintenance_npm": "Erfordert NPM 2.17.1 und 404-Host-Verwaltungsrechte. Nutze den Wartungsschalter; der vorherige Zustand wird nur sicher wiederhergestellt."
         }
       }
@@ -474,7 +466,6 @@
     },
     "error": {
       "host_unavailable": "Der ausgewählte Proxy-Host ist nicht mehr verfügbar.",
-      "use_maintenance_switch": "Verwende den Wartungsschalter des Geräts, um den gekoppelten Wartungsmodus zu ändern.",
       "maintenance_coupling_locked": "Beende zuerst den Wartungsmodus, bevor du die NPM-Kopplung änderst.",
       "redirection_host_unavailable": "Der ausgewählte Weiterleitungs-Host ist nicht mehr verfügbar.",
       "stream_unavailable": "Der ausgewählte Stream ist nicht mehr verfügbar.",

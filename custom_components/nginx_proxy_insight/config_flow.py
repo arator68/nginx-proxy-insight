@@ -375,20 +375,17 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 return self.async_abort(reason="maintenance_busy")
             override = {
                 CONF_HOST_MONITORING: user_input[CONF_HOST_MONITORING],
-                CONF_MAINTENANCE: user_input[CONF_MAINTENANCE],
+                CONF_MAINTENANCE: defaults[CONF_MAINTENANCE],
                 CONF_MAINTENANCE_NPM: user_input.get(
                     CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
                 ),
                 CONF_SLOW_RESPONSE_MS: int(user_input[CONF_SLOW_RESPONSE_MS]),
                 CONF_FAILURE_COUNT: int(user_input[CONF_FAILURE_COUNT]),
             }
-            coupled = defaults[CONF_MAINTENANCE_NPM] or override[CONF_MAINTENANCE_NPM]
+            # The device switch owns the pause state. Read the current
+            # options on submission, even if the form has been open for a while.
             journaled = host.id in controller.records
-            if (coupled or journaled) and (
-                defaults[CONF_MAINTENANCE] != override[CONF_MAINTENANCE]
-            ):
-                errors["base"] = "use_maintenance_switch"
-            elif (defaults[CONF_MAINTENANCE] or journaled) and (
+            if (defaults[CONF_MAINTENANCE] or journaled) and (
                 defaults[CONF_MAINTENANCE_NPM] != override[CONF_MAINTENANCE_NPM]
             ):
                 errors["base"] = "maintenance_coupling_locked"
@@ -404,9 +401,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 {
                     vol.Required(
                         CONF_HOST_MONITORING, default=defaults[CONF_HOST_MONITORING]
-                    ): selector.BooleanSelector(),
-                    vol.Required(
-                        CONF_MAINTENANCE, default=defaults[CONF_MAINTENANCE]
                     ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE_NPM, default=defaults[CONF_MAINTENANCE_NPM]
@@ -479,14 +473,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             if coordinator.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             policy = RedirectionPolicy(
-                user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM]
+                defaults.maintenance, user_input[CONF_MAINTENANCE_NPM]
             )
             journaled = host.id in controller.records
             if (
-                defaults.maintenance_npm or policy.maintenance_npm or journaled
-            ) and defaults.maintenance != policy.maintenance:
-                errors["base"] = "use_maintenance_switch"
-            elif (
                 defaults.maintenance or journaled
             ) and defaults.maintenance_npm != policy.maintenance_npm:
                 errors["base"] = "maintenance_coupling_locked"
@@ -500,9 +490,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_MAINTENANCE, default=defaults.maintenance
-                    ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm
                     ): selector.BooleanSelector(),
@@ -570,14 +557,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             if coordinator.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             policy = RedirectionPolicy(
-                user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM]
+                defaults.maintenance, user_input[CONF_MAINTENANCE_NPM]
             )
             journaled = host.id in controller.records
             if (
-                defaults.maintenance_npm or policy.maintenance_npm or journaled
-            ) and defaults.maintenance != policy.maintenance:
-                errors["base"] = "use_maintenance_switch"
-            elif (
                 defaults.maintenance or journaled
             ) and defaults.maintenance_npm != policy.maintenance_npm:
                 errors["base"] = "maintenance_coupling_locked"
@@ -594,9 +577,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_MAINTENANCE, default=defaults.maintenance
-                    ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm
                     ): selector.BooleanSelector(),
@@ -664,14 +644,10 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             if coordinator.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             policy = RedirectionPolicy(
-                user_input[CONF_MAINTENANCE], user_input[CONF_MAINTENANCE_NPM]
+                defaults.maintenance, user_input[CONF_MAINTENANCE_NPM]
             )
             journaled = host.id in controller.records
             if (
-                defaults.maintenance_npm or policy.maintenance_npm or journaled
-            ) and defaults.maintenance != policy.maintenance:
-                errors["base"] = "use_maintenance_switch"
-            elif (
                 defaults.maintenance or journaled
             ) and defaults.maintenance_npm != policy.maintenance_npm:
                 errors["base"] = "maintenance_coupling_locked"
@@ -688,9 +664,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_MAINTENANCE, default=defaults.maintenance
-                    ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE_NPM, default=defaults.maintenance_npm
                     ): selector.BooleanSelector(),

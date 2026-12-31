@@ -394,17 +394,15 @@
       },
       "host_settings": {
         "title": "Ustawienia hosta proxy",
-        "description": "Ustawienia monitorowania {host}. Sterowanie NPM jest opcjonalne.",
+        "description": "Ustawienia monitorowania {host}. Sterowanie NPM jest opcjonalne. Włączaj i wyłączaj tryb konserwacji za pomocą przełącznika urządzenia.",
         "data": {
           "host_monitoring": "Monitoruj ten host proxy",
-          "maintenance": "Tryb konserwacji",
           "slow_response_ms": "Próg ostrzegania o wolnych odpowiedziach HTTP",
           "failure_count": "Kolejne nieudane sprawdzenia",
           "maintenance_npm": "Wyłącz również host proxy w NPM podczas konserwacji"
         },
         "data_description": {
           "host_monitoring": "Wyłącza tylko aktywne sprawdzenia i alarmy tego hosta. Inwentarz i dotychczasowe statystyki pozostają dostępne.",
-          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "slow_response_ms": "Użyj -1 dla progu globalnego, 0 aby wyłączyć ostrzeżenia o opóźnieniu, lub wartości w milisekundach.",
           "failure_count": "Użyj 0 dla ustawienia globalnego lub 1–10 kolejnych nieudanych sprawdzeń.",
           "maintenance_npm": "Tylko NPM 2.17.1 z uprawnieniami zarządzania. Użyj przełącznika konserwacji. Poprzedni stan jest przywracany, gdy jest to bezpieczne."
@@ -418,13 +416,11 @@
       },
       "redirection_host_settings": {
         "title": "Ustawienia hosta przekierowania",
-        "description": "Ustawienia konserwacji dla {host}. Sterowanie aktywacją w NPM jest opcjonalne.",
+        "description": "Ustawienia konserwacji dla {host}. Sterowanie aktywacją w NPM jest opcjonalne. Włączaj i wyłączaj tryb konserwacji za pomocą przełącznika urządzenia.",
         "data": {
-          "maintenance": "Tryb konserwacji",
           "maintenance_npm": "Wyłącz także host przekierowania w NPM podczas konserwacji"
         },
         "data_description": {
-          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "maintenance_npm": "Wymaga NPM 2.17.1 z uprawnieniami zarządzania hostami przekierowań. Do sterowania NPM użyj przełącznika konserwacji. Poprzedni stan aktywacji jest przywracany, gdy jest to bezpieczne."
         }
       },
@@ -436,13 +432,11 @@
       },
       "stream_settings": {
         "title": "Ustawienia strumienia",
-        "description": "Ustawienia konserwacji dla {host}. Powiązanie z NPM jest opcjonalne.",
+        "description": "Ustawienia konserwacji dla {host}. Powiązanie z NPM jest opcjonalne. Włączaj i wyłączaj tryb konserwacji za pomocą przełącznika urządzenia.",
         "data": {
-          "maintenance": "Tryb konserwacji",
           "maintenance_npm": "Wyłącz także strumień w NPM podczas konserwacji"
         },
         "data_description": {
-          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "maintenance_npm": "Wymaga NPM 2.17.1 i uprawnień do zarządzania strumieniami. Użyj przełącznika konserwacji; poprzedni stan jest przywracany, gdy jest to bezpieczne."
         }
       },
@@ -454,13 +448,11 @@
       },
       "dead_host_settings": {
         "title": "Ustawienia hosta 404",
-        "description": "Ustawienia konserwacji dla {host}. Powiązanie z NPM jest opcjonalne.",
+        "description": "Ustawienia konserwacji dla {host}. Powiązanie z NPM jest opcjonalne. Włączaj i wyłączaj tryb konserwacji za pomocą przełącznika urządzenia.",
         "data": {
-          "maintenance": "Tryb konserwacji",
           "maintenance_npm": "Wyłącz również host 404 w NPM podczas konserwacji"
         },
         "data_description": {
-          "maintenance": "Wstrzymaj sprawdzanie i alerty. Przy aktywnej integracji sterowania NPM użyj przełącznika urządzenia.",
           "maintenance_npm": "Wymaga NPM 2.17.1 i uprawnień zarządzania hostami 404. Użyj przełącznika konserwacji; poprzedni stan jest przywracany, gdy jest to bezpieczne."
         }
       }
@@ -474,7 +466,6 @@
     },
     "error": {
       "host_unavailable": "Wybrany host proxy nie jest już dostępny.",
-      "use_maintenance_switch": "Użyj przełącznika konserwacji urządzenia.",
       "maintenance_coupling_locked": "Zakończ konserwację przed zmianą sterowania NPM.",
       "redirection_host_unavailable": "Wybrany host przekierowania nie jest już dostępny.",
       "stream_unavailable": "Wybrany strumień nie jest już dostępny.",

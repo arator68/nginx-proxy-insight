@@ -394,17 +394,15 @@
       },
       "host_settings": {
         "title": "Proxyhostinstellingen",
-        "description": "Bewakingsinstellingen voor {host}. NPM-bediening is optioneel.",
+        "description": "Bewakingsinstellingen voor {host}. NPM-bediening is optioneel. Gebruik de onderhoudsschakelaar van het apparaat om onderhoud te starten en te beëindigen.",
         "data": {
           "host_monitoring": "Deze proxyhost bewaken",
-          "maintenance": "Onderhoudsmodus",
           "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
           "failure_count": "Opeenvolgende mislukte controles",
           "maintenance_npm": "Proxyhost tijdens onderhoud ook in NPM uitschakelen"
         },
         "data_description": {
           "host_monitoring": "Schakelt alleen actieve controles en alarmen voor deze host uit. Inventaris en historische statistieken blijven beschikbaar.",
-          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
           "slow_response_ms": "Gebruik -1 voor de globale drempel, 0 om latentiewaarschuwingen uit te schakelen, of een waarde in milliseconden.",
           "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles.",
           "maintenance_npm": "Alleen NPM 2.17.1 met beheerrechten. Gebruik de onderhoudsschakelaar. De vorige toestand wordt hersteld indien veilig."
@@ -418,13 +416,11 @@
       },
       "redirection_host_settings": {
         "title": "Omleidingshostinstellingen",
-        "description": "Onderhoudsinstellingen voor {host}. Activeringsbeheer in NPM is optioneel.",
+        "description": "Onderhoudsinstellingen voor {host}. Activeringsbeheer in NPM is optioneel. Gebruik de onderhoudsschakelaar van het apparaat om onderhoud te starten en te beëindigen.",
         "data": {
-          "maintenance": "Onderhoudsmodus",
           "maintenance_npm": "Omleidingshost tijdens onderhoud ook in NPM uitschakelen"
         },
         "data_description": {
-          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
           "maintenance_npm": "Vereist NPM 2.17.1 met beheerrechten voor omleidingshosts. Gebruik de onderhoudsschakelaar voor NPM-besturing. De vorige activeringsstatus wordt hersteld als dat veilig is."
         }
       },
@@ -436,13 +432,11 @@
       },
       "stream_settings": {
         "title": "Streaminstellingen",
-        "description": "Onderhoudsinstellingen voor {host}. NPM-koppeling is optioneel.",
+        "description": "Onderhoudsinstellingen voor {host}. NPM-koppeling is optioneel. Gebruik de onderhoudsschakelaar van het apparaat om onderhoud te starten en te beëindigen.",
         "data": {
-          "maintenance": "Onderhoudsmodus",
           "maintenance_npm": "Stream tijdens onderhoud ook in NPM uitschakelen"
         },
         "data_description": {
-          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
           "maintenance_npm": "Vereist NPM 2.17.1 en streambeheerrechten. Gebruik de onderhoudsschakelaar; de vorige toestand wordt veilig hersteld."
         }
       },
@@ -454,13 +448,11 @@
       },
       "dead_host_settings": {
         "title": "404-hostinstellingen",
-        "description": "Onderhoudsinstellingen voor {host}. NPM-koppeling is optioneel.",
+        "description": "Onderhoudsinstellingen voor {host}. NPM-koppeling is optioneel. Gebruik de onderhoudsschakelaar van het apparaat om onderhoud te starten en te beëindigen.",
         "data": {
-          "maintenance": "Onderhoudsmodus",
           "maintenance_npm": "Schakel de 404-host ook in NPM uit tijdens onderhoud"
         },
         "data_description": {
-          "maintenance": "Pauzeer controles en meldingen. Gebruik bij NPM-koppeling de apparaatschakelaar.",
           "maintenance_npm": "Vereist NPM 2.17.1 en beheerrechten voor 404-hosts. Gebruik de onderhoudsschakelaar; de vorige status wordt hersteld als dat veilig is."
         }
       }
@@ -474,7 +466,6 @@
     },
     "error": {
       "host_unavailable": "De geselecteerde proxyhost is niet meer beschikbaar.",
-      "use_maintenance_switch": "Gebruik de onderhoudsschakelaar van het apparaat.",
       "maintenance_coupling_locked": "Beëindig onderhoud voordat je de NPM-koppeling wijzigt.",
       "redirection_host_unavailable": "De geselecteerde omleidingshost is niet meer beschikbaar.",
       "stream_unavailable": "De geselecteerde stream is niet meer beschikbaar.",

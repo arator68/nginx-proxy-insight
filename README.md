@@ -206,9 +206,12 @@ per-host policy to take effect. Settings are saved per NPM instance, persist
 across reloads and renames, and can be reset by enabling monitoring, switching
 maintenance off and selecting both inherited values.
 
-The native **Maintenance mode** switch on each proxy host device uses the same
-persisted setting as Configure → Configure a proxy host. It can be controlled
-with standard Home Assistant switch actions, dashboards and automations.
+The native **Maintenance mode** switch on each proxy host device is the only
+control for starting and ending maintenance. The per-host configuration only
+sets monitoring preferences and optional NPM coupling; saving it preserves the
+current maintenance state. All four resource types use the same separation.
+The device switch can be controlled with standard Home Assistant switch actions,
+dashboards and automations.
 Switching it does not reload the integration. By default it does not request changes from NPM.
 The selected host's previous observations and pending failure streak are
 invalidated immediately; an already running probe's result is discarded.

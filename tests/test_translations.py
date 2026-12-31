@@ -135,20 +135,26 @@ def test_native_translation_key_parity():
             "slow_response_ms",
             "failure_count",
             "host_monitoring",
-            "maintenance",
             "maintenance_npm",
         }
         assert set(
             translated["options"]["step"]["redirection_host_settings"]["data"]
         ) == {
-            "maintenance",
             "maintenance_npm",
         }
         assert set(translated["options"]["step"]["stream_settings"]["data"]) == {
-            "maintenance",
             "maintenance_npm",
         }
         assert set(translated["options"]["step"]["dead_host_settings"]["data"]) == {
-            "maintenance",
             "maintenance_npm",
         }
+        for step in (
+            "host_settings",
+            "redirection_host_settings",
+            "stream_settings",
+            "dead_host_settings",
+        ):
+            settings = translated["options"]["step"][step]
+            assert set(settings["data"]) == set(settings["data_description"])
+            assert "maintenance" not in settings["data"]
+        assert "use_maintenance_switch" not in translated["options"]["error"]

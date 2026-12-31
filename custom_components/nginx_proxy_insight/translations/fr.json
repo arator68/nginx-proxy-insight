@@ -394,17 +394,15 @@
       },
       "host_settings": {
         "title": "Paramètres de l’hôte proxy",
-        "description": "Paramètres de surveillance de {host}. Le contrôle NPM est facultatif.",
+        "description": "Paramètres de surveillance de {host}. Le contrôle NPM est facultatif. Utilise l’interrupteur de maintenance de l’appareil pour démarrer et terminer la maintenance.",
         "data": {
           "host_monitoring": "Surveiller cet hôte proxy",
-          "maintenance": "Mode maintenance",
           "slow_response_ms": "Seuil d’avertissement des réponses HTTP lentes",
           "failure_count": "Échecs consécutifs",
           "maintenance_npm": "Désactiver aussi le proxy dans NPM pendant la maintenance"
         },
         "data_description": {
           "host_monitoring": "Désactive uniquement les contrôles actifs et les alertes de cet hôte. L’inventaire et les statistiques passées restent disponibles.",
-          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
           "slow_response_ms": "Utilisez -1 pour le seuil global, 0 pour désactiver les avertissements de latence ou une valeur en millisecondes.",
           "failure_count": "Utilisez 0 pour le réglage global ou 1–10 échecs consécutifs.",
           "maintenance_npm": "NPM 2.17.1 uniquement, avec droits de gestion. Utilisez l’interrupteur de maintenance. L’état précédent est restauré si cela est sûr."
@@ -418,13 +416,11 @@
       },
       "redirection_host_settings": {
         "title": "Paramètres de l’hôte de redirection",
-        "description": "Paramètres de maintenance pour {host}. Le contrôle de l’activation dans NPM est facultatif.",
+        "description": "Paramètres de maintenance pour {host}. Le contrôle de l’activation dans NPM est facultatif. Utilise l’interrupteur de maintenance de l’appareil pour démarrer et terminer la maintenance.",
         "data": {
-          "maintenance": "Mode maintenance",
           "maintenance_npm": "Désactiver aussi l’hôte de redirection dans NPM pendant la maintenance"
         },
         "data_description": {
-          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
           "maintenance_npm": "Nécessite NPM 2.17.1 avec les droits de gestion des hôtes de redirection. Utilisez l’interrupteur de maintenance pour contrôler NPM. L’état d’activation précédent est restauré lorsque cela est sûr."
         }
       },
@@ -436,13 +432,11 @@
       },
       "stream_settings": {
         "title": "Paramètres du stream",
-        "description": "Paramètres de maintenance pour {host}. Le couplage NPM est facultatif.",
+        "description": "Paramètres de maintenance pour {host}. Le couplage NPM est facultatif. Utilise l’interrupteur de maintenance de l’appareil pour démarrer et terminer la maintenance.",
         "data": {
-          "maintenance": "Mode maintenance",
           "maintenance_npm": "Désactiver aussi le stream dans NPM pendant la maintenance"
         },
         "data_description": {
-          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
           "maintenance_npm": "Nécessite NPM 2.17.1 et les droits de gestion des streams. Utilisez l’interrupteur de maintenance ; l’état précédent est restauré si cela est sûr."
         }
       },
@@ -454,13 +448,11 @@
       },
       "dead_host_settings": {
         "title": "Paramètres de l’hôte 404",
-        "description": "Paramètres de maintenance pour {host}. Le couplage NPM est facultatif.",
+        "description": "Paramètres de maintenance pour {host}. Le couplage NPM est facultatif. Utilise l’interrupteur de maintenance de l’appareil pour démarrer et terminer la maintenance.",
         "data": {
-          "maintenance": "Mode maintenance",
           "maintenance_npm": "Désactiver aussi l’hôte 404 dans NPM pendant la maintenance"
         },
         "data_description": {
-          "maintenance": "Suspend les contrôles et les alertes. Si le contrôle NPM est actif, utilisez l’interrupteur de l’appareil.",
           "maintenance_npm": "Nécessite NPM 2.17.1 et les droits de gestion des hôtes 404. Utilisez l’interrupteur de maintenance ; l’état précédent est restauré si cela est sûr."
         }
       }
@@ -474,7 +466,6 @@
     },
     "error": {
       "host_unavailable": "L’hôte proxy sélectionné n’est plus disponible.",
-      "use_maintenance_switch": "Utilisez l’interrupteur de maintenance de l’appareil.",
       "maintenance_coupling_locked": "Terminez la maintenance avant de modifier le contrôle NPM.",
       "redirection_host_unavailable": "L’hôte de redirection sélectionné n’est plus disponible.",
       "stream_unavailable": "Le stream sélectionné n’est plus disponible.",

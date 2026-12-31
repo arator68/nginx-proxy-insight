@@ -978,7 +978,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             ok,
         )
 
-    async def host_options(monitor=True, maintenance=False, threshold=-1, failures=0):
+    async def host_options(monitor=True, threshold=-1, failures=0):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["type"] is FlowResultType.MENU
         result = await hass.config_entries.options.async_configure(
@@ -993,7 +993,6 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             result["flow_id"],
             user_input={
                 CONF_HOST_MONITORING: monitor,
-                CONF_MAINTENANCE: maintenance,
                 CONF_SLOW_RESPONSE_MS: threshold,
                 CONF_FAILURE_COUNT: failures,
             },
@@ -1020,7 +1019,8 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
 
         switch_id = entity_id(hass, entry, "switch", "proxy_host:3:maintenance")
         assert hass.states.get(switch_id).state == STATE_OFF
-        await host_options(maintenance=True, threshold=50, failures=3)
+        await set_maintenance(hass, switch_id, True)
+        await host_options(threshold=50, failures=3)
         assert hass.states.get(switch_id).state == STATE_ON
         assert set(scan.call_args.args[0]) == {4}
         assert hass.states.get(health).state == "maintenance"
@@ -1047,8 +1047,10 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_MAINTENANCE]
         assert set(scan.call_args.args[0]) == {4}
 
-        # Resume without reusing any old result or manufacturing a recovery.
-        await host_options(threshold=50, failures=3)
+        # Resume only through the switch, then wait for a fresh observation.
+        await set_maintenance(hass, switch_id, False)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert hass.states.get(switch_id).state == STATE_OFF
         assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(health).state == "healthy"
@@ -1174,7 +1176,7 @@ async def test_maintenance_switch_no_reload_or_other_host_gap(hass, entry, api):
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_SLOW_RESPONSE_MS] == 500
         assert entry.options[CONF_HOST_SETTINGS]["4"] == {CONF_FAILURE_COUNT: 1}
 
-        # The options flow reads the switch's saved value and other overrides.
+        # The options flow retains overrides but cannot control the pause.
         result = await hass.config_entries.options.async_init(entry.entry_id)
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], user_input={"next_step_id": "select_host"}
@@ -1183,7 +1185,7 @@ async def test_maintenance_switch_no_reload_or_other_host_gap(hass, entry, api):
             result["flow_id"], user_input={"host_id": "3"}
         )
         defaults = result["data_schema"]({})
-        assert defaults[CONF_MAINTENANCE] is True
+        assert CONF_MAINTENANCE not in defaults
         assert defaults[CONF_FAILURE_COUNT] == 3
 
         clock.return_value = start + 120
@@ -1678,17 +1680,17 @@ async def test_redirection_maintenance_options_no_probes(hass, entry, api):
     )
     assert result["step_id"] == "redirection_host_settings"
     defaults = result["data_schema"]({})
-    assert defaults[CONF_MAINTENANCE] is True
+    assert CONF_MAINTENANCE not in defaults
     assert defaults[CONF_MAINTENANCE_NPM] is False
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: True, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["errors"]["base"] == "maintenance_coupling_locked"
     await set_maintenance(hass, switch, False)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: False, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -2163,17 +2165,17 @@ async def test_dead_host_maintenance_options_no_probes(hass, entry, api):
     )
     assert result["step_id"] == "dead_host_settings"
     defaults = result["data_schema"]({})
-    assert defaults[CONF_MAINTENANCE] is True
+    assert CONF_MAINTENANCE not in defaults
     assert defaults[CONF_MAINTENANCE_NPM] is False
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: True, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["errors"]["base"] == "maintenance_coupling_locked"
     await set_maintenance(hass, switch, False)
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        user_input={CONF_MAINTENANCE: False, CONF_MAINTENANCE_NPM: True},
+        user_input={CONF_MAINTENANCE_NPM: True},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -2423,3 +2425,79 @@ async def test_dead_host_optional_inventory_and_stable_entities(hass, entry, api
     assert hass.states.get(count).state == "1"
     assert entity_id(hass, entry, "sensor", "dead_host:3:primary_domain") == domain
     assert hass.states.get(domain).state == "new-404.example.test"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("resource", "select_step", "settings_key"),
+    [
+        ("proxy_host", "select_host", CONF_HOST_SETTINGS),
+        ("redirection_host", "select_redirection_host", CONF_REDIRECTION_SETTINGS),
+        ("stream", "select_stream", CONF_STREAM_SETTINGS),
+        ("dead_host", "select_dead_host", CONF_DEAD_HOST_SETTINGS),
+    ],
+)
+async def test_device_switch_exclusively_owns_maintenance_state(
+    hass, entry, api, resource, select_step, settings_key
+):
+    """Options must not overwrite live switch changes or send NPM writes."""
+    api.redirection_hosts.return_value = (redirection(),)
+    api.streams.return_value = (stream(),)
+    api.dead_hosts.return_value = (dead_host(),)
+    await setup_entry(hass, entry)
+    switch = entity_id(hass, entry, "switch", f"{resource}:3:maintenance")
+    assert hass.states.get(switch).state == STATE_OFF
+
+    async def open_settings():
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": select_step}
+        )
+        return await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"host_id": "3"}
+        )
+
+    form = await open_settings()
+    defaults = form["data_schema"]({})
+    expected = {CONF_MAINTENANCE_NPM}
+    if resource == "proxy_host":
+        expected |= {CONF_HOST_MONITORING, CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
+    assert set(defaults) == expected
+    assert defaults[CONF_MAINTENANCE_NPM] is False
+
+    # Toggle after opening the settings: submitting that older form must
+    # preserve the current stored state, not the state when it was opened.
+    await set_maintenance(hass, switch, True)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=defaults
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_ON
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE] is True
+
+    form = await open_settings()
+    requested = {**form["data_schema"]({}), CONF_MAINTENANCE_NPM: True}
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=requested
+    )
+    assert result["errors"]["base"] == "maintenance_coupling_locked"
+    assert hass.states.get(switch).state == STATE_ON
+
+    # Stop via the actual device switch. Saving the still-open form is
+    # now allowed and must not re-enter maintenance or activate NPM.
+    await set_maintenance(hass, switch, False)
+    await hass.async_block_till_done()
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input=requested
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == STATE_OFF
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE] is False
+    assert entry.options[settings_key]["3"][CONF_MAINTENANCE_NPM] is True
+    api.set_proxy_enabled.assert_not_awaited()
+    api.set_redirection_enabled.assert_not_awaited()
+    api.set_stream_enabled.assert_not_awaited()
+    api.set_dead_host_enabled.assert_not_awaited()
