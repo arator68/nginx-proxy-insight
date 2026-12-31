@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_PASSWORD,
@@ -43,6 +44,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_STREAM_PROBES,
     DOMAIN,
 )
+from custom_components.nginx_proxy_insight.coordinator import temporary_api
 from custom_components.nginx_proxy_insight.dead_host_probe import (
     DeadHostObservation,
     DeadHostTarget,
@@ -2581,3 +2583,13 @@ async def test_npmplus_rejects_automatic_cleanup(hass, api):
     )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "npmplus_cleanup_unsupported"}
+
+
+@pytest.mark.asyncio
+async def test_temporary_api_isolated_cookie_session(hass):
+    """Use HA's real connector but never its shared cookie jar."""
+    with temporary_api(hass, DATA) as client:
+        session = client._session
+        assert isinstance(session.cookie_jar, DummyCookieJar)
+        assert not session.closed
+    assert session.closed

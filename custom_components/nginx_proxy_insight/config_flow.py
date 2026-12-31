@@ -38,7 +38,7 @@ from .const import (
     MAX_SLOW_RESPONSE_MS,
     MIN_PROBE_INTERVAL,
 )
-from .coordinator import make_api, validate_access
+from .coordinator import temporary_api, validate_access
 from .entity import dead_host_name, proxy_name, redirection_name, stream_name
 from .models import NPM, NPMPLUS, InvalidResponse
 from .monitoring import (
@@ -124,9 +124,10 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if expected_product is not None:
             validated[CONF_SERVER_PRODUCT] = expected_product
         try:
-            health = await validate_access(
-                make_api(self.hass, validated), certificates=data[CONF_CERTIFICATES]
-            )
+            with temporary_api(self.hass, validated) as api:
+                health = await validate_access(
+                    api, certificates=data[CONF_CERTIFICATES]
+                )
         except HttpsRequired:
             return None, "npmplus_https_required"
         except PasswordLoginDisabled:

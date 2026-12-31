@@ -1,15 +1,17 @@
 """Collect NPM observations without inventing inventory or availability."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
+from aiohttp import ClientSession, DummyCookieJar
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -66,10 +68,14 @@ class Snapshot:
     dead_hosts: Mapping[int, DeadHost] | None = None
 
 
-def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
-    """Use Home Assistant's verified, centrally managed HTTP session."""
+def make_api(
+    hass: HomeAssistant, data: Mapping, *, session: ClientSession | None = None
+) -> NpmApi:
+    """Use HA's connector with an isolated, automatically detached API session."""
+    if session is None:
+        session = async_create_clientsession(hass, cookie_jar=DummyCookieJar())
     return NpmApi(
-        async_get_clientsession(hass, use_cookies=False),
+        session,
         data[CONF_URL],
         data[CONF_USERNAME],
         data[CONF_PASSWORD],
@@ -77,6 +83,18 @@ def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
         expected_product=data.get(CONF_SERVER_PRODUCT),
         tls_fingerprint=data.get(CONF_TLS_FINGERPRINT),
     )
+
+
+@contextmanager
+def temporary_api(hass: HomeAssistant, data: Mapping) -> Iterator[NpmApi]:
+    """Detach short-lived validation sessions without closing HA's connector."""
+    session = async_create_clientsession(
+        hass, auto_cleanup=False, cookie_jar=DummyCookieJar()
+    )
+    try:
+        yield make_api(hass, data, session=session)
+    finally:
+        session.detach()
 
 
 async def validate_access(api: NpmApi, *, certificates: bool) -> Health:
