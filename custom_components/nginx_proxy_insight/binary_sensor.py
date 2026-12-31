@@ -70,6 +70,10 @@ async def async_setup_entry(
             ]
             if entry.runtime_data.dead_host_probes is not None:
                 dead_hosts.append(DeadHostMatch(entry, resource_id))
+            dead_hosts.extend(
+                NpmHostAlarm(entry, resource_id, alarm, kind)
+                for alarm in ("warning", "problem")
+            )
             return dead_hosts
         if kind == "stream":
             streams: list[NpmEntity] = [
@@ -80,6 +84,10 @@ async def async_setup_entry(
                     StreamProbeFlag(entry, resource_id, key)
                     for key in STREAM_PROBE_FLAGS
                 )
+            streams.extend(
+                NpmHostAlarm(entry, resource_id, alarm, kind)
+                for alarm in ("warning", "problem")
+            )
             return streams
         if kind == "redirection_host":
             redirects: list[NpmEntity] = [
@@ -88,6 +96,10 @@ async def async_setup_entry(
             ]
             if entry.runtime_data.redirection_probes is not None:
                 redirects.append(RedirectionMatch(entry, resource_id))
+            redirects.extend(
+                NpmHostAlarm(entry, resource_id, alarm, kind)
+                for alarm in ("warning", "problem")
+            )
             return redirects
         entities: list[NpmEntity] = [
             NpmHostBinarySensor(entry, resource_id, key)

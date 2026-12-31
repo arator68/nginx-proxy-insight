@@ -328,6 +328,7 @@ async def async_setup_entry(
                     NpmHistorySensor(entry, resource_id, description, kind)
                     for description in HISTORY_SENSORS
                 )
+            dead_hosts.append(NpmHostHealthSensor(entry, resource_id, kind))
             return dead_hosts
         if kind == "stream":
             streams: list[NpmEntity] = [
@@ -340,6 +341,7 @@ async def async_setup_entry(
                     NpmHistorySensor(entry, resource_id, description, kind)
                     for description in HISTORY_SENSORS
                 )
+            streams.append(NpmHostHealthSensor(entry, resource_id, kind))
             return streams
         if kind == "redirection_host":
             redirects: list[NpmEntity] = [
@@ -358,6 +360,7 @@ async def async_setup_entry(
                     NpmHistorySensor(entry, resource_id, description, kind)
                     for description in HISTORY_SENSORS
                 )
+            redirects.append(NpmHostHealthSensor(entry, resource_id, kind))
             return redirects
         resource_descriptions = (
             PROXY_SENSORS if kind == "proxy_host" else CERTIFICATE_SENSORS

@@ -468,10 +468,10 @@ class NginxProxyInsightCard extends HTMLElement {
   }
   _incident(item) {
     const name = item.kind === "api" ? this._t("api_status") : (item.name ? this._text(item.name) : "#" + this._text(item.host_id));
-    const label = this._t(`incident_${item.kind}`);
-    const tone = item.outcome || !item.confirmed ? "idle" : ["http", "api"].includes(item.kind) ? "bad" : "warning";
+    const label = this._t(item.kind === "slow" && item.resource_type === "stream" ? "incident_slow_stream" : `incident_${item.kind}`);
+    const tone = item.outcome || !item.confirmed ? "idle" : ["http", "api", "redirection", "listener_tcp", "dead_host"].includes(item.kind) ? "bad" : "warning";
     const status = item.outcome ? this._t(`incident_${item.outcome}`) : item.confirmed ? this._t("incident_active") : this._t("incident_unconfirmed");
-    const measured = item.kind === "http" && Number.isFinite(item.http_status) ? " · " + this._number(item.http_status)
+    const measured = ["http", "redirection", "dead_host"].includes(item.kind) && Number.isFinite(item.http_status) ? " · " + this._number(item.http_status)
       : item.kind === "slow" && Number.isFinite(item.response_ms) ? " · " + this._number(item.response_ms, 1) + " ms" : "";
     return `<div class="health-incident"><div class="domain">${name}</div>
       <div class="${tone}">${label}${measured} · ${status}</div>
@@ -493,6 +493,7 @@ class NginxProxyInsightCard extends HTMLElement {
     return `<section class="section panel" data-section="health"><div class="health-head"><h3>${title}</h3>
       ${showHealth ? `<span class="tag ${tone}">${this._t(`health_${view.state}`)}</span>` : ""}</div>
       ${showHealth ? `<div class="health-counts">${Object.entries(labels).map(([key, color]) => `<span class="${color}"><strong>${this._number(counts[key])}</strong> ${this._t(`health_count_${key}`)}</span>`).join("")}</div>
+      ${view.state !== "inventory_unavailable" && view.unavailable_groups?.length ? `<div class="hint">${this._t("health_partial_inventory")}</div>` : ""}
       <div class="hint">${this._t("health_threshold")}: ${view.threshold_ms === 0 ? this._t("disabled") : this._number(view.threshold_ms) + " ms"}${view.failure_count > 1 ? ` · ${this._number(view.failure_count)} ${this._t("health_failure_count")}` : ""}</div>` : ""}
       ${showIncidents ? `${active || `<div class="hint">${this._t("health_no_incidents")}</div>`}
       ${recent ? `<details class="health-recent"${isOpen ? " open" : ""}><summary>${this._t("health_recent")}</summary>${recent}</details>` : ""}

@@ -221,6 +221,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.redirection_probes is not None:
             self.redirection_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.redirection_maintenance.entry.entry_id)
         )
@@ -261,6 +263,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.stream_probes is not None:
             self.stream_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.stream_maintenance.entry.entry_id)
         )
@@ -303,6 +307,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.dead_host_probes is not None:
             self.dead_host_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.dead_host_maintenance.entry.entry_id)
         )

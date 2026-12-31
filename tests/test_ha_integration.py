@@ -2593,3 +2593,93 @@ async def test_temporary_api_isolated_cookie_session(hass):
         assert isinstance(session.cookie_jar, DummyCookieJar)
         assert not session.closed
     assert session.closed
+
+
+@pytest.mark.asyncio
+async def test_central_health_all_resource_types(hass, entry, api):
+    """The central sensor and native alarms react to independent probe updates."""
+    redirect, tcp, dead = redirection(), stream(), dead_host()
+    api.redirection_hosts.return_value = (redirect,)
+    api.streams.return_value = (tcp,)
+    api.dead_hosts.return_value = (dead,)
+    proxies = tuple(host(i, name=f"host-{i}.example.test") for i in range(3, 8))
+    api.proxy_hosts.return_value = proxies
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_REDIRECTION_PROBES: True,
+            CONF_STREAM_PROBES: True,
+            CONF_DEAD_HOST_PROBES: True,
+            CONF_STREAM_PROBE_HOST: "listener.example.test",
+        },
+    )
+    target = StreamTarget.from_host(tcp, "listener.example.test")
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                item.id: HostObservation(
+                    ProbeTarget.from_host(item), HttpResult(True, 200, 15), True
+                )
+                for item in proxies
+            },
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.redirection_coordinator."
+            "RedirectionRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                3: RedirectionObservation(
+                    RedirectionTarget.from_host(redirect), True, 301, 8
+                )
+            },
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.stream_coordinator."
+            "StreamRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: StreamObservation(target, False, None, True)},
+        ) as stream_scan,
+        patch(
+            "custom_components.nginx_proxy_insight.dead_host_coordinator."
+            "DeadHostRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                3: DeadHostObservation(DeadHostTarget.from_host(dead), True, 404, 5)
+            },
+        ),
+    ):
+        await setup_entry(hass, entry)
+        central = entity_id(hass, entry, "sensor", "instance:network_health")
+        stream_health = entity_id(hass, entry, "sensor", "stream:3:host_health")
+        stream_alarm = entity_id(hass, entry, "binary_sensor", "stream:3:host_problem")
+        for kind in ("proxy_host", "redirection_host", "dead_host"):
+            health = entity_id(hass, entry, "sensor", f"{kind}:3:host_health")
+            alarm = entity_id(hass, entry, "binary_sensor", f"{kind}:3:host_problem")
+            assert hass.states.get(health).state == "healthy"
+            assert hass.states.get(alarm).state == STATE_OFF
+        state = hass.states.get(central)
+        assert state.state == "problem"
+        assert state.attributes["healthy_hosts"] == 7
+        assert state.attributes["problem_hosts"] == 1
+        assert hass.states.get(stream_health).state == "problem"
+        assert hass.states.get(stream_alarm).state == STATE_ON
+
+        switch = entity_id(hass, entry, "switch", "stream:3:maintenance")
+        await set_maintenance(hass, switch, True)
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "healthy"
+        assert hass.states.get(central).attributes["maintenance_hosts"] == 1
+        assert hass.states.get(stream_health).state == "maintenance"
+
+        await set_maintenance(hass, switch, False)
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "unverified"
+        stream_scan.return_value = {3: StreamObservation(target, True, 12, True)}
+        await entry.runtime_data.stream_probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "healthy"
+        assert hass.states.get(central).attributes["healthy_hosts"] == 8
+        assert hass.states.get(stream_alarm).state == STATE_OFF

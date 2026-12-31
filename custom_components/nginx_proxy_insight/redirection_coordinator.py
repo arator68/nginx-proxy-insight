@@ -42,6 +42,7 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             + 10
         )
         self._generations: dict[int, int] = {}
+        self.sample_generation = 0
         self._targets = self._current_targets()
         self.runner = RedirectionRunner(
             async_create_clientsession(
@@ -118,4 +119,5 @@ class RedirectionCoordinator(DataUpdateCoordinator[dict[int, RedirectionObservat
             and generations.get(key, 0) == self._generations.get(key, 0)
         }
         self.history.record(hosts, observations, self.max_history_gap)
+        self.sample_generation += 1
         return observations

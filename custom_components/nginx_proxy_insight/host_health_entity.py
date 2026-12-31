@@ -27,7 +27,7 @@ class HostHealthEntity(NpmEntity):
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
-        probes = self.coordinator.probes
+        probes = self.coordinator.health_tracker.probe_coordinators[self.kind]
         if probes is not None:
             self.async_on_remove(
                 probes.async_add_listener(self._handle_coordinator_update)
@@ -35,9 +35,9 @@ class HostHealthEntity(NpmEntity):
 
     @property
     def health(self) -> dict:
-        return self.coordinator.health_tracker.monitor.view["hosts"].get(
-            str(self.resource_id), {}
-        )
+        return self.coordinator.health_tracker.monitor.view["groups"][self.kind][
+            "hosts"
+        ].get(str(self.resource_id), {})
 
 
 class NpmHostHealthSensor(HostHealthEntity, SensorEntity):
@@ -45,8 +45,10 @@ class NpmHostHealthSensor(HostHealthEntity, SensorEntity):
 
     entity_description = HOST_HEALTH_DESCRIPTION
 
-    def __init__(self, entry: NpmConfigEntry, resource_id: int) -> None:
-        super().__init__(entry, HOST_HEALTH_DESCRIPTION.key, "proxy_host", resource_id)
+    def __init__(
+        self, entry: NpmConfigEntry, resource_id: int, resource_type: str = "proxy_host"
+    ) -> None:
+        super().__init__(entry, HOST_HEALTH_DESCRIPTION.key, resource_type, resource_id)
 
     @property
     def native_value(self) -> str | None:
@@ -66,9 +68,15 @@ class NpmHostAlarm(HostHealthEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
 
-    def __init__(self, entry: NpmConfigEntry, resource_id: int, kind: str) -> None:
+    def __init__(
+        self,
+        entry: NpmConfigEntry,
+        resource_id: int,
+        kind: str,
+        resource_type: str = "proxy_host",
+    ) -> None:
         self.alarm_kind = kind
-        super().__init__(entry, f"host_{kind}", "proxy_host", resource_id)
+        super().__init__(entry, f"host_{kind}", resource_type, resource_id)
 
     @property
     def is_on(self) -> bool | None:
