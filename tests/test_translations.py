@@ -134,7 +134,6 @@ def test_native_translation_key_parity():
         assert set(translated["options"]["step"]["host_settings"]["data"]) == {
             "slow_response_ms",
             "failure_count",
-            "host_monitoring",
             "maintenance_npm",
         }
         assert set(

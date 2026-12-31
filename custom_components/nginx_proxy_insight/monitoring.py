@@ -8,7 +8,6 @@ CONF_REDIRECTION_SETTINGS = "redirection_host_settings"
 CONF_DEAD_HOST_SETTINGS = "dead_host_settings"
 CONF_STREAM_SETTINGS = "stream_settings"
 CONF_FAILURE_COUNT = "failure_count"
-CONF_HOST_MONITORING = "host_monitoring"
 CONF_MAINTENANCE = "maintenance"
 CONF_MAINTENANCE_NPM = "maintenance_npm"
 CONF_SLOW_RESPONSE_MS = "slow_response_ms"
@@ -30,15 +29,12 @@ class HostPolicy:
 
     threshold: int
     failure_count: int
-    monitoring: bool = True
     maintenance: bool = False
     maintenance_npm: bool = False
 
     @property
     def mode(self) -> str:
-        if self.maintenance:
-            return "maintenance"
-        return "active" if self.monitoring else "monitoring_disabled"
+        return "maintenance" if self.maintenance else "active"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,7 +65,7 @@ class MonitoringSettings:
         )
 
     def host(self, host_id: int) -> HostPolicy:
-        """Only explicit, valid local values override the global defaults."""
+        """Read supported overrides; ignore the retired host_monitoring flag."""
         raw = self.overrides.get(str(host_id))
         raw = raw if isinstance(raw, Mapping) else {}
         return HostPolicy(
@@ -79,7 +75,6 @@ class MonitoringSettings:
             _integer(
                 raw.get(CONF_FAILURE_COUNT), 1, MAX_FAILURE_COUNT, self.failure_count
             ),
-            raw.get(CONF_HOST_MONITORING) is not False,
             raw.get(CONF_MAINTENANCE) is True,
             raw.get(CONF_MAINTENANCE_NPM) is True,
         )
@@ -96,7 +91,6 @@ class MonitoringSettings:
         raw = raw if isinstance(raw, Mapping) else {}
         policy = self.host(host_id)
         return {
-            CONF_HOST_MONITORING: policy.monitoring,
             CONF_MAINTENANCE: policy.maintenance,
             CONF_MAINTENANCE_NPM: policy.maintenance_npm,
             CONF_SLOW_RESPONSE_MS: _integer(

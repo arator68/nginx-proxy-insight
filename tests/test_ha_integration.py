@@ -66,7 +66,6 @@ from custom_components.nginx_proxy_insight.models import (
 from custom_components.nginx_proxy_insight.monitoring import (
     CONF_DEAD_HOST_SETTINGS,
     CONF_FAILURE_COUNT,
-    CONF_HOST_MONITORING,
     CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
     CONF_MAINTENANCE_NPM,
@@ -968,7 +967,12 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
     first, second = host(), host(4, "second.example.test")
     api.proxy_hosts.return_value = (first, second)
     hass.config_entries.async_update_entry(
-        entry, options={CONF_ACTIVE_PROBES: True, CONF_FAILURE_COUNT: 2}
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_FAILURE_COUNT: 2,
+            CONF_HOST_SETTINGS: {"3": {"host_monitoring": False}},
+        },
     )
 
     def observed(resource, ok=True, latency=20):
@@ -978,7 +982,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             ok,
         )
 
-    async def host_options(monitor=True, threshold=-1, failures=0):
+    async def host_options(threshold=-1, failures=0):
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["type"] is FlowResultType.MENU
         result = await hass.config_entries.options.async_configure(
@@ -992,7 +996,6 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         result = await hass.config_entries.options.async_configure(
             result["flow_id"],
             user_input={
-                CONF_HOST_MONITORING: monitor,
                 CONF_SLOW_RESPONSE_MS: threshold,
                 CONF_FAILURE_COUNT: failures,
             },
@@ -1013,6 +1016,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
             hass, entry, "binary_sensor", "proxy_host:3:proxy_http_reachable"
         )
         central = entity_id(hass, entry, "sensor", "instance:network_health")
+        assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(health).state == "healthy"
         assert hass.states.get(problem).state == "off"
         assert hass.states.get(warning).state == "off"
@@ -1028,6 +1032,7 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert hass.states.get(raw).state == STATE_UNKNOWN
         assert hass.states.get(central).attributes["maintenance_hosts"] == 1
         assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_FAILURE_COUNT] == 3
+        assert "host_monitoring" not in entry.options[CONF_HOST_SETTINGS]["3"]
 
         # Global settings do not discard per-host overrides.
         result = await hass.config_entries.options.async_init(entry.entry_id)
@@ -1071,20 +1076,27 @@ async def test_per_host_options_maintenance_and_delayed_alarms(hass, entry, api)
         assert hass.states.get(warning).state == "on"
         assert hass.states.get(central).state == "problem"
 
-        await host_options(monitor=False)
+        await set_maintenance(hass, switch_id, True)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert set(scan.call_args.args[0]) == {4}
-        assert hass.states.get(health).state == "monitoring_disabled"
+        assert hass.states.get(health).state == "maintenance"
         assert hass.states.get(problem).state == STATE_UNKNOWN
-        assert hass.states.get(central).attributes["monitoring_disabled_hosts"] == 1
+        assert hass.states.get(central).attributes["maintenance_hosts"] == 1
         assert all(
             item["outcome"] == "monitoring_ended"
             for item in hass.states.get(central).attributes["health"]["recent"]
         )
         assert entity_id(hass, entry, "sensor", "proxy_host:3:host_health") == health
         await host_options()
+        assert entry.options[CONF_HOST_SETTINGS]["3"][CONF_MAINTENANCE]
+        await set_maintenance(hass, switch_id, False)
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
         assert "3" not in entry.options[CONF_HOST_SETTINGS]
         assert set(scan.call_args.args[0]) == {3, 4}
         assert hass.states.get(problem).state == STATE_UNKNOWN
+        api.set_proxy_enabled.assert_not_awaited()
 
 
 async def set_maintenance(hass, switch_id, enabled):
@@ -2461,7 +2473,7 @@ async def test_device_switch_exclusively_owns_maintenance_state(
     defaults = form["data_schema"]({})
     expected = {CONF_MAINTENANCE_NPM}
     if resource == "proxy_host":
-        expected |= {CONF_HOST_MONITORING, CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
+        expected |= {CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
     assert set(defaults) == expected
     assert defaults[CONF_MAINTENANCE_NPM] is False
 

@@ -396,13 +396,11 @@
         "title": "Proxy host settings",
         "description": "Monitoring settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "host_monitoring": "Monitor this proxy host",
           "slow_response_ms": "Slow HTTP response threshold",
           "failure_count": "Consecutive failed checks",
           "maintenance_npm": "Also disable proxy host in NPM during maintenance"
         },
         "data_description": {
-          "host_monitoring": "Disable only the active checks and alarms for this host. Inventory and past statistics remain available.",
           "slow_response_ms": "Use -1 for the global threshold, 0 to disable latency warnings, or a value in milliseconds.",
           "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks.",
           "maintenance_npm": "Only NPM 2.17.1 with proxy host manage permissions. Use the maintenance switch to change NPM activation. The previous activation state is restored when safe."

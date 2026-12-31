@@ -396,13 +396,11 @@
         "title": "Proxyhostinstellingen",
         "description": "Bewakingsinstellingen voor {host}. NPM-bediening is optioneel. Gebruik de onderhoudsschakelaar van het apparaat om onderhoud te starten en te beëindigen.",
         "data": {
-          "host_monitoring": "Deze proxyhost bewaken",
           "slow_response_ms": "Waarschuwingsdrempel trage HTTP-respons",
           "failure_count": "Opeenvolgende mislukte controles",
           "maintenance_npm": "Proxyhost tijdens onderhoud ook in NPM uitschakelen"
         },
         "data_description": {
-          "host_monitoring": "Schakelt alleen actieve controles en alarmen voor deze host uit. Inventaris en historische statistieken blijven beschikbaar.",
           "slow_response_ms": "Gebruik -1 voor de globale drempel, 0 om latentiewaarschuwingen uit te schakelen, of een waarde in milliseconden.",
           "failure_count": "Gebruik 0 voor de globale instelling, of 1–10 opeenvolgende mislukte controles.",
           "maintenance_npm": "Alleen NPM 2.17.1 met beheerrechten. Gebruik de onderhoudsschakelaar. De vorige toestand wordt hersteld indien veilig."

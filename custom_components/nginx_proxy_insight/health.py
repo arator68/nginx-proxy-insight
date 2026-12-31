@@ -378,8 +378,6 @@ class HealthMonitor:
                     category = "maintenance"
                 elif host.enabled is False:
                     category = "disabled"
-                elif policy.mode != "active":
-                    category = policy.mode
                 elif not probes_enabled:
                     category = "monitoring_disabled"
                 else:

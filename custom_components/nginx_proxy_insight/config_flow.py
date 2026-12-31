@@ -38,7 +38,6 @@ from .models import InvalidResponse
 from .monitoring import (
     CONF_DEAD_HOST_SETTINGS,
     CONF_FAILURE_COUNT,
-    CONF_HOST_MONITORING,
     CONF_MAINTENANCE,
     CONF_MAINTENANCE_NPM,
     CONF_STREAM_SETTINGS,
@@ -374,7 +373,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             if self.config_entry.runtime_data.maintenance_busy:
                 return self.async_abort(reason="maintenance_busy")
             override = {
-                CONF_HOST_MONITORING: user_input[CONF_HOST_MONITORING],
                 CONF_MAINTENANCE: defaults[CONF_MAINTENANCE],
                 CONF_MAINTENANCE_NPM: user_input.get(
                     CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
@@ -399,9 +397,6 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             description_placeholders={"host": proxy_name(host)},
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_HOST_MONITORING, default=defaults[CONF_HOST_MONITORING]
-                    ): selector.BooleanSelector(),
                     vol.Required(
                         CONF_MAINTENANCE_NPM, default=defaults[CONF_MAINTENANCE_NPM]
                     ): selector.BooleanSelector(),

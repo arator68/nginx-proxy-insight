@@ -197,18 +197,22 @@ The incident starts at the first check of the confirming consecutive series.
 Use Configure → Configure a proxy host to choose a current proxy host by its
 stable NPM ID. Each host can override the default response threshold (-1 means
 inherit, 0 disables latency warnings) and number of failed checks (0 means
-inherit). Turning off local monitoring or enabling manual maintenance mode
-suspends HTTP/TCP probes and incident alerts without changing NPM configuration.
+inherit). Each enabled proxy host is monitored whenever global active checks
+are enabled, except while maintenance mode is active. Maintenance suspends
+HTTP/TCP probes and incident alerts; by default it does not change NPM.
 Maintenance persists until explicitly turned off. Existing measurements remain
 historical; paused time is never counted as uptime or downtime, and ending
 monitoring does not mean recovery. Global probes must still be enabled for any
 per-host policy to take effect. Settings are saved per NPM instance, persist
-across reloads and renames, and can be reset by enabling monitoring, switching
-maintenance off and selecting both inherited values.
+across reloads and renames, and can be reset by switching maintenance off,
+disabling optional coupling and selecting both inherited values. The retired
+per-host monitoring flag is ignored after upgrading: previously excluded hosts
+resume checks unless they are disabled in NPM, in maintenance, or global active
+checks are off. Other settings, history and entity IDs are retained.
 
 The native **Maintenance mode** switch on each proxy host device is the only
 control for starting and ending maintenance. The per-host configuration only
-sets monitoring preferences and optional NPM coupling; saving it preserves the
+sets the alert thresholds and optional NPM coupling; saving it preserves the
 current maintenance state. All four resource types use the same separation.
 The device switch can be controlled with standard Home Assistant switch actions,
 dashboards and automations.

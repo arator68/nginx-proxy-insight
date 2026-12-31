@@ -396,13 +396,11 @@
         "title": "Impostazioni host proxy",
         "description": "Impostazioni di monitoraggio per {host}. Il controllo NPM è opzionale. Usa l’interruttore di manutenzione del dispositivo per avviare e terminare la manutenzione.",
         "data": {
-          "host_monitoring": "Monitora questo host proxy",
           "slow_response_ms": "Soglia di avviso per risposte HTTP lente",
           "failure_count": "Controlli falliti consecutivi",
           "maintenance_npm": "Disattiva anche il proxy in NPM durante la manutenzione"
         },
         "data_description": {
-          "host_monitoring": "Disattiva solo i controlli attivi e gli allarmi di questo host. Inventario e statistiche precedenti restano disponibili.",
           "slow_response_ms": "Usa -1 per la soglia globale, 0 per disattivare gli avvisi di latenza oppure un valore in millisecondi.",
           "failure_count": "Usa 0 per il valore globale oppure 1–10 controlli falliti consecutivi.",
           "maintenance_npm": "Solo NPM 2.17.1 con permessi di gestione. Usa l’interruttore di manutenzione. Lo stato precedente viene ripristinato se sicuro."

@@ -7,11 +7,12 @@ from custom_components.nginx_proxy_insight.health import HealthMonitor
 from custom_components.nginx_proxy_insight.models import ProxyHost
 from custom_components.nginx_proxy_insight.monitoring import (
     CONF_FAILURE_COUNT,
-    CONF_HOST_MONITORING,
     CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
+    CONF_MAINTENANCE_NPM,
     CONF_SLOW_RESPONSE_MS,
     MonitoringSettings,
+    with_host_options,
 )
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
@@ -270,26 +271,50 @@ class HealthTests(unittest.TestCase):
         self.assertFalse(view["hosts"]["3"]["warning"])
         self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
 
-    def test_maintenance_and_exclusion_are_not_recovery(self):
+    def test_maintenance_is_not_recovery(self):
         fail = self.observation(False, False, 10, 502)
         self.update(fail)
-        for flag, value, state in (
-            (CONF_MAINTENANCE, True, "maintenance"),
-            (CONF_HOST_MONITORING, False, "monitoring_disabled"),
-        ):
-            with self.subTest(flag=flag):
-                view = self.update(fail, overrides={"3": {flag: value}})
-                self.assertEqual(view["state"], "no_checks")
-                self.assertEqual(view["hosts"]["3"]["state"], state)
-                self.assertEqual(view["counts"][state], 1)
-                self.assertIsNone(view["hosts"]["3"]["problem"])
-                self.assertIsNone(view["hosts"]["3"]["warning"])
-                self.assertEqual(view["active"], [])
-                self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
-                self.update(fail)
+        view = self.update(fail, overrides={"3": {CONF_MAINTENANCE: True}})
+        self.assertEqual(view["state"], "no_checks")
+        self.assertEqual(view["hosts"]["3"]["state"], "maintenance")
+        self.assertEqual(view["counts"]["maintenance"], 1)
+        self.assertIsNone(view["hosts"]["3"]["problem"])
+        self.assertIsNone(view["hosts"]["3"]["warning"])
+        self.assertEqual(view["active"], [])
+        self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
         view = self.update(fail, failure_count=2)
         self.assertEqual(view["active"], [])
         self.assertEqual(view["state"], "unverified")
+
+    def test_retired_monitoring_flag_does_not_hide_hosts(self):
+        options = {
+            CONF_HOST_SETTINGS: {
+                "3": {
+                    "host_monitoring": False,
+                    CONF_SLOW_RESPONSE_MS: 50,
+                    CONF_FAILURE_COUNT: 3,
+                    CONF_MAINTENANCE_NPM: True,
+                },
+                "4": {"host_monitoring": False, CONF_MAINTENANCE: True},
+            },
+        }
+        settings = MonitoringSettings.from_options(options)
+        self.assertEqual(settings.host(3).mode, "active")
+        self.assertEqual(settings.host(3).threshold, 50)
+        self.assertEqual(settings.host(3).failure_count, 3)
+        self.assertTrue(settings.host(3).maintenance_npm)
+        self.assertEqual(settings.host(4).mode, "maintenance")
+        self.assertEqual(set(settings.monitored_hosts({3: host(3), 4: host(4)})), {3})
+        form = settings.host_form(3)
+        self.assertNotIn("host_monitoring", form)
+        updated = with_host_options(options, 3, form)
+        self.assertEqual(updated[CONF_HOST_SETTINGS]["3"], form)
+        self.assertEqual(
+            updated[CONF_HOST_SETTINGS]["4"], options[CONF_HOST_SETTINGS]["4"]
+        )
+        view = self.update(self.observation(), overrides=options[CONF_HOST_SETTINGS])
+        self.assertEqual(view["hosts"]["3"]["state"], "healthy")
+        self.assertEqual(view["counts"]["monitoring_disabled"], 0)
 
     def test_defaults_override_inheritance_and_instance_isolation(self):
         options = {
@@ -298,7 +323,7 @@ class HealthTests(unittest.TestCase):
             CONF_HOST_SETTINGS: {
                 "3": {CONF_SLOW_RESPONSE_MS: 0, CONF_FAILURE_COUNT: 0},
                 "4": {CONF_MAINTENANCE: True},
-                "5": {CONF_HOST_MONITORING: False},
+                "5": {"host_monitoring": False},
                 "6": {CONF_SLOW_RESPONSE_MS: "invalid", CONF_FAILURE_COUNT: True},
             },
         }
@@ -310,6 +335,6 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(settings.host_form(4)[CONF_SLOW_RESPONSE_MS], -1)
         self.assertEqual(settings.host_form(4)[CONF_FAILURE_COUNT], 0)
         self.assertEqual(
-            set(settings.monitored_hosts({i: host(i) for i in range(3, 7)})), {3, 6}
+            set(settings.monitored_hosts({i: host(i) for i in range(3, 7)})), {3, 5, 6}
         )
         self.assertEqual(MonitoringSettings().host(4).mode, "active")

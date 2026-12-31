@@ -396,13 +396,11 @@
         "title": "Paramètres de l’hôte proxy",
         "description": "Paramètres de surveillance de {host}. Le contrôle NPM est facultatif. Utilise l’interrupteur de maintenance de l’appareil pour démarrer et terminer la maintenance.",
         "data": {
-          "host_monitoring": "Surveiller cet hôte proxy",
           "slow_response_ms": "Seuil d’avertissement des réponses HTTP lentes",
           "failure_count": "Échecs consécutifs",
           "maintenance_npm": "Désactiver aussi le proxy dans NPM pendant la maintenance"
         },
         "data_description": {
-          "host_monitoring": "Désactive uniquement les contrôles actifs et les alertes de cet hôte. L’inventaire et les statistiques passées restent disponibles.",
           "slow_response_ms": "Utilisez -1 pour le seuil global, 0 pour désactiver les avertissements de latence ou une valeur en millisecondes.",
           "failure_count": "Utilisez 0 pour le réglage global ou 1–10 échecs consécutifs.",
           "maintenance_npm": "NPM 2.17.1 uniquement, avec droits de gestion. Utilisez l’interrupteur de maintenance. L’état précédent est restauré si cela est sûr."
