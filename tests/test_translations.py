@@ -46,10 +46,38 @@ def leaves(value, prefix=()):
         yield prefix, value
 
 
+def test_source_references_resolve_to_runtime_english():
+    """Source aliases must resolve to literal, unchanged runtime translations."""
+    source = dict(leaves(json.loads((ROOT / "strings.json").read_text())))
+    english = dict(leaves(json.loads((ROOT / "translations/en.json").read_text())))
+    prefix = "[%key:component::nginx_proxy_insight::"
+    assert set(source) == set(english)
+    for path, value in source.items():
+        if value.startswith("[%key:"):
+            assert value.startswith(prefix) and value.endswith("%]"), path
+            target = tuple(value[len(prefix) : -2].split("::"))
+            value = source[target]
+            assert "[%key:" not in value, path
+        assert value == english[path], path
+
+    # Hassfest reports repeated literal config/options strings as warnings.
+    # Group by field role, not by key; entity states may repeat intentionally.
+    literals = set()
+    for path, value in source.items():
+        if path[0] not in ("config", "options") or value.startswith("[%key:"):
+            continue
+        if path[1] == "step" and path[3] in ("data", "data_description", "description"):
+            kind = path[3]
+        elif path[1] in ("abort", "error"):
+            kind = "message"
+        else:
+            continue
+        assert (kind, value) not in literals, path
+        literals.add((kind, value))
+
+
 def test_native_translation_key_parity():
-    source = json.loads((ROOT / "strings.json").read_text())
-    assert source == json.loads((ROOT / "translations/en.json").read_text())
-    reference = dict(leaves(source))
+    reference = dict(leaves(json.loads((ROOT / "translations/en.json").read_text())))
     assert {path.stem for path in (ROOT / "translations").glob("*.json")} == set(
         LANGUAGES
     )
@@ -59,6 +87,7 @@ def test_native_translation_key_parity():
         assert set(reference) == set(actual)
         for key, value in actual.items():
             assert isinstance(value, str) and value.strip(), (locale, key)
+            assert "[%key:" not in value, (locale, key)
             assert sorted(re.findall(r"\{(\w+)\}", value)) == sorted(
                 re.findall(r"\{(\w+)\}", reference[key])
             ), (locale, key)

@@ -23,26 +23,26 @@
         "title": "Reauthenticate NPM",
         "description": "Enter current credentials for the same NPM instance.",
         "data": {
-          "username": "Username (email)",
-          "password": "Password"
+          "username": "[%key:component::nginx_proxy_insight::config::step::user::data::username%]",
+          "password": "[%key:component::nginx_proxy_insight::config::step::user::data::password%]"
         }
       },
       "reconfigure": {
         "title": "Reconfigure NPM",
         "description": "Change the account or certificate monitoring. Add a new integration for a different server.",
         "data": {
-          "url": "NPM server URL",
-          "username": "Username (email)",
-          "password": "Password",
-          "allow_http": "Explicitly allow unencrypted HTTP",
-          "monitor_certificates": "Monitor SSL certificates",
-          "auto_cleanup": "Automatically remove confirmed deleted devices"
+          "url": "[%key:component::nginx_proxy_insight::config::step::user::data::url%]",
+          "username": "[%key:component::nginx_proxy_insight::config::step::user::data::username%]",
+          "password": "[%key:component::nginx_proxy_insight::config::step::user::data::password%]",
+          "allow_http": "[%key:component::nginx_proxy_insight::config::step::user::data::allow_http%]",
+          "monitor_certificates": "[%key:component::nginx_proxy_insight::config::step::user::data::monitor_certificates%]",
+          "auto_cleanup": "[%key:component::nginx_proxy_insight::config::step::user::data::auto_cleanup%]"
         },
         "data_description": {
-          "url": "Enter only the scheme, server name and port, without a path.",
-          "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
-          "monitor_certificates": "Requires certificate read permission in NPM.",
-          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+          "url": "[%key:component::nginx_proxy_insight::config::step::user::data_description::url%]",
+          "allow_http": "[%key:component::nginx_proxy_insight::config::step::user::data_description::allow_http%]",
+          "monitor_certificates": "[%key:component::nginx_proxy_insight::config::step::user::data_description::monitor_certificates%]",
+          "auto_cleanup": "[%key:component::nginx_proxy_insight::config::step::user::data_description::auto_cleanup%]"
         }
       }
     },
@@ -396,8 +396,8 @@
         "title": "Proxy host settings",
         "description": "Monitoring settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "slow_response_ms": "Slow HTTP response threshold",
-          "failure_count": "Consecutive failed checks",
+          "slow_response_ms": "[%key:component::nginx_proxy_insight::options::step::global_settings::data::slow_response_ms%]",
+          "failure_count": "[%key:component::nginx_proxy_insight::options::step::global_settings::data::failure_count%]",
           "maintenance_npm": "Also disable proxy host in NPM during maintenance"
         },
         "data_description": {
@@ -430,7 +430,7 @@
       },
       "stream_settings": {
         "title": "Stream settings",
-        "description": "Maintenance settings for {host}. NPM coupling is optional. Use the device maintenance switch to start and end maintenance.",
+        "description": "[%key:component::nginx_proxy_insight::options::step::dead_host_settings::description%]",
         "data": {
           "maintenance_npm": "Also disable stream in NPM during maintenance"
         },

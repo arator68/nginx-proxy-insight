@@ -3,6 +3,7 @@
 import asyncio
 import unittest
 from datetime import UTC, datetime, timedelta
+from secrets import token_urlsafe
 
 from aiohttp import ClientSession, web
 from aiohttp.test_utils import TestServer
@@ -52,6 +53,10 @@ class TestUrls(unittest.TestCase):
 class TestApi(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.calls = []
+        # Ephemeral mock credentials, never real or committed secrets.
+        self.test_password = token_urlsafe(24)
+        self.challenge_token = token_urlsafe(24)
+        self.metadata_secret = token_urlsafe(24)
         self.login_count = 0
         self.login_status = 200
         self.login_challenge = False
@@ -162,7 +167,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             self.session,
             str(self.server.make_url("/")),
             "reader@example.test",
-            "synthetic-password",
+            self.test_password,
             allow_http=True,
             timeout=timeout,
         )
@@ -195,13 +200,13 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.login_count += 1
         self.assertEqual(
             await request.json(),
-            {"identity": "reader@example.test", "secret": "synthetic-password"},
+            {"identity": "reader@example.test", "secret": self.test_password},
         )
         if self.login_status != 200:
             return web.Response(status=self.login_status, text="sensitive body")
         if self.login_challenge:
             return web.json_response(
-                {"requires_2fa": True, "challenge_token": "synthetic-challenge"}
+                {"requires_2fa": True, "challenge_token": self.challenge_token}
             )
         return self._token_response(f"token-{self.login_count}", self.token_minutes)
 
@@ -450,7 +455,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
                     "visibility": "all",
                     "proxy_hosts": "view",
                     "certificates": "hidden",
-                    "meta": {"secret": "ignored"},
+                    "meta": {"secret": self.metadata_secret},
                 },
             }
         )
@@ -461,6 +466,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(scope.all_proxy_hosts)
         self.assertFalse(scope.all_certificates)
         self.assertNotIn("private@example.test", repr(scope))
+        self.assertNotIn(self.metadata_secret, repr(scope))
         self.assertEqual(self.calls[-1], ("GET", "/api/users/me", "Bearer token-1"))
 
     async def test_health_without_credentials(self):
@@ -512,13 +518,14 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(AuthenticationFailed) as ctx:
             await self.client.proxy_hosts()
         self.assertNotIn("sensitive body", str(ctx.exception))
+        self.assertNotIn(self.test_password, str(ctx.exception))
         self.assertEqual(self.login_count, 1)
 
     async def test_two_factor_challenge_is_not_bypassed(self):
         self.login_challenge = True
         with self.assertRaises(TwoFactorRequired) as ctx:
             await self.client.proxy_hosts()
-        self.assertNotIn("synthetic-challenge", str(ctx.exception))
+        self.assertNotIn(self.challenge_token, str(ctx.exception))
         self.assertEqual(len(self.calls), 1)
 
     async def test_permission_denied_distinct_from_empty_inventory(self):
