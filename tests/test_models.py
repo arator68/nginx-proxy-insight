@@ -283,9 +283,7 @@ class TestModels(unittest.TestCase):
         cert = Certificate.from_json(
             {"id": 1, "expires_on": "2029-03-31T11:26:16+02:00"}
         )
-        self.assertEqual(
-            cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC)
-        )
+        self.assertEqual(cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC))
 
     def test_identity_survives_rename_and_distinguishes_instances(self):
         old = ProxyHost.from_json({"id": 9, "domain_names": ["old.example.test"]})
