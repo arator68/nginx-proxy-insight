@@ -91,9 +91,7 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_TLS_FINGERPRINT,
-                description={
-                    "suggested_value": defaults.get(CONF_TLS_FINGERPRINT, "")
-                },
+                description={"suggested_value": defaults.get(CONF_TLS_FINGERPRINT, "")},
             ): selector.TextSelector(),
             vol.Required(
                 CONF_CERTIFICATES, default=defaults.get(CONF_CERTIFICATES, True)

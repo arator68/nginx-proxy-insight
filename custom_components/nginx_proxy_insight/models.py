@@ -110,9 +110,10 @@ class Health:
         raw_version = data.get("version")
         if isinstance(raw_version, str):
             # NPMplus exposes a version string and explicit auth capabilities.
-            if type(data.get("password")) is not bool or type(
-                data.get("oidc")
-            ) is not bool:
+            if (
+                type(data.get("password")) is not bool
+                or type(data.get("oidc")) is not bool
+            ):
                 raise InvalidResponse("Unrecognized server health response")
             product = NPMPLUS
             version = string(raw_version)
@@ -224,8 +225,7 @@ def _npmplus_stream_port(value: object, *, incoming: bool) -> int | str | None:
         return value or None
     parts = value.split("-") if incoming else [value]
     if len(parts) not in (1, 2) or any(
-        not part.isascii() or not part.isdecimal() or len(part) > 5
-        for part in parts
+        not part.isascii() or not part.isdecimal() or len(part) > 5 for part in parts
     ):
         raise InvalidResponse("Invalid stream port")
     ports = [integer(int(part), 1, 65535) for part in parts]
