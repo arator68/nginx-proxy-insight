@@ -17,6 +17,7 @@ from custom_components.nginx_proxy_insight.models import (
     StreamControl,
     parse_inventory,
     resource_identity,
+    timestamp,
 )
 
 
@@ -246,10 +247,45 @@ class TestModels(unittest.TestCase):
         )
         self.assertNotIn("test-key-not-real", repr(cert))
 
-    def test_ambiguous_certificate_expiry_is_rejected(self):
+    def test_certificate_sql_expiry_from_npm(self):
+        payload = {
+            "id": 1,
+            "nice_name": "Local test wildcard",
+            "domain_names": ["mkcert"],
+            "provider": "other",
+            "expires_on": "2029-03-31 09:26:16",
+        }
+        for product in ("npm", "npmplus"):
+            with self.subTest(product=product):
+                (cert,) = parse_inventory([payload], Certificate, product=product)
+                self.assertEqual(
+                    cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC)
+                )
+                self.assertEqual(cert.domain_names, ("mkcert",))
+                self.assertEqual(cert.provider, "other")
+        # No timezone relaxation for token expiration or other API timestamps.
         with self.assertRaises(InvalidResponse):
-            Certificate.from_json({"id": 1, "expires_on": "2030-01-02 03:04:05"})
+            timestamp(payload["expires_on"])
+
+    def test_ambiguous_certificate_expiry_is_rejected(self):
+        for value in (
+            "2030-01-02T03:04:05",
+            "2030-01-02",
+            "2030-02-31 03:04:05",
+            "not a date",
+            1800000000,
+        ):
+            with self.subTest(value=value), self.assertRaises(InvalidResponse):
+                Certificate.from_json({"id": 1, "expires_on": value})
         self.assertIsNone(Certificate.from_json({"id": 1}).expires_on)
+
+    def test_explicit_certificate_timezone_is_preserved(self):
+        cert = Certificate.from_json(
+            {"id": 1, "expires_on": "2029-03-31T11:26:16+02:00"}
+        )
+        self.assertEqual(
+            cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC)
+        )
 
     def test_identity_survives_rename_and_distinguishes_instances(self):
         old = ProxyHost.from_json({"id": 9, "domain_names": ["old.example.test"]})

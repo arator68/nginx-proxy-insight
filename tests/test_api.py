@@ -457,7 +457,18 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self._record(request)
         if self.certificate_status != 200:
             return web.Response(status=self.certificate_status)
-        return web.json_response([{"id": 4, "meta": {"certificate_key": "secret"}}])
+        return web.json_response(
+            [
+                {
+                    "id": 4,
+                    "nice_name": "Local Wildcard",
+                    "domain_names": ["mkcert"],
+                    "provider": "other",
+                    "expires_on": "2029-03-31 09:26:16",
+                    "meta": {"certificate_key": "secret"},
+                }
+            ]
+        )
 
     async def _account_scope(self, request):
         self._record(request)
@@ -494,6 +505,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         certs = await self.client.certificates()
         self.assertEqual(hosts[0].id, 4)
         self.assertEqual(certs[0].id, 4)
+        self.assertEqual(certs[0].expires_on.isoformat(), "2029-03-31T09:26:16+00:00")
         self.assertEqual(
             self.calls,
             [

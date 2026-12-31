@@ -82,6 +82,27 @@ def timestamp(value: object) -> datetime:
     return result
 
 
+def certificate_timestamp(value: object) -> datetime:
+    """Accept the NPM certificate database's UTC SQL datetime format.
+
+    This field is special: NPM returns the certificate expiry as a bare,
+    second-precision YYYY-MM-DD HH:MM:SS string. Do not extend that exception
+    to token timestamps or arbitrary timezone-less ISO strings.
+    """
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            pass
+        else:
+            if (
+                parsed.tzinfo is None
+                and parsed.isoformat(sep=" ", timespec="seconds") == value
+            ):
+                return parsed.replace(tzinfo=UTC)
+    return timestamp(value)
+
+
 @dataclass(frozen=True, slots=True)
 class Health:
     """Public NPM API health; not a proxy or upstream connectivity check."""
@@ -549,7 +570,7 @@ class Certificate:
             nice_name=optional_string(data.get("nice_name")),
             domain_names=domains(data.get("domain_names")),
             provider=optional_string(data.get("provider")),
-            expires_on=timestamp(expiry) if expiry is not None else None,
+            expires_on=certificate_timestamp(expiry) if expiry is not None else None,
         )
 
 

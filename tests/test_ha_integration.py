@@ -2683,3 +2683,41 @@ async def test_central_health_all_resource_types(hass, entry, api):
         assert hass.states.get(central).state == "healthy"
         assert hass.states.get(central).attributes["healthy_hosts"] == 8
         assert hass.states.get(stream_alarm).state == STATE_OFF
+
+
+@pytest.mark.asyncio
+async def test_custom_certificate_detected_after_import(hass, entry, api):
+    """Discover a newly imported, unused certificate without changing any hosts."""
+    api.certificates.return_value = ()
+    await setup_entry(hass, entry)
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    count = entity_id(hass, entry, "sensor", "instance:certificate_count")
+    assert hass.states.get(count).state == "0"
+
+    cert = Certificate.from_json(
+        {
+            "id": 1,
+            "nice_name": "Local test wildcard",
+            "domain_names": ["mkcert"],
+            "provider": "other",
+            "expires_on": "2029-03-31 09:26:16",
+        }
+    )
+    api.certificates.return_value = (cert,)
+    await refresh(hass, entry)
+    expiry = entity_id(hass, entry, "sensor", "certificate:1:expires_on")
+    assert hass.states.get(count).state == "1"
+    assert datetime.fromisoformat(hass.states.get(expiry).state) == datetime(
+        2029, 3, 31, 9, 26, 16, tzinfo=UTC
+    )
+    view = hass.states.get(overview_id).attributes["overview"]
+    assert view["certificates"] == [
+        {
+            "id": 1,
+            "name": "Local test wildcard",
+            "domain_names": ["mkcert"],
+            "provider": "other",
+            "expires_on": "2029-03-31T09:26:16+00:00",
+        }
+    ]
+    api.set_proxy_enabled.assert_not_awaited()

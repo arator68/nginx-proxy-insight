@@ -26,6 +26,12 @@ For manual testing, extract the validated workflow artifact's `nginx_proxy_insig
 
 Enter the NPM **server origin**, not a proxy host or path. Prefer HTTPS with a trusted certificate. HTTP requires explicit opt-in because it exposes credentials and tokens in transit. Use a dedicated NPM user with proxy-host read permissions; certificate monitoring also needs certificate read permission. Two-factor authentication is not yet supported; it is not bypassed.
 
+Certificate expiry supports both timezone-aware API timestamps and NPM's
+UTC database date format, including imported custom certificates. Calendar
+times are localized by Home Assistant; the original reported certificate names
+and provider are retained without inferring domains from their labels.
+
+
 Automatic cleanup is disabled by default; enabling it permits HA device/entity registry removal only after the documented completeness checks succeed. The integration does not delete anything on NPM itself. Disabled HA devices and unconfirmed resources are retained. A different NPM server must be configured as a new entry to preserve identity boundaries.
 
 ## Development
