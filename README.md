@@ -18,7 +18,7 @@ NPM's reported nginx configuration state does **not** prove that an upstream ser
 
 ## Dashboard examples
 
-Real observations from a Home Assistant installation with Nginx Proxy Manager 2.17.1, using the **Insight** appearance. Hostnames, the API address and the certificate display name have been anonymized; the observed measurements and statuses are unchanged. The unreachable TCP test stream is intentional and demonstrates the central health summary.
+Real observations from a Home Assistant installation with Nginx Proxy Manager 2.17.1, using the **Insight** appearance. Hostnames, API and target addresses, and the certificate display name have been anonymized; the observed measurements and statuses are unchanged. The unreachable TCP test stream is intentional and demonstrates the central health summary.
 
 ### Health overview and SSL certificates
 
@@ -28,17 +28,25 @@ Real observations from a Home Assistant installation with Nginx Proxy Manager 2.
 
 ![Proxy host summary and HTTP or HTTPS reachability](docs/screenshots/proxy-hosts.webp)
 
+![Expanded proxy host with target reachability, HTTP availability, outages, downtime and hourly response times](docs/screenshots/proxy-detail.webp)
+
 ### Redirection hosts
 
 ![Independent redirection-host status and observed redirect](docs/screenshots/redirection-hosts.webp)
+
+![Expanded redirection host with expected HTTP status, observed availability and hourly response times](docs/screenshots/redirection-detail.webp)
 
 ### Streams
 
 ![TCP stream monitoring showing an intentional unreachable listener](docs/screenshots/streams.webp)
 
+![Expanded TCP stream with listener and target reachability, availability statistics and connection-time history](docs/screenshots/stream-detail.webp)
+
 ### 404 hosts
 
 ![404 host overview showing a correct HTTP 404 response](docs/screenshots/404-hosts.webp)
+
+![Expanded 404 host with expected response, availability statistics and hourly response times](docs/screenshots/404-detail.webp)
 
 ## Setup
 
