@@ -1,8 +1,8 @@
 # Nginx Proxy Insight
 
-Independent Home Assistant integration for monitoring of Nginx Proxy Manager (read-only by default).
+Independent Home Assistant integration for monitoring of Nginx Proxy Manager and experimental NPMplus support (read-only by default).
 
-**Development test only.** No stable release or HACS listing has been published. Development packages are built by validation; explicitly requested pre-releases are published only after CI passes. Test on a non-production Home Assistant instance before relying on it.
+**Tested target:** Nginx Proxy Manager 2.17.1. NPMplus support is experimental. See the [changelog](CHANGELOG.md) for verified features, scope and remaining limitations. Optional write actions are disabled by default; test them in an isolated environment before enabling them.
 
 ## Features
 
@@ -52,9 +52,9 @@ Real observations from a Home Assistant installation with Nginx Proxy Manager 2.
 
 Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; installation, inventory reading, active reachability and backend failure/recovery were tested against this version. Other server versions still require testing.
 
-For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` as a custom integration repository and select the development pre-release, if available. A Marketplace catalog listing is not required. If the first repository registration does not accept a pre-release-only repository, use the manual test package until repository registration is resolved.
+**HACS / Marketplace:** Add `https://github.com/arator68/nginx-proxy-insight` as a custom repository in the Integration category. Select an available stable release from [Releases](https://github.com/arator68/nginx-proxy-insight/releases), install it and restart Home Assistant. A catalog listing is not required. Development pre-releases are for testing only.
 
-For manual testing, extract the validated workflow artifact's `nginx_proxy_insight.zip` into `custom_components/nginx_proxy_insight`, restart HA, then add Nginx Proxy Insight under Devices & services.
+**Manual installation:** Extract the `nginx_proxy_insight.zip` asset from an available release into `custom_components/nginx_proxy_insight`, restart Home Assistant, then add Nginx Proxy Insight under Devices & services.
 
 Enter the NPM **server origin**, not a proxy host or path. Prefer HTTPS with a trusted certificate. HTTP requires explicit opt-in because it exposes credentials and tokens in transit. Use a dedicated NPM user with proxy-host read permissions; certificate monitoring also needs certificate read permission. Two-factor authentication is not yet supported; it is not bypassed.
 

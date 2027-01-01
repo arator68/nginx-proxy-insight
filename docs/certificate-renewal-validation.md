@@ -118,6 +118,22 @@ frontend/translation, hassfest and HACS checks:
   [workflow #161](https://github.com/arator68/nginx-proxy-insight/actions/runs/53161128733).
 - [0.1.0-dev.29](https://github.com/arator68/nginx-proxy-insight/releases/tag/0.1.0-dev.29):
   [workflow #171](https://github.com/arator68/nginx-proxy-insight/actions/runs/53167871891).
+- [0.1.0-dev.30](https://github.com/arator68/nginx-proxy-insight/releases/tag/0.1.0-dev.30):
+  [workflow #180](https://github.com/arator68/nginx-proxy-insight/actions/runs/53172054214).
+
+## Final combined development installation
+
+On 2027-01-01, the maintainer installed `0.1.0-dev.30` in Home Assistant. All
+three configured instances (the existing NPM installation, the NPM test
+instance and the NPMplus test instance) displayed API status OK and their
+expected inventory. The existing NPM dashboard showed five reachable proxy
+hosts, a correct redirect, a correct 404 response and the intentionally
+unreachable TCP test stream. The expected certificates and expiry dates were
+visible in the test instances. The Home Assistant integration log filter
+returned no matching lines. After refreshing the browser cache, the updated
+NPMplus warning describing the missing reload and revocation risks appeared.
+No further manual renewal or activation-write test was performed during this
+final installation check.
 
 ## Remaining limitations / validation
 
