@@ -15,6 +15,7 @@ for (const lang of expected) {
     const placeholders = (text) => Array.from(text.matchAll(/\{(\w+)\}/g), (match) => match[1]).sort();
     assert.deepEqual(placeholders(value), placeholders(dictionaries.en[key]));
   }
+  assert.match(dictionaries[lang].renewal_plus_warning, /Nginx/);
   assert.equal(language({locale: {language: lang.toUpperCase()+"-XX"}}), lang);
   assert.equal(localize({language:lang}, "proxy_host_count"), dictionaries[lang].proxy_host_count);
 }

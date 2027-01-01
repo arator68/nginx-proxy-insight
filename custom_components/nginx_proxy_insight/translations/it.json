@@ -478,7 +478,7 @@
       },
       "certificate_renewal": {
         "title": "Rinnovo certificati",
-        "description": "Consenti il rinnovo manuale dei certificati gestiti da Certbot per questa istanza. Disattivato per impostazione predefinita. Il supporto NPMplus è sperimentale e può revocare il certificato precedente prima di emetterne uno nuovo.",
+        "description": "Consenti il rinnovo manuale dei certificati gestiti da Certbot per questa istanza. Disattivato per impostazione predefinita. NPMplus è sperimentale: può revocare il certificato precedente e non ricarica Nginx automaticamente dopo il rinnovo manuale. Non usare per certificati attivi in produzione.",
         "data": {
           "certificate_renewal": "Abilita il rinnovo manuale dei certificati"
         }
@@ -541,7 +541,7 @@
       "message": "Il certificato è cambiato o non è più disponibile. Controlla i dati attuali."
     },
     "renewal_confirmation": {
-      "message": "È necessaria la conferma esplicita di un amministratore, incluso l'avviso di revoca per NPMplus."
+      "message": "È necessaria la conferma esplicita di un amministratore, incluso l'avviso di revoca e mancato ricaricamento di Nginx per NPMplus."
     },
     "renewal_permission": {
       "message": "È richiesta l'autorizzazione alla gestione dei certificati."
@@ -571,7 +571,7 @@
           "name": "Conferma rinnovo"
         },
         "acknowledge_revocation": {
-          "name": "Accetta il rischio di revoca con NPMplus"
+          "name": "Accetta i rischi di revoca e mancato ricaricamento di Nginx con NPMplus"
         }
       }
     }

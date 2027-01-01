@@ -236,7 +236,7 @@ export default {
   "tls_handshake_failed": "TLS-Handshake fehlgeschlagen.",
   "renew_certificate": "Zertifikat erneuern",
   "renewal_confirm": "Dieses Zertifikat jetzt erneuern?",
-  "renewal_plus_warning": "Experimentell bei NPMplus: Das bisherige Zertifikat kann vor der Neuausstellung widerrufen werden. Bei einem Fehler kann der HTTPS-Zugriff unterbrochen werden.",
+  "renewal_plus_warning": "Experimentell bei NPMplus: Das bisherige Zertifikat kann vor der Neuausstellung widerrufen werden. Diese Version lädt Nginx nach manueller Erneuerung nicht automatisch neu und kann weiterhin das alte Zertifikat ausliefern. Der HTTPS-Zugriff kann unterbrochen werden. Nicht für aktive Produktionszertifikate verwenden.",
   "renewal_running": "Erneuerung läuft …",
   "renewal_renewed": "Erneuerung von NPM bestätigt",
   "renewal_unconfirmed": "Erneuerung nicht bestätigt. Bitte NPM vor einem erneuten Versuch prüfen.",

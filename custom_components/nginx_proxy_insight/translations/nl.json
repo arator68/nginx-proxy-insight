@@ -478,7 +478,7 @@
       },
       "certificate_renewal": {
         "title": "Certificaatvernieuwing",
-        "description": "Sta handmatige vernieuwing van Certbot-certificaten voor deze instantie toe. Standaard uit. NPMplus is experimenteel en kan het vorige certificaat intrekken voordat een vervanger is uitgegeven.",
+        "description": "Sta handmatige vernieuwing van Certbot-certificaten voor deze instantie toe. Standaard uit. NPMplus is experimenteel: het kan het vorige certificaat intrekken en herlaadt Nginx niet automatisch na handmatige vernieuwing. Niet gebruiken voor actieve productiecertificaten.",
         "data": {
           "certificate_renewal": "Handmatige certificaatvernieuwing inschakelen"
         }
@@ -541,7 +541,7 @@
       "message": "Het certificaat is gewijzigd of niet meer beschikbaar. Controleer de huidige gegevens."
     },
     "renewal_confirmation": {
-      "message": "Een beheerder moet dit uitdrukkelijk bevestigen, bij NPMplus ook de waarschuwing voor intrekking."
+      "message": "Een beheerder moet dit uitdrukkelijk bevestigen, bij NPMplus ook de waarschuwing voor intrekking en het uitblijven van een Nginx-herlaadactie."
     },
     "renewal_permission": {
       "message": "Rechten voor certificaatbeheer zijn vereist."
@@ -571,7 +571,7 @@
           "name": "Vernieuwing bevestigen"
         },
         "acknowledge_revocation": {
-          "name": "Intrekkingsrisico bij NPMplus erkennen"
+          "name": "Risico op intrekking en ontbrekende Nginx-herlaadactie bij NPMplus erkennen"
         }
       }
     }

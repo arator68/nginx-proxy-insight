@@ -236,7 +236,7 @@ export default {
   "tls_handshake_failed": "TLS handshake failed.",
   "renew_certificate": "Renew certificate",
   "renewal_confirm": "Renew this certificate now?",
-  "renewal_plus_warning": "Experimental NPMplus: the existing certificate may be revoked before the replacement is issued. A failure can interrupt HTTPS access.",
+  "renewal_plus_warning": "Experimental NPMplus: the existing certificate may be revoked before its replacement is issued. This version does not automatically reload Nginx after manual renewal; it may keep serving the old certificate. HTTPS access may be interrupted. Do not use for active production certificates.",
   "renewal_running": "Renewal in progress…",
   "renewal_renewed": "Renewal confirmed by NPM",
   "renewal_unconfirmed": "Renewal not confirmed. Check NPM before retrying.",

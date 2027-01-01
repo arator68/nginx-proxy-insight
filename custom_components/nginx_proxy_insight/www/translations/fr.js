@@ -236,7 +236,7 @@ export default {
   "tls_handshake_failed": "Échec de la négociation TLS.",
   "renew_certificate": "Renouveler le certificat",
   "renewal_confirm": "Renouveler ce certificat maintenant ?",
-  "renewal_plus_warning": "NPMplus expérimental : le certificat existant peut être révoqué avant l'émission de son remplaçant. Un échec peut interrompre l'accès HTTPS.",
+  "renewal_plus_warning": "NPMplus expérimental : le certificat existant peut être révoqué avant son remplacement. Cette version ne recharge pas Nginx automatiquement après un renouvellement manuel et peut continuer à servir l'ancien certificat. L'accès HTTPS peut être interrompu. Ne pas utiliser pour des certificats actifs en production.",
   "renewal_running": "Renouvellement en cours…",
   "renewal_renewed": "Renouvellement confirmé par NPM",
   "renewal_unconfirmed": "Renouvellement non confirmé. Vérifiez NPM avant de réessayer.",

@@ -83,8 +83,13 @@ renewable through this action.
 The API contract is restricted to NPM 2.17.1 and the exact NPMplus API build
 version `2026-12-19-r1-2587d0b-2.15.1` (release 2026-12-19-r1). NPMplus
 support for the action is **experimental**: that version may revoke the
-existing certificate before requesting the new one. A failed renewal could
-interrupt HTTPS access; the card requires an explicit warning acknowledgement.
+existing certificate before requesting the new one. In this release, manual
+renewal also leaves nginx serving the previous certificate until a reload
+([upstream issue #4244](https://github.com/ZoeyVid/NPMplus/issues/4244), fixed in
+upstream develop but not in the tested stable release). HTTPS access may be
+interrupted even if the renewal is confirmed. Do not use this action for active
+production certificates on this NPMplus build. The card requires explicit
+acknowledgement of both risks; the integration does not reload nginx.
 Do not use the test CA in production. In particular, renewing the certificate
 that secures the management API can affect access or invalidate an explicit pin.
 
@@ -106,9 +111,11 @@ Manual renewal through Home Assistant has been verified with NPM 2.17.1
 test instances. The NPMplus expiry was independently checked with OpenSSL,
 including winter/summer time conversion. See the
 [certificate renewal validation report](docs/certificate-renewal-validation.md)
-for test evidence and remaining limitations. Serving the renewed certificate
-from an active HTTPS host and production CA validation remain untested.
-NPMplus renewal remains experimental because of the revocation risk.
+for test evidence and remaining limitations. An active NPMplus HTTPS host
+continued serving the old certificate after renewal via both Home Assistant
+and the native web UI; an isolated manual nginx reload activated the new
+certificate. Active NPM HTTPS deployment and public CA/DNS-01 validation
+remain untested. NPMplus renewal remains experimental.
 
 ## Development
 

@@ -55,6 +55,42 @@ ha core logs | grep -Ei 'nginx_proxy_insight|nginx-proxy-insight'
 It returned no matching lines after either action. This is limited evidence
 for the integration; it is not a statement that all system logs were empty.
 
+## Active NPMplus HTTPS listener: upstream limitation confirmed
+
+A Certbot certificate (ID 2) was assigned to the isolated NPMplus 404 host
+`npmplus-test.example.test`. OpenSSL checked the certificate presented via SNI
+on the local HTTPS listener, independently of the certificate inventory:
+
+```bash
+docker exec npmplus-test sh -c 'openssl s_client -connect 127.0.0.1:443 -servername npmplus-test.example.test </dev/null 2>/dev/null | openssl x509 -noout -serial -enddate -fingerprint -sha256'
+```
+
+| Observation | Serial | Expiry (UTC) |
+| --- | --- | --- |
+| Initially presented by HTTPS | `32B88B5297CE6230` | 2027-04-01 16:50:52 |
+| Certificate file after HA renewal | `1E403EC08675EBE9` | 2027-01-07 17:00:54 |
+| HTTPS after HA renewal, before reload | `32B88B5297CE6230` | 2027-04-01 16:50:52 |
+| HTTPS after manual reload | `1E403EC08675EBE9` | 2027-01-07 17:00:54 |
+| HTTPS after a second renewal via the native NPMplus UI (no reload) | `1E403EC08675EBE9` | 2027-01-07 17:00:54 |
+
+The native UI showed the second renewal completed with new expiry
+2027-04-01 19:05:59 Europe/Berlin; the HTTPS listener still presented the old
+certificate. The first manual reload was tested exclusively in the isolated
+container using `nginx -t && nginx -s reload` and caused the served serial and
+SHA-256 fingerprint to match the newly issued certificate file. No production
+host was changed. A shorter Pebble validity period is possible and does not
+in itself indicate failed issuance.
+
+This independently reproduces [upstream issue #4244](https://github.com/ZoeyVid/NPMplus/issues/4244).
+In the tested release, [`renew()`](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js#L747-L779)
+omits the reload present in scheduled renewal. The maintainer confirmed the
+fix in upstream develop, where `renew()` now calls `internalNginx.reload()`.
+The tested stable version still has the defect. Do not use manual renewal for
+active production certificates on this NPMplus build. The integration reports
+API confirmation, not deployment; it does not add an SSH/Docker reload or
+modify the server independently. Retest a future fixed stable release before
+expanding support or removing the experimental warning.
+
 ## Issues found and resolved during the test
 
 - NPMplus reports the complete API build string, not just its image tag.
@@ -85,15 +121,16 @@ frontend/translation, hassfest and HACS checks:
 
 ## Remaining limitations / validation
 
-- Active HTTPS host: verify the certificate actually presented by nginx
-  before and after renewal; these tests used certificates not assigned to
-  an active HTTPS host.
+- Active HTTPS host: NPMplus was tested with an assigned certificate, exposing
+  the upstream missing reload defect described above. Active HTTPS deployment
+  after manual renewal on standard NPM 2.17.1 remains untested.
 - Public CA and DNS challenge: no production Let's Encrypt/other CA or DNS-01
   renewal was tested.
 - NPMplus can revoke the previous certificate before forcing reissuance.
   The warning and successful renewal were observed; independent revocation
   confirmation and a real failed-renewal recovery test were not performed.
-  Keep experimental status and explicit acknowledgement.
+  Keep experimental status and explicit acknowledgement of both revocation
+  and missing reload risks.
 - Broader NPMplus real-installation coverage (proxy/stream/redirection probes,
   restricted-account permissions, automatic reauthentication and activation
   writes/registry cleanup) is not established by this certificate test.
@@ -101,4 +138,5 @@ frontend/translation, hassfest and HACS checks:
 
 These results confirm the tested manual renewal path, not production
 readiness for every upstream version or guaranteed uninterrupted HTTPS
-service. No stable release or branch merge is implied by this report.
+service. A successful deployment of the renewed certificate was observed only
+following an explicit reload in the isolated NPMplus test container.

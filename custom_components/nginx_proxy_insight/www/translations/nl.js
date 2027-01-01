@@ -236,7 +236,7 @@ export default {
   "tls_handshake_failed": "TLS-handshake mislukt.",
   "renew_certificate": "Certificaat vernieuwen",
   "renewal_confirm": "Dit certificaat nu vernieuwen?",
-  "renewal_plus_warning": "Experimenteel bij NPMplus: het huidige certificaat kan worden ingetrokken voordat de vervanger is uitgegeven. Bij een fout kan HTTPS-toegang worden onderbroken.",
+  "renewal_plus_warning": "Experimenteel bij NPMplus: het huidige certificaat kan worden ingetrokken voordat de vervanger is uitgegeven. Deze versie herlaadt Nginx niet automatisch na handmatige vernieuwing en kan het oude certificaat blijven aanbieden. HTTPS-toegang kan worden onderbroken. Niet gebruiken voor actieve productiecertificaten.",
   "renewal_running": "Vernieuwing bezig…",
   "renewal_renewed": "Vernieuwing bevestigd door NPM",
   "renewal_unconfirmed": "Vernieuwing niet bevestigd. Controleer NPM voordat u het opnieuw probeert.",

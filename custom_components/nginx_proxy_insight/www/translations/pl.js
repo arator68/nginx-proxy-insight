@@ -236,7 +236,7 @@ export default {
   "tls_handshake_failed": "Uzgadnianie TLS nie powiodło się.",
   "renew_certificate": "Odnów certyfikat",
   "renewal_confirm": "Odnowić ten certyfikat teraz?",
-  "renewal_plus_warning": "Eksperymentalne NPMplus: istniejący certyfikat może zostać unieważniony przed wydaniem nowego. Błąd może przerwać dostęp HTTPS.",
+  "renewal_plus_warning": "Eksperymentalne NPMplus: istniejący certyfikat może zostać unieważniony przed wydaniem nowego. Ta wersja nie przeładowuje automatycznie Nginx po ręcznym odnowieniu i może nadal udostępniać stary certyfikat. Dostęp HTTPS może zostać przerwany. Nie używać dla aktywnych certyfikatów produkcyjnych.",
   "renewal_running": "Odnawianie w toku…",
   "renewal_renewed": "Odnowienie potwierdzone przez NPM",
   "renewal_unconfirmed": "Odnowienie niepotwierdzone. Sprawdź NPM przed ponowną próbą.",

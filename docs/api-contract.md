@@ -127,7 +127,12 @@ origin-bound HTTPS session cookie, with an additional explicit revocation
 acknowledgement; see its
 [renew implementation](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js).
 That implementation can revoke the previous certificate before forcing
-a new issuance, so NPMplus renewal must be considered experimental.
+a new issuance. The tested NPMplus release additionally omits the nginx reload
+after manual renewal, including renewal through its own web UI. See
+[upstream issue #4244](https://github.com/ZoeyVid/NPMplus/issues/4244). The fix
+exists in upstream develop but is not in this tested release. NPMplus renewal
+remains experimental; do not use it for active production certificates on
+this build. The integration does not perform a reload.
 These permissions are independent of activation controls and registry cleanup.
 
 Both supported builds have completed manual renewal through Home Assistant
@@ -135,4 +140,6 @@ using isolated Pebble test instances. The
 [validation report](certificate-renewal-validation.md) records the versions,
 observed expiry/readback results, independent NPMplus OpenSSL verification,
 and limitations. The tested route confirms renewal and metadata, not
-certificate deployment to an active HTTPS listener.
+certificate deployment to an active HTTPS listener. The active NPMplus listener
+was independently verified to continue serving the old certificate until an
+explicit nginx reload.

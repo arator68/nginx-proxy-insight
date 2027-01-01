@@ -478,7 +478,7 @@
       },
       "certificate_renewal": {
         "title": "Certificate renewal",
-        "description": "Allow manual renewal of Certbot-managed certificates for this instance. Off by default. NPMplus support is experimental and may revoke the previous certificate before obtaining a replacement.",
+        "description": "Allow manual renewal of Certbot-managed certificates for this instance. Off by default. NPMplus is experimental: it may revoke the previous certificate and does not automatically reload Nginx after manual renewal. Do not use for active production certificates.",
         "data": {
           "certificate_renewal": "Enable manual certificate renewal"
         }
@@ -541,7 +541,7 @@
       "message": "The certificate changed or is no longer available. Review its current details."
     },
     "renewal_confirmation": {
-      "message": "Explicit confirmation by an administrator is required, including the revocation warning for NPMplus."
+      "message": "Explicit administrator confirmation is required, including the NPMplus revocation and missing Nginx reload warning."
     },
     "renewal_permission": {
       "message": "Certificate management permission is required."
@@ -571,7 +571,7 @@
           "name": "Confirm renewal"
         },
         "acknowledge_revocation": {
-          "name": "Acknowledge NPMplus revocation risk"
+          "name": "Acknowledge NPMplus revocation and missing Nginx reload risks"
         }
       }
     }
