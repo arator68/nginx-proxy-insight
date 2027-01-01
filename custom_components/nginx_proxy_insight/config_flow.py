@@ -1,5 +1,7 @@
 """Native configuration and reauthentication flow."""
 
+from zoneinfo import available_timezones
+
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
@@ -60,6 +62,8 @@ from .monitoring import (
 )
 from .probe import literal_host
 from .tls import build_probe_ssl_context
+
+_TIMEZONE_UNSET = "not_configured"
 
 
 class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -316,7 +320,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         if self.config_entry.data.get(CONF_SERVER_PRODUCT) != NPMPLUS:
             return await self.async_step_init()
         if user_input is not None:
-            name = user_input.get(CONF_CERTIFICATE_TIMEZONE, "").strip()
+            selected = user_input[CONF_CERTIFICATE_TIMEZONE]
+            name = "" if selected == _TIMEZONE_UNSET else selected
             timezone = None
             if name:
                 try:
@@ -335,15 +340,34 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                     options.pop(CONF_CERTIFICATE_TIMEZONE, None)
                     options[CONF_CERTIFICATE_RENEWAL] = False
                 return self.async_create_entry(title="", data=options)
+        # ZoneInfo enumeration reads the system/tzdata database. Do it off
+        # the event loop, and let the native dropdown search long option lists.
+        zones = await self.hass.async_add_executor_job(available_timezones)
+        saved = options.get(CONF_CERTIFICATE_TIMEZONE)
+        if not isinstance(saved, str):
+            saved = ""
+        if saved and saved not in zones:
+            try:
+                if await async_get_time_zone(saved) is not None:
+                    zones.add(saved)
+            except ValueError:
+                pass
+        choices = [_TIMEZONE_UNSET, *sorted(zones)]
         return self.async_show_form(
             step_id="certificate_timezone",
             errors=errors,
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
+                    vol.Required(
                         CONF_CERTIFICATE_TIMEZONE,
-                        default=options.get(CONF_CERTIFICATE_TIMEZONE, ""),
-                    ): selector.TextSelector(),
+                        default=saved if saved in zones else _TIMEZONE_UNSET,
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=choices,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                            translation_key="certificate_timezone",
+                        )
+                    ),
                 }
             ),
         )

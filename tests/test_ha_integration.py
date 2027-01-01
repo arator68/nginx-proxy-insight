@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
@@ -26,6 +27,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.selector import SelectSelector
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.nginx_proxy_insight import CONFIG_SCHEMA
@@ -2907,13 +2909,19 @@ async def test_npmplus_renewal_options_require_verified_build(hass, entry, api):
     tz_form = await hass.config_entries.options.async_configure(
         menu["flow_id"], user_input={"next_step_id": "certificate_timezone"}
     )
-    result = await hass.config_entries.options.async_configure(
-        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: "No/SuchZone"}
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {
-        CONF_CERTIFICATE_TIMEZONE: "invalid_certificate_timezone"
-    }
+    schema = tz_form["data_schema"]
+    assert schema({}) == {CONF_CERTIFICATE_TIMEZONE: "not_configured"}
+    field = next(iter(schema.schema.values()))
+    assert isinstance(field, SelectSelector)
+    assert field.config["mode"] == "dropdown"
+    assert field.config["custom_value"] is False
+    assert field.config["translation_key"] == "certificate_timezone"
+    choices = field.config["options"]
+    assert choices[0] == "not_configured"
+    assert choices[1:] == sorted(set(choices[1:]))
+    assert {"Europe/Berlin", "America/New_York", "Asia/Tokyo", "UTC"} <= set(choices)
+    with pytest.raises(vol.Invalid):
+        schema({CONF_CERTIFICATE_TIMEZONE: "No/SuchZone"})
     result = await hass.config_entries.options.async_configure(
         tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: "Europe/Berlin"}
     )
@@ -2940,8 +2948,10 @@ async def test_npmplus_renewal_options_require_verified_build(hass, entry, api):
     tz_form = await hass.config_entries.options.async_configure(
         menu["flow_id"], user_input={"next_step_id": "certificate_timezone"}
     )
+    # The previously confirmed value is selected on reopening.
+    assert tz_form["data_schema"]({}) == {CONF_CERTIFICATE_TIMEZONE: "Europe/Berlin"}
     result = await hass.config_entries.options.async_configure(
-        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: ""}
+        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: "not_configured"}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()

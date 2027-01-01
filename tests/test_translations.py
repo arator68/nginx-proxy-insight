@@ -176,6 +176,9 @@ def test_native_translation_key_parity():
         }
         assert translated["options"]["error"]["certificate_timezone_required"]
         assert translated["options"]["error"]["invalid_certificate_timezone"]
+        assert translated["selector"]["certificate_timezone"]["options"][
+            "not_configured"
+        ]
         assert set(translated["services"]["renew_certificate"]["fields"]) == {
             "entry_id",
             "certificate_id",

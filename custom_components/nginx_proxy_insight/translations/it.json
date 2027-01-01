@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Fuso orario dei certificati",
-        "description": "Inserisci il fuso orario IANA (TZ) configurato nel container NPMplus, ad esempio Europe/Rome. Lascia vuoto per mantenere sconosciute le scadenze locali.",
+        "description": "Seleziona il fuso orario IANA (TZ) configurato nel container NPMplus, ad esempio Europe/Rome. Senza configurazione, le scadenze locali rimangono sconosciute.",
         "data": {
           "certificate_timezone": "Fuso orario del server NPMplus"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Accetta il rischio di revoca con NPMplus"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Non configurato"
       }
     }
   }

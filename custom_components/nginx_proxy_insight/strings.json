@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Certificate time zone",
-        "description": "Enter the IANA time zone configured in the NPMplus container (TZ), e.g. Europe/Berlin. Leave empty to keep local expiry times unknown.",
+        "description": "Select the IANA time zone configured in the NPMplus container (TZ), e.g. Europe/Berlin. Local expiry times remain unknown when not configured.",
         "data": {
           "certificate_timezone": "NPMplus server time zone"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Acknowledge NPMplus revocation risk"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Not configured"
       }
     }
   }

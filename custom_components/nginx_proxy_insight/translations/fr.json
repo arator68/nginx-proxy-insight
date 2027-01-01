@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Fuseau horaire des certificats",
-        "description": "Saisissez le fuseau horaire IANA (TZ) configuré dans le conteneur NPMplus, par exemple Europe/Paris. Laissez vide pour conserver les dates locales d’expiration inconnues.",
+        "description": "Sélectionnez le fuseau horaire IANA (TZ) configuré dans le conteneur NPMplus, par exemple Europe/Paris. Sans configuration, les dates locales d’expiration restent inconnues.",
         "data": {
           "certificate_timezone": "Fuseau horaire du serveur NPMplus"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Accepter le risque de révocation avec NPMplus"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Non configuré"
       }
     }
   }

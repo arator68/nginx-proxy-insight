@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Tijdzone certificaten",
-        "description": "Voer de IANA-tijdzone van de NPMplus-container (TZ) in, bijvoorbeeld Europe/Amsterdam. Laat leeg om lokale vervaltijden onbekend te houden.",
+        "description": "Selecteer de IANA-tijdzone (TZ) van de NPMplus-container, bijvoorbeeld Europe/Amsterdam. Zonder configuratie blijven lokale vervaltijden onbekend.",
         "data": {
           "certificate_timezone": "Tijdzone NPMplus-server"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Intrekkingsrisico bij NPMplus erkennen"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Niet geconfigureerd"
       }
     }
   }

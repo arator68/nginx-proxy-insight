@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Zona horaria de certificados",
-        "description": "Introduce la zona horaria IANA (TZ) configurada en el contenedor NPMplus, por ejemplo Europe/Madrid. Déjala vacía para mantener desconocidas las fechas de caducidad locales.",
+        "description": "Selecciona la zona horaria IANA (TZ) configurada en el contenedor NPMplus, por ejemplo Europe/Madrid. Sin configurar, las fechas de caducidad locales seguirán siendo desconocidas.",
         "data": {
           "certificate_timezone": "Zona horaria del servidor NPMplus"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Aceptar el riesgo de revocación de NPMplus"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Sin configurar"
       }
     }
   }

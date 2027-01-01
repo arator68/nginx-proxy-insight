@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Zertifikatszeitzone",
-        "description": "Gib die im NPMplus-Container konfigurierte IANA-Zeitzone (TZ) ein, z. B. Europe/Berlin. Ohne Angabe bleiben lokale Ablaufzeiten unbekannt.",
+        "description": "Wähle die im NPMplus-Container konfigurierte IANA-Zeitzone (TZ), z. B. Europe/Berlin. Ohne Konfiguration bleiben lokale Ablaufzeiten unbekannt.",
         "data": {
           "certificate_timezone": "NPMplus-Serverzeitzone"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Widerrufsrisiko bei NPMplus bestätigen"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Nicht konfiguriert"
       }
     }
   }

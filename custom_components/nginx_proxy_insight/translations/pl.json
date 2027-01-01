@@ -485,7 +485,7 @@
       },
       "certificate_timezone": {
         "title": "Strefa czasowa certyfikatów",
-        "description": "Wprowadź strefę czasową IANA (TZ) skonfigurowaną w kontenerze NPMplus, np. Europe/Warsaw. Pozostaw puste pole, aby lokalne czasy wygaśnięcia pozostały nieznane.",
+        "description": "Wybierz strefę czasową IANA (TZ) skonfigurowaną w kontenerze NPMplus, np. Europe/Warsaw. Bez konfiguracji lokalne czasy wygaśnięcia pozostają nieznane.",
         "data": {
           "certificate_timezone": "Strefa czasowa serwera NPMplus"
         }
@@ -573,6 +573,13 @@
         "acknowledge_revocation": {
           "name": "Zaakceptuj ryzyko unieważnienia w NPMplus"
         }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Nie skonfigurowano"
       }
     }
   }
