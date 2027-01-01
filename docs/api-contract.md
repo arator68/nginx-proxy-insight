@@ -129,3 +129,10 @@ acknowledgement; see its
 That implementation can revoke the previous certificate before forcing
 a new issuance, so NPMplus renewal must be considered experimental.
 These permissions are independent of activation controls and registry cleanup.
+
+Both supported builds have completed manual renewal through Home Assistant
+using isolated Pebble test instances. The
+[validation report](certificate-renewal-validation.md) records the versions,
+observed expiry/readback results, independent NPMplus OpenSSL verification,
+and limitations. The tested route confirms renewal and metadata, not
+certificate deployment to an active HTTPS listener.

@@ -100,12 +100,15 @@ Concurrent renewals and coupled activation writes from this integration are
 blocked within the instance while the action is in progress; this does not
 lock out the NPM web UI, scheduler or another client.
 
-NPM 2.17.1 certificate issuance and native renewal were exercised locally
-with an isolated Pebble ACME server, including a change from a 90-day to a
-six-day certificate. Both API variants have mock HTTP/HTTPS regression
-coverage. NPM 2.17.1 renewal through Home Assistant and NPMplus certificate
-issuance and monitoring have been verified with Pebble; NPMplus renewal
-through Home Assistant is still pending.
+Manual renewal through Home Assistant has been verified with NPM 2.17.1
+(`0.1.0-dev.27`) and NPMplus
+`2026-12-19-r1-2587d0b-2.15.1` (`0.1.0-dev.29`) using isolated Pebble
+test instances. The NPMplus expiry was independently checked with OpenSSL,
+including winter/summer time conversion. See the
+[certificate renewal validation report](docs/certificate-renewal-validation.md)
+for test evidence and remaining limitations. Serving the renewed certificate
+from an active HTTPS host and production CA validation remain untested.
+NPMplus renewal remains experimental because of the revocation risk.
 
 ## Development
 
