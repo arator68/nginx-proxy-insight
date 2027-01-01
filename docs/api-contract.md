@@ -35,9 +35,9 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 
 ## Not in this phase
 
-No interactive two-factor flow or stable release. Live validation of optional NPM control is pending.
+No interactive two-factor flow. Live validation of optional NPM control remains pending.
 
-## Redirection hosts (development)
+## Redirection hosts
 
 The [NPM 2.17.1 redirection schema](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/schema/components/redirection-host-object.json) specifies `forward_domain_name`, `forward_scheme` (`auto`, `http`, `https`), `forward_http_code` (300–308), `preserve_path`, enabled, certificate and configuration status. Only these allowlisted fields, resource ID and domains are retained. The list is optional: denied/failed inventory is unknown, not empty, and never authorizes registry cleanup. Existing proxy/certificate monitoring continues. Redirection identities are scoped independently even for matching numeric IDs.
 
@@ -93,7 +93,7 @@ writes and automatic HA registry cleanup are not supported for NPMplus until
 validated with a real installation. Local maintenance continues to work.
 
 
-## Explicit certificate renewal (development)
+## Explicit certificate renewal
 
 The verified route contracts are
 [NPM 2.17.1](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/certificates.js)
