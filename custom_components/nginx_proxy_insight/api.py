@@ -1,4 +1,4 @@
-"""Asynchronous NPM client; only explicit maintenance may change activation."""
+"""Asynchronous NPM client; only explicitly authorized actions may write."""
 
 import asyncio
 import re
@@ -66,7 +66,15 @@ class PasswordLoginDisabled(AuthenticationFailed):
 
 
 class UnsupportedControl(NpmError):
-    """NPMplus writes are not enabled before real deployment testing."""
+    """The requested control is unsupported for this server/version."""
+
+
+class RenewalUnconfirmed(NpmError):
+    """A renewal may have changed the certificate; never retry the write."""
+
+
+class RenewalConflict(NpmError):
+    """The selected certificate changed or another renewal is already running."""
 
 
 def normalize_tls_fingerprint(value: str | None) -> str:
@@ -143,6 +151,7 @@ class NpmApi:
         self._timeout = aiohttp.ClientTimeout(total=timeout)
         self._token: SessionCredential | None = None
         self._lock = asyncio.Lock()
+        self._renewal_lock = asyncio.Lock()
 
     async def health(self) -> Health:
         """Fetch public API status and version."""
@@ -328,6 +337,85 @@ class NpmApi:
         data = await self._authenticated_get("/api/nginx/certificates")
         return parse_inventory(data, Certificate)
 
+    async def renew_certificate(
+        self, expected: Certificate, *, acknowledge_revocation: bool = False
+    ) -> Certificate:
+        """Validate identity and access, send one POST, and confirm its readback.
+
+        Both supported server versions allow up to 15 minutes for Certbot.
+        The long-running POST does not hold the inventory/authentication lock.
+        NPMplus may revoke the old certificate before requesting the new one.
+        """
+        cert_id = integer(expected.id, 1)
+        if not expected.renewable:
+            raise UnsupportedControl("Certificate is not renewable")
+        if self._renewal_lock.locked():
+            raise RenewalConflict("Certificate renewal already running")
+        path = f"/api/nginx/certificates/{cert_id}"
+        async with self._renewal_lock:
+            async with self._lock:
+                health = await self._read_health()
+                if (
+                    health.status != "OK"
+                    or health.setup is False
+                    or not health.supports_certificate_renewal
+                    or (health.product == NPMPLUS and not acknowledge_revocation)
+                ):
+                    raise UnsupportedControl("Certificate renewal is not authorized")
+                token = await self._ensure_token()
+                try:
+                    account = object_value(
+                        await self._request(
+                            "GET",
+                            "/api/users/me",
+                            token=token,
+                            query={"expand": "permissions"},
+                        )
+                    )
+                    roles = account.get("roles")
+                    permissions = account.get("permissions")
+                    if not (isinstance(roles, list) and "admin" in roles) and not (
+                        isinstance(permissions, dict)
+                        and permissions.get("certificates") == "manage"
+                    ):
+                        raise PermissionDenied("Certificate manage access required")
+                    current = Certificate.from_json(
+                        await self._request("GET", path, token=token)
+                    )
+                except AuthenticationFailed:
+                    self._token = None
+                    raise
+                if current != expected or not current.renewable:
+                    raise RenewalConflict("Certificate metadata changed")
+            # A timeout, malformed acknowledgement or backend error can occur
+            # after a renewal (or revocation). No write retry is safe.
+            try:
+                result = Certificate.from_json(
+                    await self._request(
+                        "POST",
+                        f"{path}/renew",
+                        token=token,
+                        request_timeout=aiohttp.ClientTimeout(total=910),
+                    )
+                )
+                if (
+                    not result.renewable
+                    or result.renewal_identity != expected.renewal_identity
+                ):
+                    raise InvalidResponse("Unexpected renewal acknowledgement")
+                observed = Certificate.from_json(await self._authenticated_get(path))
+                if observed != result:
+                    raise InvalidResponse("Certificate renewal readback differs")
+            except AuthenticationFailed:
+                async with self._lock:
+                    if self._token is token:
+                        self._token = None
+                raise RenewalUnconfirmed("Certificate renewal not confirmed") from None
+            except (NpmError, InvalidResponse):
+                raise RenewalUnconfirmed("Certificate renewal not confirmed") from None
+            # Different profiles/issuers may return an earlier or equal expiry.
+            return observed
+
     async def account_scope(self) -> AccountScope:
         """Read only the authenticated user's inventory visibility flags."""
         return AccountScope.from_json(
@@ -396,6 +484,7 @@ class NpmApi:
         token: SessionCredential | None = None,
         query: dict[str, str] | None = None,
         auth_response: bool = False,
+        request_timeout: aiohttp.ClientTimeout | None = None,
     ) -> object:
         headers = {"Accept": "application/json"}
         if token is not None:
@@ -407,7 +496,7 @@ class NpmApi:
                 headers=headers,
                 params=query,
                 json=body,
-                timeout=self._timeout,
+                timeout=request_timeout or self._timeout,
                 allow_redirects=False,
                 raise_for_status=False,
                 ssl=self._ssl,

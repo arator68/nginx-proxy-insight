@@ -14,7 +14,7 @@ Independent Home Assistant integration for monitoring of Nginx Proxy Manager (re
 - Central polling every 60 seconds, native German, English, Dutch, Italian, French, Polish and Spanish translations and allowlisted diagnostics.
 - Optional automatic removal after confirmed full visibility and two complete observations, separated by a polling interval. For now, this is limited to the NPM v2.17.1 API verified against upstream source. No deletion after a failed, partial or restricted observation.
 
-NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration is read-only except for explicitly opted-in, user-triggered coupled maintenance activation.
+NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration is read-only except for explicitly opted-in, user-triggered coupled maintenance activation and manual certificate renewal.
 
 ## Dashboard examples
 
@@ -66,6 +66,41 @@ and provider are retained without inferring domains from their labels.
 
 Automatic cleanup is disabled by default; enabling it permits HA device/entity registry removal only after the documented completeness checks succeed. The integration does not delete anything on NPM itself. Disabled HA devices and unconfirmed resources are retained. A different NPM server must be configured as a new entry to preserve identity boundaries.
 
+### Optional manual certificate renewal
+
+Under **Configure → Certificate renewal**, enable **manual certificate renewal**
+for the selected instance (off by default). Only Home Assistant administrators
+can request a renewal, and the NPM account must have certificate management
+permission or the admin role. Only visible, complete Certbot-managed
+(`letsencrypt`) certificates have a renewal button in the SSL certificates
+section. Imported certificates, mkcert and NPMplus mTLS certificates are not
+renewable through this action.
+
+The API contract is restricted to NPM 2.17.1 and NPMplus 2026-12-19-r1. NPMplus
+support for the action is **experimental**: that version may revoke the
+existing certificate before requesting the new one. A failed renewal could
+interrupt HTTPS access; the card requires an explicit warning acknowledgement.
+Do not use the test CA in production. In particular, renewing the certificate
+that secures the management API can affect access or invalidate an explicit pin.
+
+The button confirms the selected instance and current certificate, shows the
+operation state and refreshes the inventory immediately after completion.
+NPM can take up to 15 minutes. A renewed certificate's reported expiry may
+move backward or remain the same; the actual response and exact readback are
+used instead of assuming a longer lifetime. The result does not prove that
+nginx is serving the new certificate. No automatic renewal, deletion,
+download, private key access, or automatic write retry is performed. If the
+result is unconfirmed, check the NPM interface and logs before retrying.
+Concurrent renewals and coupled activation writes from this integration are
+blocked within the instance while the action is in progress; this does not
+lock out the NPM web UI, scheduler or another client.
+
+NPM 2.17.1 certificate issuance and native renewal were exercised locally
+with an isolated Pebble ACME server, including a change from a 90-day to a
+six-day certificate. Both API variants have mock HTTP/HTTPS regression
+coverage. Live Home Assistant action testing and real NPMplus testing are
+still required before a stable release.
+
 ## Development
 
 Changes go through a dedicated feature or fix branch and pull request into `develop`. The `main` branch is reserved for explicitly approved releases. Passing tests do not constitute permission to publish.
@@ -113,7 +148,7 @@ you manage; checks originate from the Home Assistant network.
 
 ### Nginx Proxy Insight dashboard card
 
-The integration registers its read-only Lovelace card resource automatically in
+The integration registers its Lovelace card resource automatically in
 storage-managed dashboards. If your resources are managed manually (YAML), add
 `/nginx_proxy_insight/nginx-proxy-insight-card.js` as a JavaScript module.
 After updating, reload the browser frontend if needed. Add **Nginx Proxy Insight**
@@ -342,7 +377,7 @@ The visible redirection inventory is read independently with NPM `redirection_ho
 
 Active redirection checks additionally maintain the same observed-time availability, outage, downtime, last outage and 24-hour latency statistics described above. The existing diagnostic sensor descriptions and card history display are reused, with independent storage per resource type and instance. Success means that both the configured HTTP status and destination match; network errors and mismatches are failed checks. Maintenance, disabled hosts, missing inventory, interrupted scans and restarts break continuity without crediting unobserved time. Changing the checked source, expected status, destination, forward scheme or path-preservation behavior starts a new series. History starts with the first real measurement after the upgrade; no previous data is synthesized. The redirect destination itself is not probed.
 
-Every visible redirection host now has its own native **Maintenance mode** switch, even with active checks disabled. By default this pauses only that host’s checks, discards pending observations and preserves its actual NPM activation state. The independent maintenance counter includes paused hosts, which are excluded from correct, failed and unverified counts. Under **Configure → Configure a redirection host**, optionally enable **Also disable redirection host in NPM during maintenance** before turning on the device switch. This requires NPM 2.17.1 and redirection-host manage permissions. The same verified, non-retrying transaction and restoration guards as for proxy hosts apply, with a separate per-resource-type policy and journal. A previously disabled host is not enabled automatically. Local pauses and confirmed restoration ownership persist across restarts. Stop coupled maintenance before removing the integration; do not make concurrent changes to the same host. The dashboard remains read-only and shows maintenance ahead of disabled/failed status.
+Every visible redirection host now has its own native **Maintenance mode** switch, even with active checks disabled. By default this pauses only that host’s checks, discards pending observations and preserves its actual NPM activation state. The independent maintenance counter includes paused hosts, which are excluded from correct, failed and unverified counts. Under **Configure → Configure a redirection host**, optionally enable **Also disable redirection host in NPM during maintenance** before turning on the device switch. This requires NPM 2.17.1 and redirection-host manage permissions. The same verified, non-retrying transaction and restoration guards as for proxy hosts apply, with a separate per-resource-type policy and journal. A previously disabled host is not enabled automatically. Local pauses and confirmed restoration ownership persist across restarts. Stop coupled maintenance before removing the integration; do not make concurrent changes to the same host. Host activation is controlled only via the native device switches; the dashboard shows maintenance ahead of disabled/failed status.
 
 Enable `show_redirection_summary: true` for the counters and `show_redirection_hosts: true` for the collapsible host list. They can be enabled independently, including on separate card instances (like the proxy host list). Existing dev.13 configurations using `show_redirections: true` continue to show both sections unless the individual options are explicitly set. The individual sections retain their own counts. Redirection observations also contribute to the central health overview.
 

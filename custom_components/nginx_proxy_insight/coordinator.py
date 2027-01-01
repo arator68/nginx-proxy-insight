@@ -16,6 +16,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AuthenticationFailed, NpmApi, NpmError, PasswordLoginDisabled
+from .certificate_renewal import CertificateRenewal
 from .const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
@@ -135,6 +136,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
+        self.certificate_renewal = CertificateRenewal(self, entry)
         self.maintenance = MaintenanceController(self, entry)
         self.redirection_maintenance = MaintenanceController(
             self, entry, redirection=True
@@ -178,7 +180,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
     @property
     def maintenance_busy(self) -> bool:
         return (
-            self.maintenance.busy
+            self.certificate_renewal.busy
+            or self.maintenance.busy
             or self.redirection_maintenance.busy
             or self.stream_maintenance.busy
             or self.dead_host_maintenance.busy

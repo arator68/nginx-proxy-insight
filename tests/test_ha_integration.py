@@ -17,8 +17,13 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
+from homeassistant.core import Context
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -28,12 +33,14 @@ from custom_components.nginx_proxy_insight.api import (
     AuthenticationFailed,
     ConnectionFailed,
     PermissionDenied,
+    RenewalUnconfirmed,
     TwoFactorRequired,
 )
 from custom_components.nginx_proxy_insight.const import (
     CONF_ACTIVE_PROBES,
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
+    CONF_CERTIFICATE_RENEWAL,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_CA_PEM,
@@ -2780,3 +2787,136 @@ async def test_custom_certificate_detected_after_import(hass, entry, api):
         }
     ]
     api.set_proxy_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_manual_certificate_renewal_options_admin_and_readback(
+    hass, entry, api, hass_admin_user, hass_read_only_user
+):
+    """No mutation without opt-in, admin context and current confirmation."""
+    await setup_entry(hass, entry)
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    cert = certificate()
+    assert (
+        "renewal"
+        not in hass.states.get(overview_id).attributes["overview"]["certificates"][0]
+    )
+    payload = {
+        "entry_id": entry.entry_id,
+        "certificate_id": cert.id,
+        "confirmation_token": cert.renewal_token,
+        "confirm": True,
+    }
+
+    async def call(data=None, user=hass_admin_user):
+        await hass.services.async_call(
+            DOMAIN,
+            "renew_certificate",
+            data or payload,
+            blocking=True,
+            context=Context(user_id=user.id if user else None),
+        )
+
+    with pytest.raises(ServiceValidationError):
+        await call()
+    api.renew_certificate.assert_not_awaited()
+
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "certificate_renewal"}
+    )
+    assert form["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={CONF_CERTIFICATE_RENEWAL: True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_CERTIFICATE_RENEWAL] is True
+
+    with pytest.raises(Unauthorized):
+        await call(user=hass_read_only_user)
+    with pytest.raises(ServiceValidationError):
+        await call(user=None)
+    with pytest.raises(ServiceValidationError):
+        await call({**payload, "confirmation_token": "0" * 64})
+    api.renew_certificate.assert_not_awaited()
+
+    renewed = replace(cert, expires_on=datetime(2029, 1, 1, tzinfo=UTC))
+
+    async def renew(expected, *, acknowledge_revocation):
+        assert expected == cert
+        assert acknowledge_revocation is False
+        api.certificates.return_value = (renewed,)
+        return renewed
+
+    api.renew_certificate.side_effect = renew
+    await call()
+    assert api.renew_certificate.await_count == 1
+    observed = hass.states.get(overview_id).attributes["overview"]["certificates"][0]
+    assert observed["expires_on"] == renewed.expires_on.isoformat()
+    assert observed["renewal"]["status"] == "renewed"
+    assert observed["renewal"]["confirmation_token"] == renewed.renewal_token
+    assert observed["renewal"]["busy"] is False
+    # The old card confirmation cannot repeat a write.
+    with pytest.raises(ServiceValidationError):
+        await call()
+    assert api.renew_certificate.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_certificate_renewal_busy_plus_warning_and_unconfirmed(
+    hass, entry, api, hass_admin_user
+):
+    """Same-instance concurrency, plus acknowledgement and no ambiguous retry."""
+    hass.config_entries.async_update_entry(
+        entry,
+        data={**entry.data, CONF_SERVER_PRODUCT: NPMPLUS},
+        options={CONF_CERTIFICATE_RENEWAL: True},
+    )
+    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    await setup_entry(hass, entry)
+    cert = certificate()
+    payload = {
+        "entry_id": entry.entry_id,
+        "certificate_id": cert.id,
+        "confirmation_token": cert.renewal_token,
+        "confirm": True,
+    }
+
+    async def call(data):
+        await hass.services.async_call(
+            DOMAIN,
+            "renew_certificate",
+            data,
+            blocking=True,
+            context=Context(user_id=hass_admin_user.id),
+        )
+
+    with pytest.raises(ServiceValidationError):
+        await call(payload)
+    api.renew_certificate.assert_not_awaited()
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def unconfirmed(expected, *, acknowledge_revocation):
+        assert expected == cert and acknowledge_revocation
+        started.set()
+        await release.wait()
+        raise RenewalUnconfirmed("Unconfirmed mock")
+
+    api.renew_certificate.side_effect = unconfirmed
+    confirmed = {**payload, "acknowledge_revocation": True}
+    task = asyncio.create_task(call(confirmed))
+    try:
+        await asyncio.wait_for(started.wait(), timeout=5)
+        assert entry.runtime_data.certificate_renewal.view(cert)["busy"] is True
+        with pytest.raises(ServiceValidationError):
+            await call(confirmed)
+    finally:
+        release.set()
+        with pytest.raises(ServiceValidationError):
+            await task
+    action = entry.runtime_data.certificate_renewal.view(cert)
+    assert action["status"] == "unconfirmed"
+    assert action["busy"] is False
+    assert api.renew_certificate.await_count == 1

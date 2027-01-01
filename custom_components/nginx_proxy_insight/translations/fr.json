@@ -372,7 +372,8 @@
           "select_redirection_host": "Configurer un hôte de redirection",
           "select_stream": "Configurer un stream",
           "select_dead_host": "Configurer un hôte 404",
-          "tls_settings": "Confiance HTTPS"
+          "tls_settings": "Confiance HTTPS",
+          "certificate_renewal": "Renouvellement des certificats"
         }
       },
       "global_settings": {
@@ -473,6 +474,13 @@
         "data": {
           "probe_ca_pem": "Certificats publics de CA (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Renouvellement des certificats",
+        "description": "Autoriser le renouvellement manuel des certificats gérés par Certbot pour cette instance. Désactivé par défaut. La prise en charge de NPMplus est expérimentale et peut révoquer le certificat précédent avant son remplacement.",
+        "data": {
+          "certificate_renewal": "Activer le renouvellement manuel des certificats"
+        }
       }
     },
     "abort": {
@@ -490,7 +498,8 @@
       "stream_unavailable": "Le stream sélectionné n’est plus disponible.",
       "invalid_stream_probe_host": "Saisissez un nom d’hôte ou une adresse IP valide.",
       "dead_host_unavailable": "L’hôte 404 sélectionné n’est plus disponible.",
-      "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur."
+      "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur.",
+      "renewal_unavailable": "La surveillance des certificats et une version de serveur prise en charge sont requises."
     }
   },
   "exceptions": {
@@ -511,6 +520,50 @@
     },
     "maintenance_self_proxy": {
       "message": "Cet hôte fournit l’adresse API de l’intégration et ne peut pas être désactivé avec cet interrupteur."
+    },
+    "renewal_disabled": {
+      "message": "Le renouvellement manuel est désactivé ou non pris en charge pour cette instance."
+    },
+    "renewal_busy": {
+      "message": "Un renouvellement de certificat est déjà en cours."
+    },
+    "renewal_changed": {
+      "message": "Le certificat a changé ou n'est plus disponible. Vérifiez ses détails actuels."
+    },
+    "renewal_confirmation": {
+      "message": "Une confirmation explicite par un administrateur est requise, y compris l'avertissement de révocation pour NPMplus."
+    },
+    "renewal_permission": {
+      "message": "L'autorisation de gestion des certificats est requise."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM n'a pas confirmé le renouvellement. Vérifiez NPM avant de réessayer manuellement."
+    },
+    "renewal_preflight": {
+      "message": "Le renouvellement n'a pas pu démarrer. Vérifiez le certificat et l'accès à l'API NPM."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Renouveler le certificat",
+      "description": "Demander un renouvellement manuel confirmé d'un certificat Certbot.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de l'instance"
+        },
+        "certificate_id": {
+          "name": "ID du certificat"
+        },
+        "confirmation_token": {
+          "name": "Jeton de confirmation"
+        },
+        "confirm": {
+          "name": "Confirmer le renouvellement"
+        },
+        "acknowledge_revocation": {
+          "name": "Accepter le risque de révocation avec NPMplus"
+        }
+      }
     }
   }
 }

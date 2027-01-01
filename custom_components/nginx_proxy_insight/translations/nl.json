@@ -372,7 +372,8 @@
           "select_redirection_host": "Een omleidingshost configureren",
           "select_stream": "Een stream configureren",
           "select_dead_host": "Configureer een 404-host",
-          "tls_settings": "HTTPS-vertrouwensinstellingen"
+          "tls_settings": "HTTPS-vertrouwensinstellingen",
+          "certificate_renewal": "Certificaatvernieuwing"
         }
       },
       "global_settings": {
@@ -473,6 +474,13 @@
         "data": {
           "probe_ca_pem": "Openbare CA-certificaten (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Certificaatvernieuwing",
+        "description": "Sta handmatige vernieuwing van Certbot-certificaten voor deze instantie toe. Standaard uit. NPMplus is experimenteel en kan het vorige certificaat intrekken voordat een vervanger is uitgegeven.",
+        "data": {
+          "certificate_renewal": "Handmatige certificaatvernieuwing inschakelen"
+        }
       }
     },
     "abort": {
@@ -490,7 +498,8 @@
       "stream_unavailable": "De geselecteerde stream is niet meer beschikbaar.",
       "invalid_stream_probe_host": "Voer een geldige hostnaam of IP-adres in.",
       "dead_host_unavailable": "De geselecteerde 404-host is niet meer beschikbaar.",
-      "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten."
+      "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten.",
+      "renewal_unavailable": "Certificaatbewaking en een ondersteunde serverversie zijn vereist."
     }
   },
   "exceptions": {
@@ -511,6 +520,50 @@
     },
     "maintenance_self_proxy": {
       "message": "Deze host levert het API-adres van de integratie en kan niet met deze schakelaar worden uitgeschakeld."
+    },
+    "renewal_disabled": {
+      "message": "Handmatige certificaatvernieuwing is uitgeschakeld of wordt niet ondersteund voor deze instantie."
+    },
+    "renewal_busy": {
+      "message": "Een certificaatvernieuwing is al bezig."
+    },
+    "renewal_changed": {
+      "message": "Het certificaat is gewijzigd of niet meer beschikbaar. Controleer de huidige gegevens."
+    },
+    "renewal_confirmation": {
+      "message": "Een beheerder moet dit uitdrukkelijk bevestigen, bij NPMplus ook de waarschuwing voor intrekking."
+    },
+    "renewal_permission": {
+      "message": "Rechten voor certificaatbeheer zijn vereist."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM heeft de vernieuwing niet bevestigd. Controleer NPM voordat u het handmatig opnieuw probeert."
+    },
+    "renewal_preflight": {
+      "message": "Vernieuwing kon niet starten. Controleer het certificaat en de NPM-API-toegang."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Certificaat vernieuwen",
+      "description": "Vraag één bevestigde handmatige vernieuwing van een Certbot-certificaat aan.",
+      "fields": {
+        "entry_id": {
+          "name": "Instantie-ID"
+        },
+        "certificate_id": {
+          "name": "Certificaat-ID"
+        },
+        "confirmation_token": {
+          "name": "Bevestigingstoken"
+        },
+        "confirm": {
+          "name": "Vernieuwing bevestigen"
+        },
+        "acknowledge_revocation": {
+          "name": "Intrekkingsrisico bij NPMplus erkennen"
+        }
+      }
     }
   }
 }

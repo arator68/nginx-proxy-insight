@@ -122,6 +122,14 @@ class Health:
         """Only deployment-tested upstream versions may change activation."""
         return self.product == NPM and self.version == "2.17.1"
 
+    @property
+    def supports_certificate_renewal(self) -> bool:
+        """Only enable renewal for the upstream contracts checked by this project."""
+        return (self.product, self.version) in (
+            (NPM, "2.17.1"),
+            (NPMPLUS, "2026-12-19-r1"),
+        )
+
     @classmethod
     def from_json(cls, value: object) -> "Health":
         data = object_value(value)
@@ -560,6 +568,27 @@ class Certificate:
     domain_names: tuple[str, ...] | None
     provider: str | None
     expires_on: datetime | None
+
+    @property
+    def renewable(self) -> bool:
+        """Require complete, Certbot-managed certificate metadata."""
+        return (
+            self.provider == "letsencrypt"
+            and bool(self.domain_names)
+            and self.expires_on is not None
+        )
+
+    @property
+    def renewal_identity(self) -> tuple:
+        """Stable public identity, excluding the observed expiry."""
+        return self.id, self.nice_name, self.domain_names, self.provider
+
+    @property
+    def renewal_token(self) -> str:
+        """Bind explicit confirmation to the exact observed certificate metadata."""
+        return sha256(
+            repr((self.renewal_identity, self.expires_on)).encode()
+        ).hexdigest()
 
     @classmethod
     def from_json(cls, value: object) -> "Certificate":

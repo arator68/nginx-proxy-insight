@@ -91,3 +91,37 @@ Inventory endpoints are shared. NPMplus proxy schemes, redirection scheme
 ports are normalized without inventing connectivity. Coupled activation
 writes and automatic HA registry cleanup are not supported for NPMplus until
 validated with a real installation. Local maintenance continues to work.
+
+
+## Explicit certificate renewal (development)
+
+The verified route contracts are
+[NPM 2.17.1](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/certificates.js)
+and
+[NPMplus 2026-12-19-r1](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/routes/nginx/certificates.js).
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /api/ | Fresh server product and supported version |
+| GET /api/users/me?expand=permissions | Positive evidence of certificate manage access or admin role |
+| GET /api/nginx/certificates/{id} | Exact visible certificate identity and observed expiry before/after action |
+| POST /api/nginx/certificates/{id}/renew | Explicit administrator-confirmed renewal, one attempt |
+
+The native route uses a 15-minute timeout and returns a certificate object
+(not a boolean). The client permits 910 seconds for the POST while independent
+inventory reads continue. Only an allowlisted Certbot certificate
+(`provider == "letsencrypt"`) with complete domain and expiry metadata can
+be renewed. The service is disabled unless explicitly enabled for the entry
+and requires an authenticated HA admin, a fresh confirmation token derived
+from the displayed certificate metadata and a confirmation flag. The
+server's exact GET must match the selected observation before the POST.
+The returned identity and expiry must match a new resource readback;
+expiry need not increase. A refresh obtains the authoritative inventory.
+No raw response, certificate key or arbitrary API error body is exported.
+Ambiguous failures are not retried. NPMplus uses only the existing
+origin-bound HTTPS session cookie, with an additional explicit revocation
+acknowledgement; see its
+[renew implementation](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js).
+That implementation can revoke the previous certificate before forcing
+a new issuance, so NPMplus renewal must be considered experimental.
+These permissions are independent of activation controls and registry cleanup.

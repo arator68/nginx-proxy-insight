@@ -1,5 +1,5 @@
 export default {
-  "description": "Przegląd hostów proxy i certyfikatów tylko do odczytu",
+  "description": "Przegląd hostów proxy i certyfikatów SSL",
   "instance": "Instancja NPM",
   "automatic": "Wybór automatyczny",
   "no_instance": "Nie znaleziono czujnika przeglądu pulpitu.",
@@ -233,5 +233,13 @@ export default {
   "tls_not_yet_valid": "Certyfikat nie jest jeszcze ważny.",
   "tls_hostname_mismatch": "Certyfikat nie pasuje do nazwy hosta.",
   "tls_certificate_invalid": "Weryfikacja certyfikatu nie powiodła się.",
-  "tls_handshake_failed": "Uzgadnianie TLS nie powiodło się."
+  "tls_handshake_failed": "Uzgadnianie TLS nie powiodło się.",
+  "renew_certificate": "Odnów certyfikat",
+  "renewal_confirm": "Odnowić ten certyfikat teraz?",
+  "renewal_plus_warning": "Eksperymentalne NPMplus: istniejący certyfikat może zostać unieważniony przed wydaniem nowego. Błąd może przerwać dostęp HTTPS.",
+  "renewal_running": "Odnawianie w toku…",
+  "renewal_renewed": "Odnowienie potwierdzone przez NPM",
+  "renewal_unconfirmed": "Odnowienie niepotwierdzone. Sprawdź NPM przed ponowną próbą.",
+  "renewal_failed": "Odnowienie nie rozpoczęło się. Sprawdź certyfikat i dostęp do API.",
+  "renewal_denied": "Wymagane są uprawnienia do zarządzania certyfikatami."
 };

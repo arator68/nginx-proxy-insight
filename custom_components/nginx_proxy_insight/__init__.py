@@ -5,6 +5,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
 from .card_resources import async_remove_card_resource, async_setup_card
+from .certificate_renewal import async_setup_renewal
 from .cleanup import track_cleanup
 from .const import (
     CONF_ACTIVE_PROBES,
@@ -43,6 +44,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register frontend assets independently of the NPM connection."""
+    async_setup_renewal(hass)
     await async_setup_card(hass)
     return True
 
@@ -101,6 +103,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Unload platforms; Home Assistant owns the shared HTTP session."""
+    renewal = entry.runtime_data.certificate_renewal
+    if renewal.busy:
+        return False
+    renewal.closing = True
     maintenance = entry.runtime_data.maintenance
     redirection_maintenance = entry.runtime_data.redirection_maintenance
     maintenance.closing = True
@@ -111,6 +117,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
         pass
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if not unloaded:
+        renewal.closing = False
         maintenance.closing = False
         redirection_maintenance.closing = False
         entry.runtime_data.stream_maintenance.closing = False

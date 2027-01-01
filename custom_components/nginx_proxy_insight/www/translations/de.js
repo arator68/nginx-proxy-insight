@@ -1,5 +1,5 @@
 export default {
-  "description": "Schreibgeschützte Übersicht der Proxy-Hosts und Zertifikate",
+  "description": "Übersicht über Proxy-Hosts und SSL-Zertifikate",
   "instance": "NPM-Instanz",
   "automatic": "Automatische Auswahl",
   "no_instance": "Kein Dashboard-Übersichtssensor gefunden.",
@@ -233,5 +233,13 @@ export default {
   "tls_not_yet_valid": "Zertifikat ist noch nicht gültig.",
   "tls_hostname_mismatch": "Zertifikat passt nicht zum Hostnamen.",
   "tls_certificate_invalid": "Zertifikatsprüfung fehlgeschlagen.",
-  "tls_handshake_failed": "TLS-Handshake fehlgeschlagen."
+  "tls_handshake_failed": "TLS-Handshake fehlgeschlagen.",
+  "renew_certificate": "Zertifikat erneuern",
+  "renewal_confirm": "Dieses Zertifikat jetzt erneuern?",
+  "renewal_plus_warning": "Experimentell bei NPMplus: Das bisherige Zertifikat kann vor der Neuausstellung widerrufen werden. Bei einem Fehler kann der HTTPS-Zugriff unterbrochen werden.",
+  "renewal_running": "Erneuerung läuft …",
+  "renewal_renewed": "Erneuerung von NPM bestätigt",
+  "renewal_unconfirmed": "Erneuerung nicht bestätigt. Bitte NPM vor einem erneuten Versuch prüfen.",
+  "renewal_failed": "Erneuerung nicht gestartet. Aktuelles Zertifikat und API-Zugriff prüfen.",
+  "renewal_denied": "Berechtigung zur Zertifikatsverwaltung erforderlich."
 };

@@ -1,4 +1,4 @@
-/* Read-only NPM overview. All monitoring data, counts and flags come from HA. */
+/* NPM overview. All observations and renewal action state come from HA. */
 import { language, locale, localize } from "./localize.js";
 
 const TAG = "nginx-proxy-insight-card";
@@ -141,6 +141,13 @@ const STYLES = `
   .health-incident { border-top: 1px solid var(--npi-border); padding-top: 8px; margin-top: 8px; overflow-wrap: anywhere; }
   .health-incident .sub { margin-top: 3px; }
   .health-recent > summary { cursor: pointer; color: var(--npi-muted); font-size: var(--npi-small-size); margin-top: 10px; }
+  .certificate-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .certificate-renew { font: inherit; color: var(--npi-accent); padding: 6px 10px;
+    background: transparent; border: 1px solid var(--npi-border); border-radius: 6px; cursor: pointer; }
+  .certificate-renew:hover:not(:disabled) { background: var(--npi-hover); }
+  .certificate-renew:focus-visible { outline: 2px solid var(--npi-accent); }
+  .certificate-renew:disabled { opacity: .55; cursor: default; }
+  .renewal-status { font-size: var(--npi-small-size); overflow-wrap: anywhere; }
   .failure { margin-top: 10px; color: var(--npi-error); font-size: var(--npi-small-size); }
   @container (max-width: 410px) {
     .heading { flex-wrap: wrap; }
@@ -162,6 +169,12 @@ class NginxProxyInsightCard extends HTMLElement {
     this._openHosts = new Map();
     this._openHealth = new Map();
     this._renderedEntity = null;
+    this._renewalPending = new Map();
+    this._renewalError = null;
+    this._content.addEventListener("click", (event) => {
+      const button = event.target?.closest?.("[data-renew-certificate]");
+      if (button && !button.disabled) this._renewCertificate(Number(button.dataset.renewCertificate));
+    });
   }
   static getConfigElement() { return document.createElement(EDITOR); }
   static getStubConfig() { return Object.fromEntries(SECTIONS.map((key) => [key, isShown({}, key)])); }
@@ -479,12 +492,62 @@ class NginxProxyInsightCard extends HTMLElement {
     return `<section class="section" data-section="dead-hosts"><h3>${this._t("dead_hosts")}</h3>
       ${!showSummary ? `<div class="hint">${this._t(view?.probes_enabled ? "dead_host_probe_note" : "checks_disabled")}</div>` : ""}${rows || `<div class="empty">${this._t(hint)}</div>`}</section>`;
   }
-  _certificate(cert) {
+  _certificate(cert, instance) {
     const names = Array.isArray(cert.domain_names) ? cert.domain_names.map(escapeHtml).join(", ") : "";
+    const action = cert.renewal;
+    const showRenew = this._hass?.user?.is_admin === true && typeof instance === "string" &&
+      typeof action?.confirmation_token === "string" && Number.isSafeInteger(cert.id) && cert.id > 0;
+    const pending = this._renewalPending.has(instance);
+    const failed = this._renewalError?.instance === instance && this._renewalError?.token === action?.confirmation_token;
+    const status = this._renewalPending.get(instance) === cert.id ? "running" : action?.status;
+    const labels = {running:"renewal_running", renewed:"renewal_renewed", unconfirmed:"renewal_unconfirmed", failed:"renewal_failed", denied:"renewal_denied"};
+    const localFailure = failed && !["running", "failed", "denied", "unconfirmed"].includes(status);
+    const statusText = localFailure ? this._t("renewal_unconfirmed") : labels[status] ? this._t(labels[status]) : "";
+    const tone = status === "renewed" && !localFailure ? "good" : status === "running" ? "idle" : "warning";
+    const controls = showRenew ? `<div class="certificate-actions">
+      <button type="button" class="certificate-renew" data-renew-certificate="${cert.id}"${action.busy || pending ? " disabled" : ""}>${this._t("renew_certificate")}</button>
+      ${statusText ? `<span class="renewal-status ${tone}" role="status">${statusText}</span>` : ""}
+      </div>${action.experimental ? `<div class="hint warning">${this._t("renewal_plus_warning")}</div>` : ""}` : "";
     return `<article class="panel"><div class="domain">${this._text(cert.name || cert.domain_names?.[0])}</div>
       ${names ? `<div class="sub">${names}</div>` : ""}
       <div class="details">${this._detail("provider", this._text(cert.provider))}
-        ${this._detail("expires_on", this._date(cert.expires_on))}</div></article>`;
+        ${this._detail("expires_on", this._date(cert.expires_on))}</div>${controls}</article>`;
+  }
+  async _renewCertificate(id) {
+    const entity = this._hass?.states?.[this._renderedEntity];
+    const attributes = entity?.attributes;
+    const instance = attributes?.nginx_proxy_insight_instance;
+    const cert = attributes?.overview?.certificates?.find(item => item.id === id);
+    const action = cert?.renewal;
+    if (this._hass?.user?.is_admin !== true || entity?.state !== "ready" ||
+        attributes?.nginx_proxy_insight_dashboard !== true || !instance ||
+        typeof action?.confirmation_token !== "string" || action.busy ||
+        this._renewalPending.has(instance)) return;
+    const name = cert.name || cert.domain_names?.[0] || String(id);
+    const message = localize(this._hass, "renewal_confirm") + "\n\n" +
+      String(attributes.instance_name || instance) + "\n" + name +
+      (action.experimental ? "\n\n" + localize(this._hass, "renewal_plus_warning") : "");
+    if (!window.confirm(message)) return;
+    this._renewalPending.set(instance, id);
+    this._renewalError = null;
+    this._previousEntity = null;
+    this._signature = null;
+    this._render();
+    try {
+      await this._hass.callService("nginx_proxy_insight", "renew_certificate", {
+        entry_id: instance, certificate_id: id,
+        confirmation_token: action.confirmation_token, confirm: true,
+        acknowledge_revocation: action.experimental === true,
+      });
+    } catch {
+      // The server might already have accepted the request. Do not retry.
+      this._renewalError = {instance, token: action.confirmation_token};
+    } finally {
+      this._renewalPending.delete(instance);
+      this._previousEntity = null;
+      this._signature = null;
+      this._render();
+    }
   }
   _incident(item) {
     const name = item.kind === "api" ? this._t("api_status") : (item.name ? this._text(item.name) : "#" + this._text(item.host_id));
@@ -532,7 +595,7 @@ class NginxProxyInsightCard extends HTMLElement {
     ) : null;
     const health = healthEntity?.attributes?.health;
     const metadata = JSON.stringify([this._config, language(this._hass), locale(this._hass),
-      this._hass.config?.time_zone, all.map((item) => item.entity_id)]);
+      this._hass.config?.time_zone, this._hass.user?.is_admin === true, all.map((item) => item.entity_id)]);
     if (entity === this._previousEntity && healthEntity === this._previousHealth && metadata === this._previousMetadata) return;
     this._previousHealth = healthEntity;
     this._previousEntity = entity;
@@ -601,7 +664,7 @@ class NginxProxyInsightCard extends HTMLElement {
       this._tile("certificate_count", counts.certificate_count),
     ].join("") : "";
     const hosts = showHosts && Array.isArray(view.hosts) ? view.hosts.map((host) => this._host(host, openHosts, view.probes_enabled)).join("") : "";
-    const certificates = showCertificates && Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert)).join("") : "";
+    const certificates = showCertificates && Array.isArray(view.certificates) ? view.certificates.map((cert) => this._certificate(cert, instance)).join("") : "";
     const certHint = !view.certificates_enabled ? "cert_monitoring_disabled" : view.certificates === null ? "cert_unavailable" : "no_certificates";
     this._content.innerHTML = header(api) + `
       ${showSummary ? `<section class="section" data-section="summary"><h3>${this._t("proxy_summary")}</h3>

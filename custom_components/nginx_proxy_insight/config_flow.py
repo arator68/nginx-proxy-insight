@@ -22,6 +22,7 @@ from .const import (
     CONF_ACTIVE_PROBES,
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
+    CONF_CERTIFICATE_RENEWAL,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_CA_PEM,
@@ -256,11 +257,44 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             menu_options=[
                 "global_settings",
                 "tls_settings",
+                "certificate_renewal",
                 "select_host",
                 "select_redirection_host",
                 "select_stream",
                 "select_dead_host",
             ],
+        )
+
+    async def async_step_certificate_renewal(self, user_input=None):
+        """Opt in to manual certificate writes, separately from monitoring."""
+        options = dict(self.config_entry.options)
+        errors = {}
+        if user_input is not None:
+            coordinator = getattr(self.config_entry, "runtime_data", None)
+            if coordinator is not None and coordinator.maintenance_busy:
+                return self.async_abort(reason="maintenance_busy")
+            enabled = user_input[CONF_CERTIFICATE_RENEWAL]
+            if enabled and (
+                coordinator is None
+                or not coordinator.last_update_success
+                or not coordinator.monitor_certificates
+                or not coordinator.data.health.supports_certificate_renewal
+            ):
+                errors[CONF_CERTIFICATE_RENEWAL] = "renewal_unavailable"
+            else:
+                options[CONF_CERTIFICATE_RENEWAL] = enabled
+                return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="certificate_renewal",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_CERTIFICATE_RENEWAL,
+                        default=options.get(CONF_CERTIFICATE_RENEWAL, False),
+                    ): selector.BooleanSelector(),
+                }
+            ),
         )
 
     async def async_step_tls_settings(self, user_input=None):

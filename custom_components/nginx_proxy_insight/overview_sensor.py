@@ -130,6 +130,10 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             if self.coordinator.monitor_certificates
             else None
         )
+        for row in attrs["overview"]["certificates"] or []:
+            action = self.coordinator.certificate_renewal.view(certificates[row["id"]])
+            if action is not None:
+                row["renewal"] = action
         for group in ("redirections", "streams", "dead_hosts"):
             for row in attrs["overview"][group]["hosts"] or []:
                 row["certificate_name"] = certificate_name(

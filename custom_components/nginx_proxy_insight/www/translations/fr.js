@@ -1,5 +1,5 @@
 export default {
-  "description": "Vue en lecture seule des hôtes proxy et des certificats",
+  "description": "Vue d'ensemble des hôtes proxy et certificats SSL",
   "instance": "Instance NPM",
   "automatic": "Sélection automatique",
   "no_instance": "Aucun capteur de vue d’ensemble du tableau de bord trouvé.",
@@ -233,5 +233,13 @@ export default {
   "tls_not_yet_valid": "Le certificat n’est pas encore valide.",
   "tls_hostname_mismatch": "Le certificat ne correspond pas au nom d’hôte.",
   "tls_certificate_invalid": "Échec de la vérification du certificat.",
-  "tls_handshake_failed": "Échec de la négociation TLS."
+  "tls_handshake_failed": "Échec de la négociation TLS.",
+  "renew_certificate": "Renouveler le certificat",
+  "renewal_confirm": "Renouveler ce certificat maintenant ?",
+  "renewal_plus_warning": "NPMplus expérimental : le certificat existant peut être révoqué avant l'émission de son remplaçant. Un échec peut interrompre l'accès HTTPS.",
+  "renewal_running": "Renouvellement en cours…",
+  "renewal_renewed": "Renouvellement confirmé par NPM",
+  "renewal_unconfirmed": "Renouvellement non confirmé. Vérifiez NPM avant de réessayer.",
+  "renewal_failed": "Renouvellement non démarré. Vérifiez le certificat et l'accès API.",
+  "renewal_denied": "L'autorisation de gestion des certificats est requise."
 };

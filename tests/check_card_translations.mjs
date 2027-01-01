@@ -49,6 +49,7 @@ class Content {
       (match) => ({ dataset: { hostId: match[1] }, open: Boolean(match[2]) }));
   }
   get innerHTML() { return this._html; }
+  addEventListener(event, callback) { this[event] = callback; }
   querySelectorAll(selector) {
     assert.equal(selector, "details[data-host-id]");
     return this.rows;
@@ -714,3 +715,60 @@ for (const lang of expected) {
   assert.ok(incident.includes(dictionaries[lang].tls_untrusted_ca));
 }
 console.log("HTTPS protocol, trusted CA errors and escaped certificate names passed.");
+
+// Renewal is opt-in backend evidence, scoped to a confirmed admin action.
+const certExample = structuredClone(example);
+certExample.attributes.nginx_proxy_insight_instance = "instance-cert";
+const certToken = "a".repeat(64);
+certExample.attributes.overview.certificates = [
+  {id: 5, name: "Test <certificate>", provider: "letsencrypt", expires_on: "2030-01-01T00:00:00Z",
+    renewal: {confirmation_token: certToken, busy: false, experimental: true, status: null}},
+  {id: 6, name: "Imported", provider: "other", expires_on: "2030-01-01T00:00:00Z"}
+];
+card.setConfig(sectionConfig("show_certificates"));
+const certStates = {[certExample.entity_id]:certExample};
+let serviceCalls = [];
+let confirmation = false;
+let confirmText = "";
+window.confirm = (message) => { confirmText = message; return confirmation; };
+let finishRenewal;
+const service = (...args) => {
+  serviceCalls.push(args);
+  return new Promise(resolve => { finishRenewal = resolve; });
+};
+card.hass = {...hass("de-DE", certStates), user:{is_admin:false}, callService:service};
+assert.ok(!content.innerHTML.includes("data-renew-certificate"));
+await card._renewCertificate(5);
+assert.equal(serviceCalls.length, 0);
+card.hass = {...hass("de-DE", certStates), user:{is_admin:true}, callService:service};
+assert.ok(content.innerHTML.includes('data-renew-certificate="5"'));
+assert.ok(!content.innerHTML.includes('data-renew-certificate="6"'));
+assert.ok(content.innerHTML.includes("&lt;certificate&gt;"));
+await card._renewCertificate(5);
+assert.equal(serviceCalls.length, 0);
+assert.ok(confirmText.includes(dictionaries.de.renewal_plus_warning));
+confirmation = true;
+const renewal = card._renewCertificate(5);
+assert.equal(serviceCalls.length, 1);
+assert.deepEqual(serviceCalls[0], ["nginx_proxy_insight", "renew_certificate", {
+  entry_id:"instance-cert", certificate_id:5, confirmation_token:certToken,
+  confirm:true, acknowledge_revocation:true,
+}]);
+assert.ok(content.innerHTML.includes('data-renew-certificate="5" disabled'));
+await card._renewCertificate(5);
+assert.equal(serviceCalls.length, 1);
+finishRenewal();
+await renewal;
+const busyCert = structuredClone(certExample);
+busyCert.attributes.overview.certificates[0].renewal.busy = true;
+busyCert.attributes.overview.certificates[0].renewal.status = "running";
+card.hass = {...hass("de-DE", {[example.entity_id]:busyCert}), user:{is_admin:true}, callService:service};
+assert.ok(content.innerHTML.includes(dictionaries.de.renewal_running));
+await card._renewCertificate(5);
+assert.equal(serviceCalls.length, 1);
+const renewedCert = structuredClone(busyCert);
+renewedCert.attributes.overview.certificates[0].renewal.busy = false;
+renewedCert.attributes.overview.certificates[0].renewal.status = "renewed";
+card.hass = {...hass("de-DE", {[example.entity_id]:renewedCert}), user:{is_admin:true}, callService:service};
+assert.ok(content.innerHTML.includes(dictionaries.de.renewal_renewed));
+console.log("Certificate renewal: backend opt-in, admin-only control, cancellation, revocation warning, duplicate prevention and status passed.");
