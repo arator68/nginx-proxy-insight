@@ -2587,7 +2587,9 @@ async def test_device_switch_exclusively_owns_maintenance_state(
 
 @pytest.mark.asyncio
 async def test_npmplus_config_and_local_maintenance(hass, api):
-    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    api.health.return_value = Health(
+        "OK", True, "2026-12-19-r1-2587d0b-2.15.1", NPMPLUS, True
+    )
     api.redirection_hosts.return_value = (redirection(),)
     api.streams.return_value = (stream(),)
     api.dead_hosts.return_value = (dead_host(),)
@@ -2643,7 +2645,9 @@ async def test_npmplus_config_and_local_maintenance(hass, api):
 
 @pytest.mark.asyncio
 async def test_npmplus_rejects_automatic_cleanup(hass, api):
-    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    api.health.return_value = Health(
+        "OK", True, "2026-12-19-r1-2587d0b-2.15.1", NPMPLUS, True
+    )
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "user"}, data={**DATA, CONF_AUTO_CLEANUP: True}
     )
@@ -2864,6 +2868,42 @@ async def test_manual_certificate_renewal_options_admin_and_readback(
 
 
 @pytest.mark.asyncio
+async def test_npmplus_renewal_options_require_verified_build(hass, entry, api):
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_SERVER_PRODUCT: NPMPLUS}
+    )
+    api.health.return_value = Health(
+        "OK", True, "2026-12-19-r1-0000000-2.15.1", NPMPLUS, True
+    )
+    await setup_entry(hass, entry)
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "certificate_renewal"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={CONF_CERTIFICATE_RENEWAL: True}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_CERTIFICATE_RENEWAL: "renewal_unavailable"}
+    assert not entry.options.get(CONF_CERTIFICATE_RENEWAL)
+
+    api.health.return_value = Health(
+        "OK", True, "2026-12-19-r1-2587d0b-2.15.1", NPMPLUS, True
+    )
+    await refresh(hass, entry)
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={CONF_CERTIFICATE_RENEWAL: True}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_CERTIFICATE_RENEWAL] is True
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    cert = hass.states.get(overview_id).attributes["overview"]["certificates"][0]
+    assert cert["renewal"]["experimental"] is True
+    api.renew_certificate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_certificate_renewal_busy_plus_warning_and_unconfirmed(
     hass, entry, api, hass_admin_user
 ):
@@ -2873,7 +2913,9 @@ async def test_certificate_renewal_busy_plus_warning_and_unconfirmed(
         data={**entry.data, CONF_SERVER_PRODUCT: NPMPLUS},
         options={CONF_CERTIFICATE_RENEWAL: True},
     )
-    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    api.health.return_value = Health(
+        "OK", True, "2026-12-19-r1-2587d0b-2.15.1", NPMPLUS, True
+    )
     await setup_entry(hass, entry)
     cert = certificate()
     payload = {

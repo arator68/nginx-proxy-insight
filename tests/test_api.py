@@ -722,6 +722,7 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
         self.refresh_count = 0
         self.minutes = 60
         self.password_enabled = True
+        self.version = "2026-12-19-r1-2587d0b-2.15.1"
         self.challenge = False
         self.denied = False
         self.clear_cookie = False
@@ -805,7 +806,7 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
             {
                 "status": "OK",
                 "setup": True,
-                "version": "2026-12-19-r1",
+                "version": self.version,
                 "password": self.password_enabled,
                 "oidc": False,
             }
@@ -908,6 +909,22 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
         self.assertIn(writes[0][2], self.sessions)
         self.assertEqual(len(self.session.cookie_jar), 0)
 
+    async def test_certificate_renewal_requires_exact_npmplus_build(self):
+        before = Certificate.from_json(self.renew_payload)
+        for version in (
+            "2026-12-19-r1",
+            "2026-12-19-r1-0000000-2.15.1",
+            "2026-12-19-r1-2587d0b-2.15.2",
+        ):
+            with self.subTest(version=version):
+                self.version = version
+                with self.assertRaises(UnsupportedControl):
+                    await self.client.renew_certificate(
+                        before, acknowledge_revocation=True
+                    )
+        self.assertFalse(any(c[1].endswith("/renew") for c in self.calls))
+        self.assertEqual(self.login_count, 0)
+
     async def test_certificate_renewal_plus_permission_and_failure(self):
         before = Certificate.from_json(self.renew_payload)
         self.renew_permission = "view"
@@ -923,7 +940,7 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
     async def test_login_and_all_inventory(self):
         health = await self.client.health()
         self.assertEqual(health.product, NPMPLUS)
-        self.assertEqual(health.version, "2026-12-19-r1")
+        self.assertEqual(health.version, "2026-12-19-r1-2587d0b-2.15.1")
         self.assertEqual((await self.client.proxy_hosts())[0].forward_scheme, "grpc")
         self.assertEqual(
             (await self.client.redirection_hosts())[0].forward_scheme, "auto"

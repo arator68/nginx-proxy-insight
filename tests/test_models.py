@@ -33,6 +33,28 @@ class TestModels(unittest.TestCase):
         self.assertEqual(health.version, "2.17.1")
         self.assertTrue(health.setup)
 
+    def test_npmplus_renewal_requires_verified_full_build(self):
+        for version, supported in (
+            ("2026-12-19-r1-2587d0b-2.15.1", True),
+            ("2026-12-19-r1", False),
+            ("2026-12-19-r1-0000000-2.15.1", False),
+            ("2026-12-19-r1-2587d0b-2.15.2", False),
+            ("2026-12-19-r2-2587d0b-2.15.1", False),
+        ):
+            with self.subTest(version=version):
+                health = Health.from_json(
+                    {
+                        "status": "OK",
+                        "setup": True,
+                        "version": version,
+                        "password": True,
+                        "oidc": False,
+                    }
+                )
+                self.assertEqual(health.version, version)
+                self.assertIs(health.supports_certificate_renewal, supported)
+                self.assertFalse(health.supports_coupled_controls)
+
     def test_missing_health_fields_are_unknown(self):
         health = Health.from_json({"status": "OK"})
         self.assertIsNone(health.version)

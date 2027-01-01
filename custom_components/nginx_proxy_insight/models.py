@@ -127,7 +127,7 @@ class Health:
         """Only enable renewal for the upstream contracts checked by this project."""
         return (self.product, self.version) in (
             (NPM, "2.17.1"),
-            (NPMPLUS, "2026-12-19-r1"),
+            (NPMPLUS, "2026-12-19-r1-2587d0b-2.15.1"),
         )
 
     @classmethod

@@ -99,6 +99,9 @@ The verified route contracts are
 [NPM 2.17.1](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/certificates.js)
 and
 [NPMplus 2026-12-19-r1](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/routes/nginx/certificates.js).
+The latter reports the exact full API version `2026-12-19-r1-2587d0b-2.15.1`,
+not just the container release tag. The allowlist matches this exact build;
+other hashes, release tags and base versions remain blocked.
 
 | Endpoint | Purpose |
 | --- | --- |

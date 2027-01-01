@@ -76,7 +76,8 @@ permission or the admin role. Only visible, complete Certbot-managed
 section. Imported certificates, mkcert and NPMplus mTLS certificates are not
 renewable through this action.
 
-The API contract is restricted to NPM 2.17.1 and NPMplus 2026-12-19-r1. NPMplus
+The API contract is restricted to NPM 2.17.1 and the exact NPMplus API build
+version `2026-12-19-r1-2587d0b-2.15.1` (release 2026-12-19-r1). NPMplus
 support for the action is **experimental**: that version may revoke the
 existing certificate before requesting the new one. A failed renewal could
 interrupt HTTPS access; the card requires an explicit warning acknowledgement.
