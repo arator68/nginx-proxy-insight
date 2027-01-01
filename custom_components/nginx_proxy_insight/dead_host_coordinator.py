@@ -16,6 +16,7 @@ from .dead_host_probe import (
 )
 from .history_store import DeadHostHistory
 from .probe import ROUND_TIMEOUT
+from .tls import ProbeSSL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 class DeadHostCoordinator(DataUpdateCoordinator[dict[int, DeadHostObservation]]):
     """Check current 404-host configuration with its own observations."""
 
-    def __init__(self, inventory, entry) -> None:
+    def __init__(self, inventory, entry, *, ssl_context: ProbeSSL = True) -> None:
         super().__init__(
             inventory.hass,
             _LOGGER,
@@ -42,12 +43,14 @@ class DeadHostCoordinator(DataUpdateCoordinator[dict[int, DeadHostObservation]])
             + 10
         )
         self._generations: dict[int, int] = {}
+        self.sample_generation = 0
         self._targets = self._current_targets()
         self.runner = DeadHostRunner(
             async_create_clientsession(
                 inventory.hass, cookie_jar=DummyCookieJar(), trust_env=False
             ),
             can_probe=lambda key, target: self._targets.get(key) == target,
+            ssl_context=ssl_context,
         )
         entry.async_on_unload(
             inventory.async_add_listener(self.async_inventory_changed)
@@ -118,4 +121,5 @@ class DeadHostCoordinator(DataUpdateCoordinator[dict[int, DeadHostObservation]])
             and generations.get(key, 0) == self._generations.get(key, 0)
         }
         self.history.record(hosts, observations, self.max_history_gap)
+        self.sample_generation += 1
         return observations

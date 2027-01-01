@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_PASSWORD,
@@ -35,13 +36,16 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
+    CONF_PROBE_CA_PEM,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
+    CONF_SERVER_PRODUCT,
     CONF_SLOW_RESPONSE_MS,
     CONF_STREAM_PROBE_HOST,
     CONF_STREAM_PROBES,
     DOMAIN,
 )
+from custom_components.nginx_proxy_insight.coordinator import temporary_api
 from custom_components.nginx_proxy_insight.dead_host_probe import (
     DeadHostObservation,
     DeadHostTarget,
@@ -50,6 +54,7 @@ from custom_components.nginx_proxy_insight.diagnostics import (
     async_get_config_entry_diagnostics,
 )
 from custom_components.nginx_proxy_insight.models import (
+    NPMPLUS,
     AccountScope,
     Certificate,
     DeadHost,
@@ -682,6 +687,49 @@ async def test_active_probes_opt_in_and_native_entities(hass, entry, api):
 
 
 @pytest.mark.asyncio
+async def test_probe_ca_options_validation_and_removal(hass, entry, api):
+    """Do not persist private keys or invalid input; preserve existing settings."""
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    from test_probe import generate_probe_certificates
+
+    def material():
+        with TemporaryDirectory() as directory:
+            pem, _, key_path = generate_probe_certificates(Path(directory))
+            return pem, key_path.read_text()
+
+    await setup_entry(hass, entry)
+    pem, invalid = await hass.async_add_executor_job(material)
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "tls_settings"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: invalid}
+    )
+    assert result["errors"][CONF_PROBE_CA_PEM] == "invalid_probe_ca"
+    assert CONF_PROBE_CA_PEM not in entry.options
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: pem}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options[CONF_PROBE_CA_PEM] == pem.strip()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={"next_step_id": "tls_settings"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input={CONF_PROBE_CA_PEM: ""}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert CONF_PROBE_CA_PEM not in entry.options
+
+
+@pytest.mark.asyncio
 async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
     """Use the same observed counts as native sensors throughout a real update."""
     hass.config_entries.async_update_entry(
@@ -705,6 +753,8 @@ async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
         assert view["counts"]["proxy_unreachable_count"] == 0
         assert view["counts"]["certificate_count"] == 1
         assert view["hosts"][0]["http_status"] == 302
+        assert view["hosts"][0]["probe_scheme"] == "https"
+        assert view["hosts"][0]["certificate_name"] == "Example certificate"
         assert view["hosts"][0]["tcp_reachable"] is True
         assert view["certificates"][0]["expires_on"] == "2030-01-02T03:04:05+00:00"
         assert "synthetic-password" not in repr(view)
@@ -722,6 +772,19 @@ async def test_dashboard_live_inventory_and_recovery(hass, entry, api):
         assert view["hosts"][0]["nginx_online"] is True
         assert view["hosts"][0]["http_status"] == 502
         assert api.proxy_hosts.await_count == api_calls
+
+        scan.return_value = {
+            3: HostObservation(
+                target, HttpResult(False, tls_error="tls_untrusted_ca"), True
+            )
+        }
+        await entry.runtime_data.probes.async_refresh()
+        await hass.async_block_till_done()
+        view = hass.states.get(overview_id).attributes["overview"]
+        assert view["hosts"][0]["tls_error"] == "tls_untrusted_ca"
+        assert view["hosts"][0]["failure_kind"] == "tls_untrusted_ca"
+        assert view["hosts"][0]["http_status"] is None
+        assert view["hosts"][0]["tcp_reachable"] is True
 
         scan.return_value = {
             3: HostObservation(target, HttpResult(True, 200, 19.4), True)
@@ -2513,3 +2576,207 @@ async def test_device_switch_exclusively_owns_maintenance_state(
     api.set_redirection_enabled.assert_not_awaited()
     api.set_stream_enabled.assert_not_awaited()
     api.set_dead_host_enabled.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_npmplus_config_and_local_maintenance(hass, api):
+    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    api.redirection_hosts.return_value = (redirection(),)
+    api.streams.return_value = (stream(),)
+    api.dead_hosts.return_value = (dead_host(),)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data=DATA
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    entry = result["result"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_SERVER_PRODUCT] == NPMPLUS
+    assert entry.title.startswith("NPMplus (")
+    assert entry.runtime_data.data.health.product_name == "NPMplus"
+
+    for resource, select_step in (
+        ("proxy_host", "select_host"),
+        ("redirection_host", "select_redirection_host"),
+        ("stream", "select_stream"),
+        ("dead_host", "select_dead_host"),
+    ):
+        switch = entity_id(hass, entry, "switch", f"{resource}:3:maintenance")
+        await set_maintenance(hass, switch, True)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == STATE_ON
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"next_step_id": select_step}
+        )
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], user_input={"host_id": "3"}
+        )
+        if resource == "proxy_host":
+            defaults = result["data_schema"]({})
+            assert set(defaults) == {CONF_SLOW_RESPONSE_MS, CONF_FAILURE_COUNT}
+            result = await hass.config_entries.options.async_configure(
+                result["flow_id"], user_input=defaults
+            )
+            assert result["type"] is FlowResultType.CREATE_ENTRY
+        else:
+            assert result["type"] is FlowResultType.ABORT
+            assert result["reason"] == "npmplus_local_maintenance"
+        await hass.async_block_till_done()
+        await set_maintenance(hass, switch, False)
+        await hass.async_block_till_done()
+        assert hass.states.get(switch).state == STATE_OFF
+
+    api.set_proxy_enabled.assert_not_awaited()
+    api.set_redirection_enabled.assert_not_awaited()
+    api.set_stream_enabled.assert_not_awaited()
+    api.set_dead_host_enabled.assert_not_awaited()
+    api.account_scope.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_npmplus_rejects_automatic_cleanup(hass, api):
+    api.health.return_value = Health("OK", True, "2026-12-19-r1", NPMPLUS, True)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": "user"}, data={**DATA, CONF_AUTO_CLEANUP: True}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "npmplus_cleanup_unsupported"}
+
+
+@pytest.mark.asyncio
+async def test_temporary_api_isolated_cookie_session(hass):
+    """Use HA's real connector but never its shared cookie jar."""
+    with temporary_api(hass, DATA) as client:
+        session = client._session
+        assert isinstance(session.cookie_jar, DummyCookieJar)
+        assert not session.closed
+    assert session.closed
+
+
+@pytest.mark.asyncio
+async def test_central_health_all_resource_types(hass, entry, api):
+    """The central sensor and native alarms react to independent probe updates."""
+    redirect, tcp, dead = redirection(), stream(), dead_host()
+    api.redirection_hosts.return_value = (redirect,)
+    api.streams.return_value = (tcp,)
+    api.dead_hosts.return_value = (dead,)
+    proxies = tuple(host(i, name=f"host-{i}.example.test") for i in range(3, 8))
+    api.proxy_hosts.return_value = proxies
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            CONF_ACTIVE_PROBES: True,
+            CONF_REDIRECTION_PROBES: True,
+            CONF_STREAM_PROBES: True,
+            CONF_DEAD_HOST_PROBES: True,
+            CONF_STREAM_PROBE_HOST: "listener.example.test",
+        },
+    )
+    target = StreamTarget.from_host(tcp, "listener.example.test")
+    with (
+        patch(
+            "custom_components.nginx_proxy_insight.probe_coordinator.ProbeRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                item.id: HostObservation(
+                    ProbeTarget.from_host(item), HttpResult(True, 200, 15), True
+                )
+                for item in proxies
+            },
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.redirection_coordinator."
+            "RedirectionRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                3: RedirectionObservation(
+                    RedirectionTarget.from_host(redirect), True, 301, 8
+                )
+            },
+        ),
+        patch(
+            "custom_components.nginx_proxy_insight.stream_coordinator."
+            "StreamRunner.scan",
+            new_callable=AsyncMock,
+            return_value={3: StreamObservation(target, False, None, True)},
+        ) as stream_scan,
+        patch(
+            "custom_components.nginx_proxy_insight.dead_host_coordinator."
+            "DeadHostRunner.scan",
+            new_callable=AsyncMock,
+            return_value={
+                3: DeadHostObservation(DeadHostTarget.from_host(dead), True, 404, 5)
+            },
+        ),
+    ):
+        await setup_entry(hass, entry)
+        central = entity_id(hass, entry, "sensor", "instance:network_health")
+        stream_health = entity_id(hass, entry, "sensor", "stream:3:host_health")
+        stream_alarm = entity_id(hass, entry, "binary_sensor", "stream:3:host_problem")
+        for kind in ("proxy_host", "redirection_host", "dead_host"):
+            health = entity_id(hass, entry, "sensor", f"{kind}:3:host_health")
+            alarm = entity_id(hass, entry, "binary_sensor", f"{kind}:3:host_problem")
+            assert hass.states.get(health).state == "healthy"
+            assert hass.states.get(alarm).state == STATE_OFF
+        state = hass.states.get(central)
+        assert state.state == "problem"
+        assert state.attributes["healthy_hosts"] == 7
+        assert state.attributes["problem_hosts"] == 1
+        assert hass.states.get(stream_health).state == "problem"
+        assert hass.states.get(stream_alarm).state == STATE_ON
+
+        switch = entity_id(hass, entry, "switch", "stream:3:maintenance")
+        await set_maintenance(hass, switch, True)
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "healthy"
+        assert hass.states.get(central).attributes["maintenance_hosts"] == 1
+        assert hass.states.get(stream_health).state == "maintenance"
+
+        await set_maintenance(hass, switch, False)
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "unverified"
+        stream_scan.return_value = {3: StreamObservation(target, True, 12, True)}
+        await entry.runtime_data.stream_probes.async_refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(central).state == "healthy"
+        assert hass.states.get(central).attributes["healthy_hosts"] == 8
+        assert hass.states.get(stream_alarm).state == STATE_OFF
+
+
+@pytest.mark.asyncio
+async def test_custom_certificate_detected_after_import(hass, entry, api):
+    """Discover a newly imported, unused certificate without changing any hosts."""
+    api.certificates.return_value = ()
+    await setup_entry(hass, entry)
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    count = entity_id(hass, entry, "sensor", "instance:certificate_count")
+    assert hass.states.get(count).state == "0"
+
+    cert = Certificate.from_json(
+        {
+            "id": 1,
+            "nice_name": "Local test wildcard",
+            "domain_names": ["mkcert"],
+            "provider": "other",
+            "expires_on": "2029-03-31 09:26:16",
+        }
+    )
+    api.certificates.return_value = (cert,)
+    await refresh(hass, entry)
+    expiry = entity_id(hass, entry, "sensor", "certificate:1:expires_on")
+    assert hass.states.get(count).state == "1"
+    assert datetime.fromisoformat(hass.states.get(expiry).state) == datetime(
+        2029, 3, 31, 9, 26, 16, tzinfo=UTC
+    )
+    view = hass.states.get(overview_id).attributes["overview"]
+    assert view["certificates"] == [
+        {
+            "id": 1,
+            "name": "Local test wildcard",
+            "domain_names": ["mkcert"],
+            "provider": "other",
+            "expires_on": "2029-03-31T09:26:16+00:00",
+        }
+    ]
+    api.set_proxy_enabled.assert_not_awaited()

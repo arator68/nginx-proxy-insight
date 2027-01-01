@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 
+NPM = "npm"
+NPMPLUS = "npmplus"
+
 
 class InvalidResponse(Exception):
     """The API returned data that cannot safely be interpreted."""
@@ -79,6 +82,27 @@ def timestamp(value: object) -> datetime:
     return result
 
 
+def certificate_timestamp(value: object) -> datetime:
+    """Accept the NPM certificate database's UTC SQL datetime format.
+
+    This field is special: NPM returns the certificate expiry as a bare,
+    second-precision YYYY-MM-DD HH:MM:SS string. Do not extend that exception
+    to token timestamps or arbitrary timezone-less ISO strings.
+    """
+    if isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value)
+        except ValueError:
+            pass
+        else:
+            if (
+                parsed.tzinfo is None
+                and parsed.isoformat(sep=" ", timespec="seconds") == value
+            ):
+                return parsed.replace(tzinfo=UTC)
+    return timestamp(value)
+
+
 @dataclass(frozen=True, slots=True)
 class Health:
     """Public NPM API health; not a proxy or upstream connectivity check."""
@@ -86,13 +110,37 @@ class Health:
     status: str
     setup: bool | None
     version: str | None
+    product: str = NPM
+    password_login: bool | None = None
+
+    @property
+    def product_name(self) -> str:
+        return "NPMplus" if self.product == NPMPLUS else "Nginx Proxy Manager"
+
+    @property
+    def supports_coupled_controls(self) -> bool:
+        """Only deployment-tested upstream versions may change activation."""
+        return self.product == NPM and self.version == "2.17.1"
 
     @classmethod
     def from_json(cls, value: object) -> "Health":
         data = object_value(value)
         version = None
-        if data.get("version") is not None:
-            components = object_value(data["version"])
+        product = NPM
+        password_login = None
+        raw_version = data.get("version")
+        if isinstance(raw_version, str):
+            # NPMplus exposes a version string and explicit auth capabilities.
+            if (
+                type(data.get("password")) is not bool
+                or type(data.get("oidc")) is not bool
+            ):
+                raise InvalidResponse("Unrecognized server health response")
+            product = NPMPLUS
+            version = string(raw_version)
+            password_login = data["password"]
+        elif raw_version is not None:
+            components = object_value(raw_version)
             version = ".".join(
                 str(integer(components.get(key), 0))
                 for key in ("major", "minor", "revision")
@@ -101,6 +149,8 @@ class Health:
             status=string(data.get("status")),
             setup=optional_boolean(data.get("setup")),
             version=version,
+            product=product,
+            password_login=password_login,
         )
 
 
@@ -118,18 +168,24 @@ class ProxyHost:
     certificate_id: int | None
 
     @classmethod
-    def from_json(cls, value: object) -> "ProxyHost":
+    def from_json(cls, value: object, *, product: str = NPM) -> "ProxyHost":
         data = object_value(value)
         meta = data.get("meta")
         if meta is not None:
             meta = object_value(meta)
         scheme = optional_string(data.get("forward_scheme"))
-        if scheme is not None and scheme not in ("http", "https"):
+        schemes = ("http", "https", "path", "empty", "grpc", "grpcs")
+        if scheme is not None and scheme not in (
+            schemes if product == NPMPLUS else schemes[:2]
+        ):
             raise InvalidResponse("Invalid forward scheme")
+        forward_host = data.get("forward_host")
+        if product == NPMPLUS and forward_host == "":
+            forward_host = None
         return cls(
             id=integer(data.get("id"), 1),
             domain_names=domains(data.get("domain_names")),
-            forward_host=optional_string(data.get("forward_host")),
+            forward_host=optional_string(forward_host),
             forward_port=optional_integer(data.get("forward_port"), 1, 65535),
             forward_scheme=scheme,
             enabled=optional_boolean(data.get("enabled")),
@@ -155,12 +211,14 @@ class RedirectionHost:
     certificate_id: int | None
 
     @classmethod
-    def from_json(cls, value: object) -> "RedirectionHost":
+    def from_json(cls, value: object, *, product: str = NPM) -> "RedirectionHost":
         data = object_value(value)
         meta = data.get("meta")
         if meta is not None:
             meta = object_value(meta)
         scheme = optional_string(data.get("forward_scheme"))
+        if product == NPMPLUS and scheme == "$scheme":
+            scheme = "auto"
         if scheme is not None and scheme not in ("http", "https", "auto"):
             raise InvalidResponse("Invalid redirection scheme")
         return cls(
@@ -178,14 +236,35 @@ class RedirectionHost:
         )
 
 
+def _npmplus_stream_port(value: object, *, incoming: bool) -> int | str | None:
+    """Parse documented numeric strings, ranges and dynamic target ports."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        return integer(value, 1, 65535)
+    if not incoming and value in ("", "$server_port"):
+        return value or None
+    parts = value.split("-") if incoming else [value]
+    if len(parts) not in (1, 2) or any(
+        not part.isascii() or not part.isdecimal() or len(part) > 5 for part in parts
+    ):
+        raise InvalidResponse("Invalid stream port")
+    ports = [integer(int(part), 1, 65535) for part in parts]
+    if len(ports) == 1:
+        return ports[0]
+    if ports[0] > ports[1]:
+        raise InvalidResponse("Invalid stream port range")
+    return f"{ports[0]}-{ports[1]}"
+
+
 @dataclass(frozen=True, slots=True)
 class Stream:
     """Configured NPM layer-four listener and forwarding destination."""
 
     id: int
-    incoming_port: int | None
+    incoming_port: int | str | None
     forwarding_host: str | None
-    forwarding_port: int | None
+    forwarding_port: int | str | None
     tcp_forwarding: bool | None
     udp_forwarding: bool | None
     enabled: bool | None
@@ -193,16 +272,24 @@ class Stream:
     certificate_id: int | None
 
     @classmethod
-    def from_json(cls, value: object) -> "Stream":
+    def from_json(cls, value: object, *, product: str = NPM) -> "Stream":
         data = object_value(value)
         meta = data.get("meta")
         if meta is not None:
             meta = object_value(meta)
         return cls(
             integer(data.get("id"), 1),
-            optional_integer(data.get("incoming_port"), 1, 65535),
+            (
+                _npmplus_stream_port(data.get("incoming_port"), incoming=True)
+                if product == NPMPLUS
+                else optional_integer(data.get("incoming_port"), 1, 65535)
+            ),
             optional_string(data.get("forwarding_host")),
-            optional_integer(data.get("forwarding_port"), 1, 65535),
+            (
+                _npmplus_stream_port(data.get("forwarding_port"), incoming=False)
+                if product == NPMPLUS
+                else optional_integer(data.get("forwarding_port"), 1, 65535)
+            ),
             optional_boolean(data.get("tcp_forwarding")),
             optional_boolean(data.get("udp_forwarding")),
             optional_boolean(data.get("enabled")),
@@ -483,19 +570,22 @@ class Certificate:
             nice_name=optional_string(data.get("nice_name")),
             domain_names=domains(data.get("domain_names")),
             provider=optional_string(data.get("provider")),
-            expires_on=timestamp(expiry) if expiry is not None else None,
+            expires_on=certificate_timestamp(expiry) if expiry is not None else None,
         )
 
 
 def parse_inventory[
     Record: (ProxyHost, Certificate, RedirectionHost, Stream, DeadHost)
 ](
-    payload: object, model: type[Record]
+    payload: object, model: type[Record], *, product: str = NPM
 ) -> tuple[Record, ...]:
     """Accept a valid list atomically; reject duplicate resource identifiers."""
     if not isinstance(payload, list):
         raise InvalidResponse("Expected an inventory list")
-    records = tuple(model.from_json(item) for item in payload)
+    if model in (ProxyHost, RedirectionHost, Stream):
+        records = tuple(model.from_json(item, product=product) for item in payload)
+    else:
+        records = tuple(model.from_json(item) for item in payload)
     ids = {record.id for record in records}
     if len(ids) != len(records):
         raise InvalidResponse("Duplicate inventory identifier")

@@ -255,6 +255,25 @@ const onlyHealthChanged = structuredClone(health);
 onlyHealthChanged.attributes.health.active[0].seconds = 120;
 card.hass = hass("de", {[monitored.entity_id]:monitored, [health.entity_id]:onlyHealthChanged});
 assert.ok(content.innerHTML.includes("2 min"), "health updates render without an overview update");
+// The central health card must render all types from the backend, not derive
+// totals from the visible proxy-host list.
+const combinedHealth = structuredClone(health);
+combinedHealth.attributes.health.counts = {
+  healthy:7, warning:0, problem:1, unverified:0, disabled:0,
+};
+combinedHealth.attributes.health.active = [{
+  ...health.attributes.health.active[0], kind:"listener_tcp", resource_type:"stream",
+  name:"TCP 19080", http_status:null,
+}];
+for (const lang of Object.keys(dictionaries)) {
+  card.hass = hass(lang, {[monitored.entity_id]:monitored, [health.entity_id]:combinedHealth});
+  assert.ok(content.innerHTML.includes(dictionaries[lang].incident_listener_tcp));
+  assert.ok(content.innerHTML.includes("<strong>7</strong> " + dictionaries[lang].health_count_healthy));
+  assert.ok(content.innerHTML.includes("<strong>1</strong> " + dictionaries[lang].health_count_problem));
+}
+combinedHealth.attributes.health.unavailable_groups = ["dead_host"];
+card.hass = hass("de", {[monitored.entity_id]:monitored, [health.entity_id]:combinedHealth});
+assert.ok(content.innerHTML.includes(dictionaries.de.health_partial_inventory));
 const inventoryLost = {...monitored, state:"unavailable", attributes:{
   nginx_proxy_insight_dashboard:true, nginx_proxy_insight_instance:"entry-one",
 }};
@@ -671,3 +690,27 @@ const beforeDeadUpdate=content.writes;
 card.hass=hass("de-DE",{[example.entity_id]:deadExample});
 assert.equal(content.writes,beforeDeadUpdate);
 console.log("404 hosts: independent sections, status 404 success, incorrect status, history, maintenance, empty and missing inventory passed.");
+
+// Verified HTTPS errors and certificate names are backend evidence, not inferred.
+const tlsHost = {id: 44, domain_names:["nas.example.test"], enabled:true,
+  nginx_online:true, certificate_id:5, certificate_name:"<Private CA>",
+  probe_scheme:"https", tls_error:"tls_untrusted_ca", http_reachable:false,
+  matches:false, http_status:null, response_ms:null, tcp_reachable:true};
+for (const lang of expected) {
+  card.hass = hass(lang, {[example.entity_id]:deadExample});
+  for (const html of [
+    card._host(tlsHost, new Set(), true),
+    card._redirection(tlsHost, new Set(), true),
+    card._deadHost(tlsHost, {probes_enabled:true}, new Set())
+  ]) {
+    assert.ok(html.includes("HTTPS"));
+    assert.ok(html.includes(dictionaries[lang].tls_failed));
+    assert.ok(html.includes(dictionaries[lang].tls_untrusted_ca));
+    assert.ok(html.includes("&lt;Private CA&gt;"));
+    assert.ok(!html.includes("<Private CA>"));
+  }
+  const incident = card._incident({kind:"http", name:"nas.example.test",
+    tls_error:"tls_untrusted_ca", confirmed:true, seconds:0});
+  assert.ok(incident.includes(dictionaries[lang].tls_untrusted_ca));
+}
+console.log("HTTPS protocol, trusted CA errors and escaped certificate names passed.");

@@ -121,7 +121,7 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             return DeviceInfo(
                 identifiers={(DOMAIN, device_id)},
                 name=self._entry.title,
-                model="Nginx Proxy Manager",
+                model=self.coordinator.data.health.product_name,
                 sw_version=self.coordinator.data.health.version,
                 configuration_url=self._entry.data["url"],
             )

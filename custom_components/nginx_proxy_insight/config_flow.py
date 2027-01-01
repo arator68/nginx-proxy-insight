@@ -9,10 +9,14 @@ from homeassistant.helpers import selector
 from .api import (
     AuthenticationFailed,
     ConnectionFailed,
+    HttpsRequired,
     NpmError,
+    PasswordLoginDisabled,
     PermissionDenied,
+    ServerChanged,
     TwoFactorRequired,
     normalize_base_url,
+    normalize_tls_fingerprint,
 )
 from .const import (
     CONF_ACTIVE_PROBES,
@@ -20,11 +24,14 @@ from .const import (
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
+    CONF_PROBE_CA_PEM,
     CONF_PROBE_INTERVAL,
     CONF_REDIRECTION_PROBES,
+    CONF_SERVER_PRODUCT,
     CONF_SLOW_RESPONSE_MS,
     CONF_STREAM_PROBE_HOST,
     CONF_STREAM_PROBES,
+    CONF_TLS_FINGERPRINT,
     DEFAULT_PROBE_INTERVAL,
     DEFAULT_SLOW_RESPONSE_MS,
     DOMAIN,
@@ -32,9 +39,9 @@ from .const import (
     MAX_SLOW_RESPONSE_MS,
     MIN_PROBE_INTERVAL,
 )
-from .coordinator import make_api, validate_access
+from .coordinator import temporary_api, validate_access
 from .entity import dead_host_name, proxy_name, redirection_name, stream_name
-from .models import InvalidResponse
+from .models import NPM, NPMPLUS, InvalidResponse
 from .monitoring import (
     CONF_DEAD_HOST_SETTINGS,
     CONF_FAILURE_COUNT,
@@ -49,6 +56,7 @@ from .monitoring import (
     with_redirection_options,
 )
 from .probe import literal_host
+from .tls import build_probe_ssl_context
 
 
 class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -83,6 +91,10 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required(
                 CONF_ALLOW_HTTP, default=defaults.get(CONF_ALLOW_HTTP, False)
             ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_TLS_FINGERPRINT,
+                description={"suggested_value": defaults.get(CONF_TLS_FINGERPRINT, "")},
+            ): selector.TextSelector(),
             vol.Required(
                 CONF_CERTIFICATES, default=defaults.get(CONF_CERTIFICATES, True)
             ): selector.BooleanSelector(),
@@ -92,7 +104,9 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         }
         return vol.Schema(schema)
 
-    async def _validate(self, data: dict) -> tuple[dict | None, str | None]:
+    async def _validate(
+        self, data: dict, expected_product: str | None = None
+    ) -> tuple[dict | None, str | None]:
         try:
             origin = str(
                 normalize_base_url(data[CONF_URL], allow_http=data[CONF_ALLOW_HTTP])
@@ -101,9 +115,27 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return None, "invalid_url"
         validated = {**data, CONF_URL: origin}
         try:
-            await validate_access(
-                make_api(self.hass, validated), certificates=data[CONF_CERTIFICATES]
-            )
+            fingerprint = normalize_tls_fingerprint(data.get(CONF_TLS_FINGERPRINT))
+            if fingerprint and not origin.startswith("https://"):
+                raise ValueError
+        except ValueError:
+            return None, "invalid_tls_fingerprint"
+        validated.pop(CONF_TLS_FINGERPRINT, None)
+        if fingerprint:
+            validated[CONF_TLS_FINGERPRINT] = fingerprint
+        if expected_product is not None:
+            validated[CONF_SERVER_PRODUCT] = expected_product
+        try:
+            with temporary_api(self.hass, validated) as api:
+                health = await validate_access(
+                    api, certificates=data[CONF_CERTIFICATES]
+                )
+        except HttpsRequired:
+            return None, "npmplus_https_required"
+        except PasswordLoginDisabled:
+            return None, "npmplus_password_disabled"
+        except ServerChanged:
+            return None, "different_server"
         except TwoFactorRequired:
             return None, "two_factor_required"
         except AuthenticationFailed:
@@ -114,6 +146,14 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return None, "cannot_connect"
         except (NpmError, InvalidResponse):
             return None, "invalid_response"
+        if expected_product is not None and health.product != expected_product:
+            return None, "different_server"
+        if health.product == NPMPLUS:
+            if not origin.startswith("https://"):
+                return None, "npmplus_https_required"
+            if data.get(CONF_AUTO_CLEANUP):
+                return None, "npmplus_cleanup_unsupported"
+        validated[CONF_SERVER_PRODUCT] = health.product
         return validated, None
 
     async def async_step_user(self, user_input=None):
@@ -124,8 +164,13 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error is None:
                 await self.async_set_unique_id(data[CONF_URL])
                 self._abort_if_unique_id_configured()
+                product = (
+                    "NPMplus"
+                    if data[CONF_SERVER_PRODUCT] == NPMPLUS
+                    else "Nginx Proxy Manager"
+                )
                 return self.async_create_entry(
-                    title=f"Nginx Proxy Manager ({data[CONF_URL]})", data=data
+                    title=f"{product} ({data[CONF_URL]})", data=data
                 )
             errors["base"] = error
 
@@ -143,7 +188,9 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
         if user_input is not None:
             data = {**entry.data, **user_input}
-            validated, error = await self._validate(data)
+            validated, error = await self._validate(
+                data, entry.data.get(CONF_SERVER_PRODUCT, NPM)
+            )
             if error is None:
                 return self.async_update_reload_and_abort(entry, data=validated)
             errors["base"] = error
@@ -180,7 +227,9 @@ class NpmConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if origin != entry.data[CONF_URL]:
                     errors["base"] = "different_server"
                 else:
-                    data, error = await self._validate(user_input)
+                    data, error = await self._validate(
+                        user_input, entry.data.get(CONF_SERVER_PRODUCT, NPM)
+                    )
                     if error is None:
                         return self.async_update_reload_and_abort(entry, data=data)
                     errors["base"] = error
@@ -206,11 +255,46 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "global_settings",
+                "tls_settings",
                 "select_host",
                 "select_redirection_host",
                 "select_stream",
                 "select_dead_host",
             ],
+        )
+
+    async def async_step_tls_settings(self, user_input=None):
+        """Trust an explicit public CA only for this entry's HTTPS probes."""
+        errors = {}
+        options = dict(self.config_entry.options)
+        if user_input is not None:
+            pem = user_input.get(CONF_PROBE_CA_PEM, "")
+            try:
+                await self.hass.async_add_executor_job(build_probe_ssl_context, pem)
+            except ValueError:
+                errors[CONF_PROBE_CA_PEM] = "invalid_probe_ca"
+            else:
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if coordinator is not None and coordinator.maintenance_busy:
+                    return self.async_abort(reason="maintenance_busy")
+                if pem.strip():
+                    options[CONF_PROBE_CA_PEM] = pem.strip()
+                else:
+                    options.pop(CONF_PROBE_CA_PEM, None)
+                return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="tls_settings",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_PROBE_CA_PEM,
+                        default=options.get(CONF_PROBE_CA_PEM, ""),
+                    ): selector.TextSelector(
+                        selector.TextSelectorConfig(multiline=True)
+                    ),
+                }
+            ),
         )
 
     @staticmethod
@@ -367,6 +451,7 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
         options = self.config_entry.options
         settings = MonitoringSettings.from_options(options)
         defaults = settings.host_form(host.id)
+        plus = self.config_entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS
         errors = {}
         if user_input is not None:
             controller = self.config_entry.runtime_data.maintenance
@@ -374,8 +459,12 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 return self.async_abort(reason="maintenance_busy")
             override = {
                 CONF_MAINTENANCE: defaults[CONF_MAINTENANCE],
-                CONF_MAINTENANCE_NPM: user_input.get(
-                    CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
+                CONF_MAINTENANCE_NPM: (
+                    False
+                    if plus
+                    else user_input.get(
+                        CONF_MAINTENANCE_NPM, defaults[CONF_MAINTENANCE_NPM]
+                    )
                 ),
                 CONF_SLOW_RESPONSE_MS: int(user_input[CONF_SLOW_RESPONSE_MS]),
                 CONF_FAILURE_COUNT: int(user_input[CONF_FAILURE_COUNT]),
@@ -397,9 +486,16 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
             description_placeholders={"host": proxy_name(host)},
             data_schema=vol.Schema(
                 {
-                    vol.Required(
-                        CONF_MAINTENANCE_NPM, default=defaults[CONF_MAINTENANCE_NPM]
-                    ): selector.BooleanSelector(),
+                    **(
+                        {}
+                        if plus
+                        else {
+                            vol.Required(
+                                CONF_MAINTENANCE_NPM,
+                                default=defaults[CONF_MAINTENANCE_NPM],
+                            ): selector.BooleanSelector()
+                        }
+                    ),
                     vol.Required(
                         CONF_SLOW_RESPONSE_MS, default=defaults[CONF_SLOW_RESPONSE_MS]
                     ): self._number(-1, MAX_SLOW_RESPONSE_MS, "ms"),
@@ -455,6 +551,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
 
     async def async_step_redirection_host_settings(self, user_input=None):
         """Saving options never writes to NPM; explicit switch controls coupling."""
+        if self.config_entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS:
+            return self.async_abort(reason="npmplus_local_maintenance")
         hosts = self._redirections()
         if hosts is None or self._redirection_id not in hosts:
             return self.async_abort(reason="no_current_redirections")
@@ -537,6 +635,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
 
     async def async_step_stream_settings(self, user_input=None):
         """Saving options never writes to NPM; explicit switch controls coupling."""
+        if self.config_entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS:
+            return self.async_abort(reason="npmplus_local_maintenance")
         hosts = self._streams()
         if hosts is None or self._stream_id not in hosts:
             return self.async_abort(reason="no_current_streams")
@@ -624,6 +724,8 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
 
     async def async_step_dead_host_settings(self, user_input=None):
         """Saving options never writes to NPM; explicit switch controls coupling."""
+        if self.config_entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS:
+            return self.async_abort(reason="npmplus_local_maintenance")
         hosts = self._dead_hosts()
         if hosts is None or self._dead_host_id not in hosts:
             return self.async_abort(reason="no_current_dead_hosts")

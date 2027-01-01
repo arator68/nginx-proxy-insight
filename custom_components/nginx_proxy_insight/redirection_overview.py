@@ -3,7 +3,11 @@
 from collections.abc import Callable, Collection, Mapping
 
 from .models import RedirectionHost
-from .redirection_probe import RedirectionObservation, current_redirection
+from .redirection_probe import (
+    RedirectionObservation,
+    RedirectionTarget,
+    current_redirection,
+)
 
 COUNT_KEYS = (
     "redirection_host_count",
@@ -73,6 +77,7 @@ def redirection_view(
     if hosts is not None:
         rows = []
         for host in sorted(hosts.values(), key=lambda item: item.id):
+            target = RedirectionTarget.from_host(host)
             paused = host.id in maintenance
             result = None if paused else current_redirection(host, observations or {})
             rows.append(
@@ -89,6 +94,8 @@ def redirection_view(
                     "forward_http_code": host.forward_http_code,
                     "preserve_path": host.preserve_path,
                     "certificate_id": host.certificate_id,
+                    "probe_scheme": target.url.scheme if target else None,
+                    "tls_error": result.tls_error if result else None,
                     "matches": result.matches if result else None,
                     "http_status": result.status if result else None,
                     "response_ms": result.response_ms if result else None,

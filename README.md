@@ -16,6 +16,38 @@ Independent Home Assistant integration for monitoring of Nginx Proxy Manager (re
 
 NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration is read-only except for explicitly opted-in, user-triggered coupled maintenance activation.
 
+## Dashboard examples
+
+Real observations from a Home Assistant installation with Nginx Proxy Manager 2.17.1, using the **Insight** appearance. Hostnames, API and target addresses, and the certificate display name have been anonymized; the observed measurements and statuses are unchanged. The unreachable TCP test stream is intentional and demonstrates the central health summary.
+
+### Health overview and SSL certificates
+
+![Health overview with one deliberately failed TCP stream and certificate inventory](docs/screenshots/health-certificates.webp)
+
+### Proxy hosts
+
+![Proxy host summary and HTTP or HTTPS reachability](docs/screenshots/proxy-hosts.webp)
+
+![Expanded proxy host with target reachability, HTTP availability, outages, downtime and hourly response times](docs/screenshots/proxy-detail.webp)
+
+### Redirection hosts
+
+![Independent redirection-host status and observed redirect](docs/screenshots/redirection-hosts.webp)
+
+![Expanded redirection host with expected HTTP status, observed availability and hourly response times](docs/screenshots/redirection-detail.webp)
+
+### Streams
+
+![TCP stream monitoring showing an intentional unreachable listener](docs/screenshots/streams.webp)
+
+![Expanded TCP stream with listener and target reachability, availability statistics and connection-time history](docs/screenshots/stream-detail.webp)
+
+### 404 hosts
+
+![404 host overview showing a correct HTTP 404 response](docs/screenshots/404-hosts.webp)
+
+![Expanded 404 host with expected response, availability statistics and hourly response times](docs/screenshots/404-detail.webp)
+
 ## Setup
 
 Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; installation, inventory reading, active reachability and backend failure/recovery were tested against this version. Other server versions still require testing.
@@ -25,6 +57,12 @@ For Marketplace testing, add `https://github.com/arator68/nginx-proxy-insight` a
 For manual testing, extract the validated workflow artifact's `nginx_proxy_insight.zip` into `custom_components/nginx_proxy_insight`, restart HA, then add Nginx Proxy Insight under Devices & services.
 
 Enter the NPM **server origin**, not a proxy host or path. Prefer HTTPS with a trusted certificate. HTTP requires explicit opt-in because it exposes credentials and tokens in transit. Use a dedicated NPM user with proxy-host read permissions; certificate monitoring also needs certificate read permission. Two-factor authentication is not yet supported; it is not bypassed.
+
+Certificate expiry supports both timezone-aware API timestamps and NPM's
+UTC database date format, including imported custom certificates. Calendar
+times are localized by Home Assistant; the original reported certificate names
+and provider are retained without inferring domains from their labels.
+
 
 Automatic cleanup is disabled by default; enabling it permits HA device/entity registry removal only after the documented completeness checks succeed. The integration does not delete anything on NPM itself. Disabled HA devices and unconfirmed resources are retained. A different NPM server must be configured as a new entry to preserve identity boundaries.
 
@@ -48,6 +86,17 @@ you manage; checks originate from the Home Assistant network.
   server error (including access-denied or method-not-allowed responses); a 5xx
   response, DNS/connection/TLS error or timeout does not. This does not prove a
   particular application or redirect destination is healthy.
+- For a private CA (for example mkcert on a local network), open the integration's
+  options and choose **HTTPS trust settings**. Paste the public CA PEM (for mkcert,
+  the contents of `rootCA.pem`, never `rootCA-key.pem` or the server certificate).
+  The CA is trusted only for this instance's proxy, redirection and 404 HTTPS
+  checks. The system trust store and hostname/certificate verification remain
+  active. Clear the field to remove the additional CA. NPM API authentication,
+  API TLS settings and TCP stream checks are unchanged.
+- HTTPS verification errors are failed secure checks, not proof that the upstream
+  service is offline. The dashboard identifies untrusted CAs, expired/not-yet-valid
+  certificates, hostname mismatches and other TLS failures. When available, names
+  from certificate inventory are displayed instead of only their numeric IDs.
 - A separate TCP connection to the configured forwarding host and port tests
   reachability from HA, not from the NPM container. Docker-only names, firewall
   rules or different network routes can therefore produce different results.
@@ -172,27 +221,32 @@ during active monitoring. Removing an integration instance removes its history.
 
 ### Central health overview
 
-The native **Health overview** sensor and its dashboard section summarize the
-latest active HTTP and independent destination TCP checks. Hosts are counted
-once each: HTTP failures have priority over warnings, followed by incomplete
-checks. A reachable HTTP service with a failed destination TCP check is a
-warning, not proof of a service outage. Unknown and disabled hosts are separate
-from confirmed failures. An unavailable NPM API/inventory has its own status
-and does not imply failed hosts; their current counts become unknown. This
-sensor remains informative during a runtime inventory failure.
+The native **Health overview** sensor and its dashboard section summarize all
+four resource types: proxy hosts, redirection hosts, TCP streams and 404 hosts.
+Each resource is counted once. Confirmed failures have priority over warnings,
+followed by incomplete checks. Proxy HTTP failures, incorrect redirections
+(status or destination), failed stream listener TCP checks and incorrect 404
+responses are problems. Independent destination TCP failures and slow
+successful responses/connections are warnings.
+
+The NPM API/inventory has its own status and does not imply failed hosts; their
+current counts become unknown. If only some resource inventories are unavailable,
+the totals include only known resources and the overall state cannot be healthy.
+Active resources without enabled or supported probes are explicitly unchecked;
+UDP and stream forwarding/TLS functionality are not inferred from a TCP handshake.
 
 Configure the slow-response threshold in the integration options (default
-1000 ms, 0 disables latency warnings). Only reachable HTTP responses above
-the threshold count as slow; failed HTTP requests do not create latency
-warnings. No additional network probes are required.
+1000 ms, 0 disables latency warnings). Only successful HTTP checks and TCP
+listener connections above the threshold count as slow; failed checks do not
+create latency warnings. No additional network probes are required.
 
 Use Configure → Global defaults to set the required number of consecutive failed
-checks (1–10, default 1 for compatibility). HTTP failures, TCP warnings and slow
-responses are confirmed independently; missing samples, long gaps, changed
-targets, and restarts reset unconfirmed streaks. Raw HTTP/TCP measurements,
-HTTP counts and observed HTTP statistics continue to show every measurement
-immediately. A confirmed problem/warning is not the same as a raw failed check.
-The incident starts at the first check of the confirming consecutive series.
+checks (1–10, default 1 for compatibility). Each resource type uses its own
+fresh measurement sequence. Missing samples, long gaps, changed targets and
+restarts reset unconfirmed streaks. Raw counts and observed statistics continue
+to show every measurement immediately. A confirmed problem/warning is not the
+same as a raw failed check. The incident starts at the first check of the
+confirming consecutive series. Non-proxy resources use the global defaults.
 
 Use Configure → Configure a proxy host to choose a current proxy host by its
 stable NPM ID. Each host can override the default response threshold (-1 means
@@ -247,11 +301,11 @@ End coupled maintenance before removing the integration. This disables only
 the NPM proxy entry, not the upstream container or actual service, and does not
 provide a custom maintenance page.
 
-Every proxy host exposes a native **Host health** enum and **Confirmed
+Every monitored resource type exposes a native **Host health** enum and **Confirmed
 warning** / **Confirmed outage** binary sensors. They are intended for
 automations rather than the instantaneous raw connectivity sensors. Paused,
 disabled or unverified conditions are unknown, not a confirmed recovery.
-A TCP or latency warning can coexist with a confirmed HTTP outage. The
+A TCP or latency warning can coexist with a confirmed outage. The
 card keeps its existing sections and compact layout.
 
 The state (`healthy`, `warning`, `problem`, `unverified`,
@@ -261,7 +315,8 @@ numeric `problem_hosts`, `warning_hosts`, `healthy_hosts`,
 `maintenance_hosts` attributes can be used in Home
 Assistant automations. Notifications are not sent automatically.
 
-HTTP failures, TCP warnings, slow responses and inventory failures have
+Proxy HTTP failures, incorrect redirections/404 responses, listener TCP failures,
+destination TCP warnings, slow responses and inventory failures have
 independent incident records. One host may have multiple symptoms without
 being double counted in the health overview. The card displays current
 incidents, last measured evidence, estimated observed duration and recent
@@ -289,7 +344,7 @@ Active redirection checks additionally maintain the same observed-time availabil
 
 Every visible redirection host now has its own native **Maintenance mode** switch, even with active checks disabled. By default this pauses only that host’s checks, discards pending observations and preserves its actual NPM activation state. The independent maintenance counter includes paused hosts, which are excluded from correct, failed and unverified counts. Under **Configure → Configure a redirection host**, optionally enable **Also disable redirection host in NPM during maintenance** before turning on the device switch. This requires NPM 2.17.1 and redirection-host manage permissions. The same verified, non-retrying transaction and restoration guards as for proxy hosts apply, with a separate per-resource-type policy and journal. A previously disabled host is not enabled automatically. Local pauses and confirmed restoration ownership persist across restarts. Stop coupled maintenance before removing the integration; do not make concurrent changes to the same host. The dashboard remains read-only and shows maintenance ahead of disabled/failed status.
 
-Enable `show_redirection_summary: true` for the counters and `show_redirection_hosts: true` for the collapsible host list. They can be enabled independently, including on separate card instances (like the proxy host list). Existing dev.13 configurations using `show_redirections: true` continue to show both sections unless the individual options are explicitly set. The original six sections and counts remain unchanged. Redirection observations are not included in the existing proxy-host health overview.
+Enable `show_redirection_summary: true` for the counters and `show_redirection_hosts: true` for the collapsible host list. They can be enabled independently, including on separate card instances (like the proxy host list). Existing dev.13 configurations using `show_redirections: true` continue to show both sections unless the individual options are explicitly set. The individual sections retain their own counts. Redirection observations also contribute to the central health overview.
 
 For a dedicated redirection host list, use:
 
@@ -311,7 +366,7 @@ Streams are discovered from the independent NPM stream inventory and scoped to t
 
 Enable **Active stream TCP checks** in the global settings (off by default). The NPM API URL hostname is the default listener address; set the optional probe address if the stream ports are published on another host. Home Assistant performs a bounded TCP connection to the configured incoming port and independently to the configured TCP destination, without application payload. It measures the listener's connection setup time, not an HTTP response or end-to-end forwarding. A TCP handshake does not verify TLS or a service protocol. UDP-only streams remain unverified; mixed streams measure TCP only and no UDP traffic is sent.
 
-The same 24-hour / 7-day / 30-day observed-time history, outages, downtime, last outage, hourly connection time chart and diagnostic sensors are available for the listener TCP checks. Maintenance, disabled hosts, missing inventory and interrupted observations break continuity. Storage is independent, persists on reload and starts at the first real measurement. The health overview for proxy hosts remains separate.
+The same 24-hour / 7-day / 30-day observed-time history, outages, downtime, last outage, hourly connection time chart and diagnostic sensors are available for the listener TCP checks. Maintenance, disabled hosts, missing inventory and interrupted observations break continuity. Storage is independent, persists on reload and starts at the first real measurement. Stream observations also contribute to the central health overview.
 
 Every visible stream has a native maintenance switch, independent of active checks. Default is local pause. Configure a stream to optionally couple it to NPM activation; native NPM 2.17.1 enable/disable routes use the same readback, ownership and revision safeguards as the other resource types. A stream using the integration API port cannot be disabled through the switch. Previously disabled streams stay disabled; no automatic cleanup or enable on startup.
 
@@ -324,8 +379,27 @@ NPM 404 hosts are discovered through their own optional inventory with 404-host 
 
 Enable **Active 404 host checks** in the global settings (off by default). Home Assistant sends an unauthenticated HEAD request to the literal primary domain at the root path, using HTTPS if a certificate is configured, otherwise HTTP. TLS certificates are verified, redirects are not followed and no body is read. An actual HTTP 404 is a successful check; other statuses and connection errors are failed checks. A 404 response alone does not establish that the specific NPM host rule responded. NPM configuration status remains separate. Alternate domains and arbitrary paths are not checked.
 
-The same 24-hour, 7-day and 30-day observed-time availability, outages, downtime, last outage and hourly latency chart are available. History is stored independently of all other host types; disabled/paused hosts and missing observations do not accrue measured time. Changing the checked domain or certificate starts a new series. Existing proxy health and incident summaries remain proxy-specific.
+The same 24-hour, 7-day and 30-day observed-time availability, outages, downtime, last outage and hourly latency chart are available. History is stored independently of all other host types; disabled/paused hosts and missing observations do not accrue measured time. Changing the checked domain or certificate starts a new series. 404-host observations also contribute to the central health and incident summaries.
 
 Every 404 host has a maintenance switch, even with active checks disabled. Local-only pause is the default. In **Configure → Configure a 404 host**, optionally enable NPM coupling (NPM 2.17.1 and 404-host manage permission). The shared transaction and readback safeguards restore only an activation owned by maintenance. No write retries, startup enables, or automatic registry cleanup.
 
 Enable `show_dead_host_summary: true` and/or `show_dead_hosts: true` in the card editor. Both default to off; they can be independently enabled in separate cards.
+
+### Experimental NPMplus support
+
+NPMplus (API contract checked against ZoeyVid/NPMplus 2026-12-19-r1) is
+automatically detected when adding a new integration instance. Both products
+can be monitored independently. Use the NPMplus **HTTPS administration URL**
+(typically HTTPS on port 81) and a password-enabled account with read access.
+Use normal trusted TLS certificates or enter the SHA-256 fingerprint of the
+administration server's certificate, verified independently before entering it.
+An explicit pin must be updated after certificate replacement; TLS verification
+cannot be disabled. Interactive 2FA and OIDC-only accounts are not supported.
+
+Proxy hosts, redirections, streams, 404 hosts, certificates and supported active
+checks use the existing Home Assistant entities, dashboard and history. Port
+ranges are displayed but not scanned, dynamic target ports are not guessed,
+and gRPC services are not evaluated using HTTP HEAD. UDP is not actively
+checked. Local maintenance pauses monitoring; NPMplus activation writes and
+automatic HA device removal are deliberately disabled pending real-server
+validation. Existing NPM instances keep their identities and behavior.

@@ -77,7 +77,8 @@ def stream_view(
     if hosts is not None:
         rows = []
         for host in sorted(
-            hosts.values(), key=lambda item: (item.incoming_port or 0, item.id)
+            hosts.values(),
+            key=lambda item: (int(str(item.incoming_port or 0).split("-")[0]), item.id),
         ):
             paused = host.id in maintenance
             result = (

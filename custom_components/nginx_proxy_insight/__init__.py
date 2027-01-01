@@ -9,7 +9,9 @@ from .cleanup import track_cleanup
 from .const import (
     CONF_ACTIVE_PROBES,
     CONF_DEAD_HOST_PROBES,
+    CONF_PROBE_CA_PEM,
     CONF_REDIRECTION_PROBES,
+    CONF_SERVER_PRODUCT,
     CONF_STREAM_PROBES,
     DOMAIN,
     PLATFORMS,
@@ -30,9 +32,11 @@ from .maintenance import (
     redirection_maintenance_store,
     stream_maintenance_store,
 )
+from .models import NPM
 from .probe_coordinator import ProbeCoordinator
 from .redirection_coordinator import RedirectionCoordinator
 from .stream_coordinator import StreamCoordinator
+from .tls import build_probe_ssl_context
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -45,7 +49,12 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 
 async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Set up a Nginx Proxy Manager instance from a validated config entry."""
-    coordinator = NpmCoordinator(hass, entry, make_api(hass, entry.data))
+    pem = entry.options.get(CONF_PROBE_CA_PEM, "")
+    ssl_context = (
+        await hass.async_add_executor_job(build_probe_ssl_context, pem) if pem else True
+    )
+    api = make_api(hass, {CONF_SERVER_PRODUCT: NPM, **entry.data})
+    coordinator = NpmCoordinator(hass, entry, api)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await coordinator.maintenance.async_load()
@@ -56,16 +65,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, instance_identity(entry))},
         name=entry.title,
-        model="Nginx Proxy Manager",
+        model=coordinator.data.health.product_name,
         sw_version=coordinator.data.health.version,
         configuration_url=entry.data["url"],
     )
     if entry.options.get(CONF_ACTIVE_PROBES, False):
-        coordinator.probes = ProbeCoordinator(coordinator, entry)
+        coordinator.probes = ProbeCoordinator(
+            coordinator, entry, ssl_context=ssl_context
+        )
         await coordinator.probes.history.async_load()
         await coordinator.probes.async_refresh()
     if entry.options.get(CONF_REDIRECTION_PROBES, False):
-        coordinator.redirection_probes = RedirectionCoordinator(coordinator, entry)
+        coordinator.redirection_probes = RedirectionCoordinator(
+            coordinator, entry, ssl_context=ssl_context
+        )
         await coordinator.redirection_probes.history.async_load()
         await coordinator.redirection_probes.async_refresh()
     if entry.options.get(CONF_STREAM_PROBES, False):
@@ -73,7 +86,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
         await coordinator.stream_probes.history.async_load()
         await coordinator.stream_probes.async_refresh()
     if entry.options.get(CONF_DEAD_HOST_PROBES, False):
-        coordinator.dead_host_probes = DeadHostCoordinator(coordinator, entry)
+        coordinator.dead_host_probes = DeadHostCoordinator(
+            coordinator, entry, ssl_context=ssl_context
+        )
         await coordinator.dead_host_probes.history.async_load()
         await coordinator.dead_host_probes.async_refresh()
     coordinator.health_tracker = HealthTracker(coordinator, entry)

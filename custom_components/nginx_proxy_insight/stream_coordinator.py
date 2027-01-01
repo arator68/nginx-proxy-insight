@@ -45,6 +45,7 @@ class StreamCoordinator(DataUpdateCoordinator[dict[int, StreamObservation]]):
             + 10
         )
         self._generations: dict[int, int] = {}
+        self.sample_generation = 0
         self._targets = self._current_targets()
         self.runner = StreamRunner(
             can_probe=lambda key, target: self._targets.get(key) == target,
@@ -114,4 +115,5 @@ class StreamCoordinator(DataUpdateCoordinator[dict[int, StreamObservation]]):
             and generations.get(key, 0) == self._generations.get(key, 0)
         }
         self.history.record(hosts, observations, self.max_history_gap)
+        self.sample_generation += 1
         return observations

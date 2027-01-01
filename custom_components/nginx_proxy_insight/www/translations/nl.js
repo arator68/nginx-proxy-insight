@@ -102,6 +102,11 @@ export default {
   "health_count_problem": "met storing",
   "health_count_unverified": "niet volledig gecontroleerd",
   "health_count_disabled": "uitgeschakeld",
+  "incident_redirection": "Onjuiste omleiding",
+  "incident_dead_host": "404-controle mislukt",
+  "incident_listener_tcp": "Inkomende TCP-poort onbereikbaar",
+  "incident_slow_stream": "Trage TCP-verbinding",
+  "health_partial_inventory": "Inventaris gedeeltelijk niet beschikbaar; totalen bevatten alleen bekende hosts.",
   "incident_http": "HTTP-storing",
   "incident_tcp": "TCP-doel onbereikbaar",
   "incident_slow": "Trage HTTP-respons",
@@ -220,5 +225,13 @@ export default {
   "dead_host_match_count": "404-hosts – Correct",
   "dead_host_match_count_short": "Correct",
   "dead_host_failed_count": "404-hosts – Mislukt",
-  "dead_host_failed_count_short": "Mislukt"
+  "dead_host_failed_count_short": "Mislukt",
+  "https": "HTTPS",
+  "tls_failed": "TLS-fout",
+  "tls_untrusted_ca": "Niet-vertrouwde certificaatautoriteit. Voeg de uitgevende CA toe in de HTTPS-vertrouwensinstellingen.",
+  "tls_expired": "Het certificaat is verlopen.",
+  "tls_not_yet_valid": "Het certificaat is nog niet geldig.",
+  "tls_hostname_mismatch": "Het certificaat komt niet overeen met de hostnaam.",
+  "tls_certificate_invalid": "Certificaatverificatie mislukt.",
+  "tls_handshake_failed": "TLS-handshake mislukt."
 };

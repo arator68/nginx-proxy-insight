@@ -28,6 +28,7 @@ async def async_get_config_entry_diagnostics(
             and snapshot.scope.all_certificates
             and snapshot.certificates is not None
         ),
+        "product": snapshot.health.product if snapshot else None,
         "version": snapshot.health.version if snapshot else None,
         "visible_proxy_hosts": (
             len(snapshot.hosts)

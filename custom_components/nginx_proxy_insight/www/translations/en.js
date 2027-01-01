@@ -102,6 +102,11 @@ export default {
   "health_count_problem": "with outages",
   "health_count_unverified": "not fully checked",
   "health_count_disabled": "disabled",
+  "incident_redirection": "Redirection mismatch",
+  "incident_dead_host": "404 check failed",
+  "incident_listener_tcp": "Listener TCP unreachable",
+  "incident_slow_stream": "Slow TCP connection",
+  "health_partial_inventory": "Inventory partially unavailable; totals include only known hosts.",
   "incident_http": "HTTP outage",
   "incident_tcp": "Target TCP unreachable",
   "incident_slow": "Slow HTTP response",
@@ -220,5 +225,13 @@ export default {
   "dead_host_match_count": "404 hosts – Correct",
   "dead_host_match_count_short": "Correct",
   "dead_host_failed_count": "404 hosts – Failed",
-  "dead_host_failed_count_short": "Failed"
+  "dead_host_failed_count_short": "Failed",
+  "https": "HTTPS",
+  "tls_failed": "TLS error",
+  "tls_untrusted_ca": "Untrusted certificate authority. Add the issuing CA in HTTPS trust settings.",
+  "tls_expired": "Certificate has expired.",
+  "tls_not_yet_valid": "Certificate is not yet valid.",
+  "tls_hostname_mismatch": "Certificate does not match the hostname.",
+  "tls_certificate_invalid": "Certificate verification failed.",
+  "tls_handshake_failed": "TLS handshake failed."
 };

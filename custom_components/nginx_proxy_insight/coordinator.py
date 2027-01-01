@@ -1,23 +1,27 @@
 """Collect NPM observations without inventing inventory or availability."""
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
+from aiohttp import ClientSession, DummyCookieJar
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import AuthenticationFailed, NpmApi, NpmError
+from .api import AuthenticationFailed, NpmApi, NpmError, PasswordLoginDisabled
 from .const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATES,
+    CONF_SERVER_PRODUCT,
+    CONF_TLS_FINGERPRINT,
     DOMAIN,
     UPDATE_INTERVAL,
 )
@@ -64,25 +68,46 @@ class Snapshot:
     dead_hosts: Mapping[int, DeadHost] | None = None
 
 
-def make_api(hass: HomeAssistant, data: Mapping) -> NpmApi:
-    """Use Home Assistant's verified, centrally managed HTTP session."""
+def make_api(
+    hass: HomeAssistant, data: Mapping, *, session: ClientSession | None = None
+) -> NpmApi:
+    """Use HA's connector with an isolated, automatically detached API session."""
+    if session is None:
+        session = async_create_clientsession(hass, cookie_jar=DummyCookieJar())
     return NpmApi(
-        async_get_clientsession(hass),
+        session,
         data[CONF_URL],
         data[CONF_USERNAME],
         data[CONF_PASSWORD],
         allow_http=data.get(CONF_ALLOW_HTTP, False),
+        expected_product=data.get(CONF_SERVER_PRODUCT),
+        tls_fingerprint=data.get(CONF_TLS_FINGERPRINT),
     )
 
 
-async def validate_access(api: NpmApi, *, certificates: bool) -> None:
+@contextmanager
+def temporary_api(hass: HomeAssistant, data: Mapping) -> Iterator[NpmApi]:
+    """Detach short-lived validation sessions without closing HA's connector."""
+    session = async_create_clientsession(
+        hass, auto_cleanup=False, cookie_jar=DummyCookieJar()
+    )
+    try:
+        yield make_api(hass, data, session=session)
+    finally:
+        session.detach()
+
+
+async def validate_access(api: NpmApi, *, certificates: bool) -> Health:
     """Validate all requested permissions before accepting configuration."""
     health = await api.health()
     if health.status != "OK" or health.setup is False:
         raise InvalidResponse("NPM is not ready")
+    if health.password_login is False:
+        raise PasswordLoginDisabled("Password authentication is disabled")
     await api.proxy_hosts()
     if certificates:
         await api.certificates()
+    return health
 
 
 class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
@@ -196,6 +221,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.redirection_probes is not None:
             self.redirection_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.redirection_maintenance.entry.entry_id)
         )
@@ -236,6 +263,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.stream_probes is not None:
             self.stream_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.stream_maintenance.entry.entry_id)
         )
@@ -278,6 +307,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             )
         if self.dead_host_probes is not None:
             self.dead_host_probes.async_inventory_changed()
+        if self.health_tracker is not None:
+            self.health_tracker.async_monitoring_changed()
         async_dispatcher_send(
             self.hass, monitoring_signal(self.dead_host_maintenance.entry.entry_id)
         )
@@ -300,7 +331,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
                 raise InvalidResponse("NPM is not ready")
             before = (
                 await self._read_scope()
-                if self.auto_cleanup and health.version == "2.17.1"
+                if self.auto_cleanup and health.supports_coupled_controls
                 else None
             )
             hosts = await self.api.proxy_hosts()

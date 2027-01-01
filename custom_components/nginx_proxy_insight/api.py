@@ -1,13 +1,16 @@
 """Asynchronous NPM client; only explicit maintenance may change activation."""
 
 import asyncio
-from dataclasses import dataclass, field
+import re
 from datetime import UTC, datetime, timedelta
 
 import aiohttp
 from yarl import URL
 
+from .auth import SessionCredential, cleared_session
 from .models import (
+    NPM,
+    NPMPLUS,
     AccountScope,
     Certificate,
     DeadHost,
@@ -23,8 +26,6 @@ from .models import (
     integer,
     object_value,
     parse_inventory,
-    string,
-    timestamp,
 )
 
 
@@ -52,17 +53,33 @@ class UnexpectedStatus(NpmError):
     """An unexpected HTTP response status."""
 
 
-@dataclass(frozen=True, slots=True)
-class _Token:
-    value: str = field(repr=False)
-    expires: datetime
+class ServerChanged(NpmError):
+    """The endpoint no longer identifies the configured server product."""
 
-    @classmethod
-    def from_json(cls, payload: object) -> "_Token":
-        data = object_value(payload)
-        if data.get("requires_2fa") is True:
-            raise TwoFactorRequired("Two-factor authentication is required")
-        return cls(string(data.get("token")), timestamp(data.get("expires")))
+
+class HttpsRequired(NpmError):
+    """NPMplus authentication is permitted only over HTTPS."""
+
+
+class PasswordLoginDisabled(AuthenticationFailed):
+    """NPMplus is configured without password authentication."""
+
+
+class UnsupportedControl(NpmError):
+    """NPMplus writes are not enabled before real deployment testing."""
+
+
+def normalize_tls_fingerprint(value: str | None) -> str:
+    """Validate an explicit SHA-256 pin; blank means regular TLS validation."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError("Invalid TLS fingerprint")
+    raw = value.strip()
+    value = raw.replace(":", "").lower()
+    if raw and not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise ValueError("Invalid TLS fingerprint")
+    return value
 
 
 def normalize_base_url(value: str, *, allow_http: bool = False) -> URL:
@@ -104,31 +121,76 @@ class NpmApi:
         *,
         allow_http: bool = False,
         timeout: float = 15,
+        expected_product: str | None = None,
+        tls_fingerprint: str | None = None,
     ) -> None:
         if timeout <= 0:
             raise ValueError("Timeout must be positive")
         self._session = session
         self._base = normalize_base_url(base_url, allow_http=allow_http)
+        fingerprint = normalize_tls_fingerprint(tls_fingerprint)
+        if fingerprint and self._base.scheme != "https":
+            raise ValueError("TLS fingerprint requires HTTPS")
+        self._ssl = (
+            aiohttp.Fingerprint(bytes.fromhex(fingerprint)) if fingerprint else True
+        )
+        if expected_product not in (None, NPM, NPMPLUS):
+            raise ValueError("Unknown server product")
+        self._expected_product = expected_product
+        self._health: Health | None = None
         self._identity = identity
         self._secret = secret
         self._timeout = aiohttp.ClientTimeout(total=timeout)
-        self._token: _Token | None = None
+        self._token: SessionCredential | None = None
         self._lock = asyncio.Lock()
 
     async def health(self) -> Health:
         """Fetch public API status and version."""
         async with self._lock:
-            return Health.from_json(await self._request("GET", "/api/"))
+            return await self._read_health()
+
+    @property
+    def product(self) -> str:
+        return self._health.product if self._health else NPM
+
+    async def _read_health(self) -> Health:
+        health = Health.from_json(await self._request("GET", "/api/"))
+        if (
+            self._expected_product is not None
+            and health.product != self._expected_product
+        ):
+            self._token = None
+            self._health = None
+            raise ServerChanged("Server product changed")
+        if health.product == NPMPLUS and self._base.scheme != "https":
+            raise HttpsRequired("NPMplus requires HTTPS")
+        if health.product == NPMPLUS and not isinstance(
+            self._session.cookie_jar, aiohttp.DummyCookieJar
+        ):
+            raise InvalidResponse("NPMplus requires an isolated cookie session")
+        self._expected_product = health.product
+        self._health = health
+        return health
+
+    async def _ensure_health(self) -> None:
+        health = self._health or await self._read_health()
+        if health.status != "OK" or health.setup is False:
+            raise InvalidResponse("NPM is not ready")
+
+    async def _ensure_control_supported(self) -> None:
+        await self._ensure_health()
+        if self.product == NPMPLUS:
+            raise UnsupportedControl("NPMplus activation control is not yet enabled")
 
     async def proxy_hosts(self) -> tuple[ProxyHost, ...]:
         """Fetch and validate the visible proxy-host inventory."""
         data = await self._authenticated_get("/api/nginx/proxy-hosts")
-        return parse_inventory(data, ProxyHost)
+        return parse_inventory(data, ProxyHost, product=self.product)
 
     async def redirection_hosts(self) -> tuple[RedirectionHost, ...]:
         """Fetch only visible redirection-host configuration."""
         data = await self._authenticated_get("/api/nginx/redirection-hosts")
-        return parse_inventory(data, RedirectionHost)
+        return parse_inventory(data, RedirectionHost, product=self.product)
 
     async def proxy_host_control(self, host_id: int) -> ProxyHostControl:
         """Read the exact target and its revision immediately before a control."""
@@ -147,6 +209,7 @@ class NpmApi:
             raise ValueError("Invalid activation state")
         action = "enable" if enabled else "disable"
         async with self._lock:
+            await self._ensure_control_supported()
             token = await self._ensure_token()
             try:
                 result = await self._request(
@@ -175,6 +238,7 @@ class NpmApi:
             raise ValueError("Invalid activation state")
         action = "enable" if enabled else "disable"
         async with self._lock:
+            await self._ensure_control_supported()
             token = await self._ensure_token()
             try:
                 result = await self._request(
@@ -211,6 +275,7 @@ class NpmApi:
             raise ValueError("Invalid activation state")
         action = "enable" if enabled else "disable"
         async with self._lock:
+            await self._ensure_control_supported()
             token = await self._ensure_token()
             try:
                 result = await self._request(
@@ -227,7 +292,7 @@ class NpmApi:
     async def streams(self) -> tuple[Stream, ...]:
         """Fetch the independently visible stream inventory."""
         data = await self._authenticated_get("/api/nginx/streams")
-        return parse_inventory(data, Stream)
+        return parse_inventory(data, Stream, product=self.product)
 
     async def stream_control(self, host_id: int) -> StreamControl:
         """Read exact configuration before any coupled activation."""
@@ -246,6 +311,7 @@ class NpmApi:
             raise ValueError("Invalid activation state")
         action = "enable" if enabled else "disable"
         async with self._lock:
+            await self._ensure_control_supported()
             token = await self._ensure_token()
             try:
                 result = await self._request(
@@ -270,28 +336,33 @@ class NpmApi:
             )
         )
 
-    async def _authenticate(self) -> _Token:
+    async def _authenticate(self) -> SessionCredential:
+        await self._ensure_health()
+        if self._health is not None and self._health.password_login is False:
+            raise PasswordLoginDisabled("Password authentication is disabled")
         try:
-            data = await self._request(
+            token = await self._request(
                 "POST",
                 "/api/tokens",
                 body={"identity": self._identity, "secret": self._secret},
+                auth_response=True,
             )
         except PermissionDenied:
             raise AuthenticationFailed("Authentication rejected") from None
-        token = _Token.from_json(data)
         if token.expires <= datetime.now(UTC):
             raise InvalidResponse("API returned an expired token")
         return token
 
-    async def _ensure_token(self) -> _Token:
+    async def _ensure_token(self) -> SessionCredential:
+        await self._ensure_health()
         now = datetime.now(UTC)
         if self._token is None or self._token.expires <= now:
             self._token = await self._authenticate()
         elif self._token.expires - now <= timedelta(minutes=5):
             try:
-                payload = await self._request("GET", "/api/tokens", token=self._token)
-                refreshed = _Token.from_json(payload)
+                refreshed = await self._request(
+                    "GET", "/api/tokens", token=self._token, auth_response=True
+                )
                 if refreshed.expires <= now:
                     raise InvalidResponse("API returned an expired token")
                 self._token = refreshed
@@ -322,12 +393,13 @@ class NpmApi:
         path: str,
         *,
         body: dict[str, str] | None = None,
-        token: _Token | None = None,
+        token: SessionCredential | None = None,
         query: dict[str, str] | None = None,
+        auth_response: bool = False,
     ) -> object:
         headers = {"Accept": "application/json"}
         if token is not None:
-            headers["Authorization"] = f"Bearer {token.value}"
+            headers.update(token.request_headers())
         try:
             async with self._session.request(
                 method,
@@ -338,11 +410,17 @@ class NpmApi:
                 timeout=self._timeout,
                 allow_redirects=False,
                 raise_for_status=False,
-                ssl=True,
+                ssl=self._ssl,
             ) as response:
                 if response.status == 401:
                     raise AuthenticationFailed("Authentication rejected")
                 if response.status == 403:
+                    if (
+                        token is not None
+                        and self.product == NPMPLUS
+                        and cleared_session(response.cookies)
+                    ):
+                        raise AuthenticationFailed("Authentication rejected")
                     raise PermissionDenied("Required API access denied")
                 if response.status >= 500 or response.status == 429:
                     raise ConnectionFailed("NPM server unavailable")
@@ -351,9 +429,16 @@ class NpmApi:
                         f"Unexpected NPM HTTP status: {response.status}"
                     )
                 try:
-                    return await response.json()
+                    data = await response.json()
                 except (ValueError, UnicodeError, aiohttp.ContentTypeError):
                     raise InvalidResponse("Invalid API JSON response") from None
+                if auth_response:
+                    if object_value(data).get("requires_2fa") is True:
+                        raise TwoFactorRequired("Two-factor authentication is required")
+                    return SessionCredential.from_response(
+                        data, response.cookies, self.product
+                    )
+                return data
         except (aiohttp.ClientError, TimeoutError):
             # Neither URLs, response bodies nor request headers are exposed.
             raise ConnectionFailed("NPM connection failed") from None

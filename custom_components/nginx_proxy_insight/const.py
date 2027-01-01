@@ -10,6 +10,9 @@ from .monitoring import MAX_SLOW_RESPONSE_MS as MAX_SLOW_RESPONSE_MS
 
 DOMAIN = "nginx_proxy_insight"
 PLATFORMS = (Platform.SENSOR, Platform.BINARY_SENSOR, Platform.SWITCH)
+CONF_SERVER_PRODUCT = "server_product"
+CONF_PROBE_CA_PEM = "probe_ca_pem"
+CONF_TLS_FINGERPRINT = "tls_fingerprint"
 CONF_ALLOW_HTTP = "allow_http"
 CONF_CERTIFICATES = "monitor_certificates"
 CONF_AUTO_CLEANUP = "auto_cleanup"

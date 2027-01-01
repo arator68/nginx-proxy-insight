@@ -11,6 +11,7 @@ from yarl import URL
 
 from .models import RedirectionHost
 from .probe import CONCURRENT_HOSTS, PROBE_TIMEOUT, ROUND_TIMEOUT, literal_host
+from .tls import ProbeSSL, classify_tls_error
 
 
 def _absolute_http_url(value: str) -> URL | None:
@@ -75,10 +76,14 @@ class RedirectionObservation:
     matches: bool
     status: int | None = None
     response_ms: float | None = None
+    tls_error: str | None = None
 
 
 async def probe_redirection(
-    session: aiohttp.ClientSession, target: RedirectionTarget
+    session: aiohttp.ClientSession,
+    target: RedirectionTarget,
+    *,
+    ssl_context: ProbeSSL = True,
 ) -> RedirectionObservation:
     """Compare code and Location without following it or reading response bodies."""
     started = monotonic()
@@ -87,7 +92,7 @@ async def probe_redirection(
             target.url,
             allow_redirects=False,
             timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT),
-            ssl=True,
+            ssl=ssl_context,
             raise_for_status=False,
         ) as response:
             locations = response.headers.getall("Location", [])
@@ -100,8 +105,8 @@ async def probe_redirection(
                 response.status,
                 round((monotonic() - started) * 1000, 1),
             )
-    except (aiohttp.ClientError, OSError, TimeoutError, ValueError):
-        return RedirectionObservation(target, False)
+    except (aiohttp.ClientError, OSError, TimeoutError, ValueError) as exc:
+        return RedirectionObservation(target, False, tls_error=classify_tls_error(exc))
 
 
 def current_redirection(
@@ -120,8 +125,11 @@ class RedirectionRunner:
         self,
         session: aiohttp.ClientSession,
         can_probe: Callable[[int, RedirectionTarget], bool] | None = None,
+        *,
+        ssl_context: ProbeSSL = True,
     ) -> None:
         self.session = session
+        self.ssl_context = ssl_context
         self.can_probe = can_probe
         self._offset = 0
 
@@ -139,7 +147,9 @@ class RedirectionRunner:
         async def worker() -> None:
             for key, target in pending:
                 if self.can_probe is None or self.can_probe(key, target):
-                    results[key] = await probe_redirection(self.session, target)
+                    results[key] = await probe_redirection(
+                        self.session, target, ssl_context=self.ssl_context
+                    )
 
         with suppress(TimeoutError):
             async with asyncio.timeout(ROUND_TIMEOUT):

@@ -102,6 +102,11 @@ export default {
   "health_count_problem": "z awarią",
   "health_count_unverified": "nie w pełni sprawdzone",
   "health_count_disabled": "wyłączone",
+  "incident_redirection": "Nieprawidłowe przekierowanie",
+  "incident_dead_host": "Nieudana kontrola 404",
+  "incident_listener_tcp": "Port wejściowy TCP nieosiągalny",
+  "incident_slow_stream": "Wolne połączenie TCP",
+  "health_partial_inventory": "Inwentarz częściowo niedostępny; sumy obejmują tylko znane hosty.",
   "incident_http": "Awaria HTTP",
   "incident_tcp": "Cel TCP nieosiągalny",
   "incident_slow": "Wolna odpowiedź HTTP",
@@ -220,5 +225,13 @@ export default {
   "dead_host_match_count": "Hosty 404 – Poprawne",
   "dead_host_match_count_short": "Poprawne",
   "dead_host_failed_count": "Hosty 404 – Nieudane",
-  "dead_host_failed_count_short": "Nieudane"
+  "dead_host_failed_count_short": "Nieudane",
+  "https": "HTTPS",
+  "tls_failed": "Błąd TLS",
+  "tls_untrusted_ca": "Niezaufany urząd certyfikacji. Dodaj wystawiający CA w ustawieniach zaufania HTTPS.",
+  "tls_expired": "Certyfikat wygasł.",
+  "tls_not_yet_valid": "Certyfikat nie jest jeszcze ważny.",
+  "tls_hostname_mismatch": "Certyfikat nie pasuje do nazwy hosta.",
+  "tls_certificate_invalid": "Weryfikacja certyfikatu nie powiodła się.",
+  "tls_handshake_failed": "Uzgadnianie TLS nie powiodło się."
 };

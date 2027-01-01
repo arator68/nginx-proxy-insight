@@ -2,7 +2,12 @@
 
 from collections.abc import Callable, Collection, Mapping
 
-from .dead_host_probe import EXPECTED_STATUS, DeadHostObservation, current_dead_host
+from .dead_host_probe import (
+    EXPECTED_STATUS,
+    DeadHostObservation,
+    DeadHostTarget,
+    current_dead_host,
+)
 from .models import DeadHost
 
 COUNT_KEYS = (
@@ -77,6 +82,7 @@ def dead_host_view(
     if hosts is not None:
         rows = []
         for host in sorted(hosts.values(), key=lambda item: item.id):
+            target = DeadHostTarget.from_host(host)
             paused = host.id in maintenance
             result = None if paused else current_dead_host(host, observations or {})
             rows.append(
@@ -91,6 +97,8 @@ def dead_host_view(
                     "ssl_forced": host.ssl_forced,
                     "expected_status": EXPECTED_STATUS,
                     "certificate_id": host.certificate_id,
+                    "probe_scheme": target.url.scheme if target else None,
+                    "tls_error": result.tls_error if result else None,
                     "matches": result.matches if result else None,
                     "http_status": result.status if result else None,
                     "response_ms": result.response_ms if result else None,

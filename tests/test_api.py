@@ -1,23 +1,36 @@
 """Mock HTTP tests exercising real request and response behavior."""
 
 import asyncio
+import ssl
 import unittest
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from secrets import token_urlsafe
+from tempfile import TemporaryDirectory
 
-from aiohttp import ClientSession, web
+from aiohttp import ClientSession, DummyCookieJar, web
 from aiohttp.test_utils import TestServer
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
 
 from custom_components.nginx_proxy_insight.api import (
     AuthenticationFailed,
     ConnectionFailed,
+    HttpsRequired,
     NpmApi,
+    PasswordLoginDisabled,
     PermissionDenied,
+    ServerChanged,
     TwoFactorRequired,
     UnexpectedStatus,
+    UnsupportedControl,
     normalize_base_url,
+    normalize_tls_fingerprint,
 )
-from custom_components.nginx_proxy_insight.models import InvalidResponse
+from custom_components.nginx_proxy_insight.auth import SESSION_COOKIE
+from custom_components.nginx_proxy_insight.models import NPM, NPMPLUS, InvalidResponse
 
 
 class TestUrls(unittest.TestCase):
@@ -161,6 +174,8 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.session = ClientSession()
         self.addAsyncCleanup(self.session.close)
         self.client = self._client()
+        await self.client.health()
+        self.calls.clear()
 
     def _client(self, timeout=1):
         return NpmApi(
@@ -442,7 +457,18 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self._record(request)
         if self.certificate_status != 200:
             return web.Response(status=self.certificate_status)
-        return web.json_response([{"id": 4, "meta": {"certificate_key": "secret"}}])
+        return web.json_response(
+            [
+                {
+                    "id": 4,
+                    "nice_name": "Local Wildcard",
+                    "domain_names": ["mkcert"],
+                    "provider": "other",
+                    "expires_on": "2029-03-31 09:26:16",
+                    "meta": {"certificate_key": "secret"},
+                }
+            ]
+        )
 
     async def _account_scope(self, request):
         self._record(request)
@@ -479,6 +505,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         certs = await self.client.certificates()
         self.assertEqual(hosts[0].id, 4)
         self.assertEqual(certs[0].id, 4)
+        self.assertEqual(certs[0].expires_on.isoformat(), "2029-03-31T09:26:16+00:00")
         self.assertEqual(
             self.calls,
             [
@@ -564,3 +591,259 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(InvalidResponse):
             await self.client.proxy_hosts()
         self.assertEqual(len(self.calls), 1)
+
+
+class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
+    """Exercise signed-cookie behavior using an actual HTTPS transport."""
+
+    async def asyncSetUp(self):
+        self.password = token_urlsafe(24)
+        self.sessions = set()
+        self.calls = []
+        self.login_count = 0
+        self.refresh_count = 0
+        self.minutes = 60
+        self.password_enabled = True
+        self.challenge = False
+        self.denied = False
+        self.clear_cookie = False
+        self.redirect = False
+
+        def create_tls():
+            key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+            now = datetime.now(UTC)
+            certificate = (
+                x509.CertificateBuilder()
+                .subject_name(name)
+                .issuer_name(name)
+                .public_key(key.public_key())
+                .serial_number(x509.random_serial_number())
+                .not_valid_before(now - timedelta(minutes=1))
+                .not_valid_after(now + timedelta(days=1))
+                .sign(key, hashes.SHA256())
+            )
+            with TemporaryDirectory() as directory:
+                cert_path = Path(directory) / "cert.pem"
+                key_path = Path(directory) / "key.pem"
+                cert_path.write_bytes(
+                    certificate.public_bytes(serialization.Encoding.PEM)
+                )
+                key_path.write_bytes(
+                    key.private_bytes(
+                        serialization.Encoding.PEM,
+                        serialization.PrivateFormat.PKCS8,
+                        serialization.NoEncryption(),
+                    )
+                )
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ctx.load_cert_chain(cert_path, key_path)
+            return ctx, certificate.fingerprint(hashes.SHA256()).hex()
+
+        ctx, self.fingerprint = await asyncio.to_thread(create_tls)
+        app = web.Application()
+        app.router.add_get("/api/", self.health)
+        app.router.add_post("/api/tokens", self.login)
+        app.router.add_get("/api/tokens", self.refresh)
+        app.router.add_get("/api/nginx/{kind}", self.inventory)
+        self.server = TestServer(app)
+        await self.server.start_server(ssl=ctx)
+        self.addAsyncCleanup(self.server.close)
+        self.session = ClientSession(cookie_jar=DummyCookieJar())
+        self.addAsyncCleanup(self.session.close)
+        self.client = self.make_client()
+
+    def make_client(self, **kwargs):
+        return NpmApi(
+            self.session,
+            str(self.server.make_url("/")),
+            "reader@example.test",
+            self.password,
+            **({"tls_fingerprint": self.fingerprint} | kwargs),
+        )
+
+    def record(self, request):
+        # The signed cookie is an opaque string, never a bearer token.
+        self.assertNotIn("Authorization", request.headers)
+        self.calls.append(
+            (request.method, request.path, request.cookies.get(SESSION_COOKIE))
+        )
+
+    async def health(self, request):
+        self.record(request)
+        return web.json_response(
+            {
+                "status": "OK",
+                "setup": True,
+                "version": "2026-12-19-r1",
+                "password": self.password_enabled,
+                "oidc": False,
+            }
+        )
+
+    def session_response(self):
+        value = "s%3A" + token_urlsafe(24) + "." + token_urlsafe(24)
+        self.sessions.add(value)
+        response = web.json_response(
+            {
+                "expires": (
+                    datetime.now(UTC) + timedelta(minutes=self.minutes)
+                ).isoformat()
+            }
+        )
+        response.set_cookie(
+            SESSION_COOKIE, value, secure=True, httponly=True, samesite="Strict"
+        )
+        return response
+
+    async def login(self, request):
+        self.record(request)
+        self.login_count += 1
+        self.assertNotIn(SESSION_COOKIE, request.cookies)
+        self.assertEqual(
+            await request.json(),
+            {"identity": "reader@example.test", "secret": self.password},
+        )
+        if self.challenge:
+            return web.json_response(
+                {"requires_2fa": True, "challenge_token": token_urlsafe(24)}
+            )
+        return self.session_response()
+
+    async def refresh(self, request):
+        self.record(request)
+        self.refresh_count += 1
+        self.assertIn(request.cookies.get(SESSION_COOKIE), self.sessions)
+        return self.session_response()
+
+    async def inventory(self, request):
+        self.record(request)
+        self.assertIn(request.cookies.get(SESSION_COOKIE), self.sessions)
+        if self.redirect:
+            raise web.HTTPFound("/api/")
+        if self.clear_cookie:
+            self.clear_cookie = False
+            response = web.json_response({}, status=403)
+            response.set_cookie(SESSION_COOKIE, "", secure=True, httponly=True)
+            return response
+        if self.denied:
+            return web.json_response({}, status=403)
+        items = {
+            "proxy-hosts": [{"id": 1, "forward_scheme": "grpc", "forward_port": 9000}],
+            "redirection-hosts": [{"id": 2, "forward_scheme": "$scheme"}],
+            "streams": [
+                {"id": 3, "incoming_port": "19080", "forwarding_port": "5000"},
+                {
+                    "id": 4,
+                    "incoming_port": "20000-20010",
+                    "forwarding_port": "$server_port",
+                },
+            ],
+            "dead-hosts": [{"id": 5}],
+            "certificates": [{"id": 6, "expires_on": "2030-01-01T00:00:00.000Z"}],
+        }
+        return web.json_response(items[request.match_info["kind"]])
+
+    async def test_login_and_all_inventory(self):
+        health = await self.client.health()
+        self.assertEqual(health.product, NPMPLUS)
+        self.assertEqual(health.version, "2026-12-19-r1")
+        self.assertEqual((await self.client.proxy_hosts())[0].forward_scheme, "grpc")
+        self.assertEqual(
+            (await self.client.redirection_hosts())[0].forward_scheme, "auto"
+        )
+        streams = await self.client.streams()
+        self.assertEqual(streams[0].incoming_port, 19080)
+        self.assertEqual(streams[1].incoming_port, "20000-20010")
+        self.assertEqual(streams[1].forwarding_port, "$server_port")
+        self.assertEqual((await self.client.dead_hosts())[0].id, 5)
+        self.assertEqual((await self.client.certificates())[0].id, 6)
+        self.assertEqual(self.login_count, 1)
+        self.assertEqual(len(self.session.cookie_jar), 0)
+
+    async def test_refresh_and_isolation(self):
+        self.minutes = 1
+        await self.client.proxy_hosts()
+        original = self.calls[-1][2]
+        self.minutes = 60
+        await self.client.certificates()
+        refreshed = self.calls[-1][2]
+        self.assertNotEqual(original, refreshed)
+        self.assertEqual(self.refresh_count, 1)
+        another = self.make_client()
+        await another.proxy_hosts()
+        self.assertNotEqual(self.calls[-1][2], refreshed)
+        await self.client.proxy_hosts()
+        self.assertEqual(self.calls[-1][2], refreshed)
+        self.assertEqual(self.login_count, 2)
+
+    async def test_cleared_cookie_reauth_but_permission_denied_not_retried(self):
+        self.clear_cookie = True
+        await self.client.proxy_hosts()
+        self.assertEqual(self.login_count, 2)
+        self.denied = True
+        with self.assertRaises(PermissionDenied):
+            await self.client.proxy_hosts()
+        self.assertEqual(self.login_count, 2)
+
+    async def test_untrusted_certificate_or_wrong_pin(self):
+        for fingerprint in ("", "00" * 32):
+            with (
+                self.subTest(fingerprint=fingerprint),
+                self.assertRaises(ConnectionFailed),
+            ):
+                await self.make_client(tls_fingerprint=fingerprint).proxy_hosts()
+        self.assertEqual(self.login_count, 0)
+        self.assertEqual(
+            normalize_tls_fingerprint(self.fingerprint.upper()), self.fingerprint
+        )
+        with self.assertRaises(ValueError):
+            normalize_tls_fingerprint(":")
+
+    async def test_password_disabled_and_two_factor(self):
+        self.password_enabled = False
+        with self.assertRaises(PasswordLoginDisabled):
+            await self.client.proxy_hosts()
+        self.assertEqual(self.login_count, 0)
+        self.password_enabled = True
+        self.challenge = True
+        await self.client.health()
+        with self.assertRaises(TwoFactorRequired):
+            await self.client.proxy_hosts()
+        self.assertEqual(self.login_count, 1)
+
+    async def test_product_and_writes_are_guarded(self):
+        with self.assertRaises(ServerChanged):
+            await self.make_client(expected_product=NPM).proxy_hosts()
+        for write in (
+            self.client.set_proxy_enabled,
+            self.client.set_redirection_enabled,
+            self.client.set_stream_enabled,
+            self.client.set_dead_host_enabled,
+        ):
+            with self.assertRaises(UnsupportedControl):
+                await write(1, False)
+        self.assertEqual(self.login_count, 0)
+
+    async def test_http_does_not_send_credentials(self):
+        app = web.Application()
+        app.router.add_get("/api/", self.health)
+        server = TestServer(app)
+        await server.start_server()
+        self.addAsyncCleanup(server.close)
+        client = NpmApi(
+            self.session,
+            str(server.make_url("/")),
+            "reader@example.test",
+            self.password,
+            allow_http=True,
+        )
+        with self.assertRaises(HttpsRequired):
+            await client.proxy_hosts()
+        self.assertEqual(self.login_count, 0)
+
+    async def test_redirect_is_never_followed(self):
+        self.redirect = True
+        with self.assertRaises(UnexpectedStatus):
+            await self.client.proxy_hosts()
+        self.assertEqual(len(self.calls), 3)

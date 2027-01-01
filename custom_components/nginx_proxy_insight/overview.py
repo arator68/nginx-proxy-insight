@@ -3,12 +3,20 @@
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
-from .models import ProxyHost
+from .models import Certificate, ProxyHost
 from .monitoring import MonitoringSettings
-from .probe import HostObservation, current_observation
+from .probe import HostObservation, ProbeTarget, current_observation
 
 if TYPE_CHECKING:
     from .coordinator import Snapshot
+
+
+def certificate_name(
+    certificates: Mapping[int, Certificate] | None, certificate_id: int | None
+) -> str | None:
+    """Resolve the configured certificate from authorized inventory only."""
+    cert = (certificates or {}).get(certificate_id)
+    return cert.nice_name if cert else None
 
 
 def enabled_count(snapshot: "Snapshot", enabled: bool) -> int | None:
@@ -59,6 +67,8 @@ def observed_failure(observation: HostObservation | None) -> str | None:
     """Describe independent failed observations, never diagnose a root cause."""
     if observation is None or observation.http.reachable is not False:
         return None
+    if observation.http.tls_error is not None:
+        return observation.http.tls_error
     if observation.http.status is not None:
         return (
             "http_error_and_tcp_failure"
@@ -110,6 +120,7 @@ def build_overview(
             else None
         )
         policy = settings.host(host.id)
+        target = ProbeTarget.from_host(host)
         hosts.append(
             {
                 "id": host.id,
@@ -122,6 +133,13 @@ def build_overview(
                 "forward_port": host.forward_port,
                 "forward_scheme": host.forward_scheme,
                 "certificate_id": host.certificate_id,
+                "certificate_name": (
+                    certificate_name(snapshot.certificates, host.certificate_id)
+                    if certificates_enabled
+                    else None
+                ),
+                "probe_scheme": target.url.scheme if target and target.url else None,
+                "tls_error": result.http.tls_error if result else None,
                 "http_reachable": result.http.reachable if result else None,
                 "http_status": result.http.status if result else None,
                 "response_ms": result.http.response_ms if result else None,

@@ -10,7 +10,7 @@ from homeassistant.helpers.entity import EntityCategory
 from .coordinator import NpmConfigEntry
 from .dead_host_overview import dead_host_view
 from .entity import NpmEntity
-from .overview import build_overview
+from .overview import build_overview, certificate_name
 from .redirection_overview import redirection_view
 from .stream_overview import stream_view
 
@@ -125,4 +125,14 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             maintenance=self.coordinator.dead_host_maintenance_ids,
             history_view=dead_hosts.history.view if dead_hosts is not None else None,
         )
+        certificates = (
+            self.coordinator.data.certificates
+            if self.coordinator.monitor_certificates
+            else None
+        )
+        for group in ("redirections", "streams", "dead_hosts"):
+            for row in attrs["overview"][group]["hosts"] or []:
+                row["certificate_name"] = certificate_name(
+                    certificates, row["certificate_id"]
+                )
         return attrs

@@ -11,6 +11,7 @@ from yarl import URL
 
 from .models import DeadHost
 from .probe import CONCURRENT_HOSTS, PROBE_TIMEOUT, ROUND_TIMEOUT, literal_host
+from .tls import ProbeSSL, classify_tls_error
 
 EXPECTED_STATUS = 404
 
@@ -45,10 +46,14 @@ class DeadHostObservation:
     matches: bool
     status: int | None = None
     response_ms: float | None = None
+    tls_error: str | None = None
 
 
 async def probe_dead_host(
-    session: aiohttp.ClientSession, target: DeadHostTarget
+    session: aiohttp.ClientSession,
+    target: DeadHostTarget,
+    *,
+    ssl_context: ProbeSSL = True,
 ) -> DeadHostObservation:
     """HEAD with verified TLS, no redirect, no body and no credentials."""
     started = monotonic()
@@ -57,7 +62,7 @@ async def probe_dead_host(
             target.url,
             allow_redirects=False,
             timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT),
-            ssl=True,
+            ssl=ssl_context,
             raise_for_status=False,
         ) as response:
             return DeadHostObservation(
@@ -66,8 +71,8 @@ async def probe_dead_host(
                 response.status,
                 round((monotonic() - started) * 1000, 1),
             )
-    except (aiohttp.ClientError, OSError, TimeoutError, ValueError):
-        return DeadHostObservation(target, False)
+    except (aiohttp.ClientError, OSError, TimeoutError, ValueError) as exc:
+        return DeadHostObservation(target, False, tls_error=classify_tls_error(exc))
 
 
 def current_dead_host(
@@ -85,8 +90,11 @@ class DeadHostRunner:
         self,
         session: aiohttp.ClientSession,
         can_probe: Callable[[int, DeadHostTarget], bool] | None = None,
+        *,
+        ssl_context: ProbeSSL = True,
     ) -> None:
         self.session = session
+        self.ssl_context = ssl_context
         self.can_probe = can_probe
         self._offset = 0
 
@@ -104,7 +112,9 @@ class DeadHostRunner:
         async def worker() -> None:
             for key, target in pending:
                 if self.can_probe is None or self.can_probe(key, target):
-                    results[key] = await probe_dead_host(self.session, target)
+                    results[key] = await probe_dead_host(
+                        self.session, target, ssl_context=self.ssl_context
+                    )
 
         with suppress(TimeoutError):
             async with asyncio.timeout(ROUND_TIMEOUT):

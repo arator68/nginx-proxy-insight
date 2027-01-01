@@ -102,6 +102,11 @@ export default {
   "health_count_problem": "con fallos",
   "health_count_unverified": "no verificados por completo",
   "health_count_disabled": "desactivados",
+  "incident_redirection": "Redirección incorrecta",
+  "incident_dead_host": "Comprobación 404 fallida",
+  "incident_listener_tcp": "Puerto TCP de entrada inaccesible",
+  "incident_slow_stream": "Conexión TCP lenta",
+  "health_partial_inventory": "Inventario parcialmente no disponible; los totales incluyen solo los hosts conocidos.",
   "incident_http": "Fallo HTTP",
   "incident_tcp": "Destino TCP inaccesible",
   "incident_slow": "Respuesta HTTP lenta",
@@ -220,5 +225,13 @@ export default {
   "dead_host_match_count": "Hosts 404 – Correctas",
   "dead_host_match_count_short": "Correctas",
   "dead_host_failed_count": "Hosts 404 – Fallidas",
-  "dead_host_failed_count_short": "Fallidas"
+  "dead_host_failed_count_short": "Fallidas",
+  "https": "HTTPS",
+  "tls_failed": "Error TLS",
+  "tls_untrusted_ca": "Autoridad de certificación no confiable. Añade la CA emisora en los ajustes de confianza HTTPS.",
+  "tls_expired": "El certificado ha caducado.",
+  "tls_not_yet_valid": "El certificado aún no es válido.",
+  "tls_hostname_mismatch": "El certificado no coincide con el nombre del host.",
+  "tls_certificate_invalid": "Falló la verificación del certificado.",
+  "tls_handshake_failed": "Falló la negociación TLS."
 };
