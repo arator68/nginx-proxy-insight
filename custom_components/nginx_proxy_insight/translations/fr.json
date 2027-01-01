@@ -373,7 +373,8 @@
           "select_stream": "Configurer un stream",
           "select_dead_host": "Configurer un hôte 404",
           "tls_settings": "Confiance HTTPS",
-          "certificate_renewal": "Renouvellement des certificats"
+          "certificate_renewal": "Renouvellement des certificats",
+          "certificate_timezone": "Fuseau horaire des certificats"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Activer le renouvellement manuel des certificats"
         }
+      },
+      "certificate_timezone": {
+        "title": "Fuseau horaire des certificats",
+        "description": "Saisissez le fuseau horaire IANA (TZ) configuré dans le conteneur NPMplus, par exemple Europe/Paris. Laissez vide pour conserver les dates locales d’expiration inconnues.",
+        "data": {
+          "certificate_timezone": "Fuseau horaire du serveur NPMplus"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Saisissez un nom d’hôte ou une adresse IP valide.",
       "dead_host_unavailable": "L’hôte 404 sélectionné n’est plus disponible.",
       "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur.",
-      "renewal_unavailable": "La surveillance des certificats et une version de serveur prise en charge sont requises."
+      "renewal_unavailable": "La surveillance des certificats et une version de serveur prise en charge sont requises.",
+      "invalid_certificate_timezone": "Saisissez un fuseau horaire IANA valide.",
+      "certificate_timezone_required": "Configurez le fuseau horaire de NPMplus avant d’activer le renouvellement."
     }
   },
   "exceptions": {

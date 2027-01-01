@@ -5,6 +5,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_PASSWORD, CONF_URL, CONF_USERNAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
+from homeassistant.util.dt import async_get_time_zone
 
 from .api import (
     AuthenticationFailed,
@@ -23,6 +24,7 @@ from .const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATE_RENEWAL,
+    CONF_CERTIFICATE_TIMEZONE,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_CA_PEM,
@@ -258,6 +260,11 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 "global_settings",
                 "tls_settings",
                 "certificate_renewal",
+                *(
+                    ["certificate_timezone"]
+                    if self.config_entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS
+                    else []
+                ),
                 "select_host",
                 "select_redirection_host",
                 "select_stream",
@@ -281,6 +288,11 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                 or not coordinator.data.health.supports_certificate_renewal
             ):
                 errors[CONF_CERTIFICATE_RENEWAL] = "renewal_unavailable"
+            elif enabled and (
+                coordinator.data.health.product == NPMPLUS
+                and coordinator.certificate_timezone is None
+            ):
+                errors[CONF_CERTIFICATE_RENEWAL] = "certificate_timezone_required"
             else:
                 options[CONF_CERTIFICATE_RENEWAL] = enabled
                 return self.async_create_entry(title="", data=options)
@@ -293,6 +305,45 @@ class NpmOptionsFlow(config_entries.OptionsFlowWithReload):
                         CONF_CERTIFICATE_RENEWAL,
                         default=options.get(CONF_CERTIFICATE_RENEWAL, False),
                     ): selector.BooleanSelector(),
+                }
+            ),
+        )
+
+    async def async_step_certificate_timezone(self, user_input=None):
+        """Confirm the NPMplus container's own IANA timezone, not HA's zone."""
+        options = dict(self.config_entry.options)
+        errors = {}
+        if self.config_entry.data.get(CONF_SERVER_PRODUCT) != NPMPLUS:
+            return await self.async_step_init()
+        if user_input is not None:
+            name = user_input.get(CONF_CERTIFICATE_TIMEZONE, "").strip()
+            timezone = None
+            if name:
+                try:
+                    timezone = await async_get_time_zone(name)
+                except ValueError:
+                    pass
+            if name and timezone is None:
+                errors[CONF_CERTIFICATE_TIMEZONE] = "invalid_certificate_timezone"
+            else:
+                coordinator = getattr(self.config_entry, "runtime_data", None)
+                if coordinator is not None and coordinator.maintenance_busy:
+                    return self.async_abort(reason="maintenance_busy")
+                if name:
+                    options[CONF_CERTIFICATE_TIMEZONE] = name
+                else:
+                    options.pop(CONF_CERTIFICATE_TIMEZONE, None)
+                    options[CONF_CERTIFICATE_RENEWAL] = False
+                return self.async_create_entry(title="", data=options)
+        return self.async_show_form(
+            step_id="certificate_timezone",
+            errors=errors,
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        CONF_CERTIFICATE_TIMEZONE,
+                        default=options.get(CONF_CERTIFICATE_TIMEZONE, ""),
+                    ): selector.TextSelector(),
                 }
             ),
         )

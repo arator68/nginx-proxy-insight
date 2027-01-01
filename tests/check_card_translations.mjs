@@ -772,3 +772,16 @@ renewedCert.attributes.overview.certificates[0].renewal.status = "renewed";
 card.hass = {...hass("de-DE", {[example.entity_id]:renewedCert}), user:{is_admin:true}, callService:service};
 assert.ok(content.innerHTML.includes(dictionaries.de.renewal_renewed));
 console.log("Certificate renewal: backend opt-in, admin-only control, cancellation, revocation warning, duplicate prevention and status passed.");
+
+const unknownZone = structuredClone(certExample);
+unknownZone.attributes.overview.certificate_timezone_required = true;
+delete unknownZone.attributes.overview.certificates[0].renewal;
+unknownZone.attributes.overview.certificates[0].expires_on = null;
+card.hass = {...hass("de-DE", {[example.entity_id]:unknownZone}), user:{is_admin:true}, callService:service};
+assert.ok(content.innerHTML.includes(dictionaries.de.certificate_timezone_required));
+assert.ok(!content.innerHTML.includes("data-renew-certificate"));
+const confirmedZone = structuredClone(unknownZone);
+confirmedZone.attributes.overview.certificate_timezone_required = false;
+card.hass = {...hass("de-DE", {[example.entity_id]:confirmedZone}), user:{is_admin:true}, callService:service};
+assert.ok(!content.innerHTML.includes(dictionaries.de.certificate_timezone_required));
+console.log("NPMplus timezone guidance follows backend configuration state.");

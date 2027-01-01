@@ -373,7 +373,8 @@
           "select_stream": "Configurar un stream",
           "select_dead_host": "Configurar un host 404",
           "tls_settings": "Confianza HTTPS",
-          "certificate_renewal": "Renovación de certificados"
+          "certificate_renewal": "Renovación de certificados",
+          "certificate_timezone": "Zona horaria de certificados"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Activar la renovación manual de certificados"
         }
+      },
+      "certificate_timezone": {
+        "title": "Zona horaria de certificados",
+        "description": "Introduce la zona horaria IANA (TZ) configurada en el contenedor NPMplus, por ejemplo Europe/Madrid. Déjala vacía para mantener desconocidas las fechas de caducidad locales.",
+        "data": {
+          "certificate_timezone": "Zona horaria del servidor NPMplus"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Introduce un nombre de host o una IP válidos.",
       "dead_host_unavailable": "El host 404 seleccionado ya no está disponible.",
       "invalid_probe_ca": "Introduce certificados públicos de CA válidos en PEM, sin claves privadas ni certificados de servidor.",
-      "renewal_unavailable": "Se requieren la supervisión de certificados y una versión de servidor compatible."
+      "renewal_unavailable": "Se requieren la supervisión de certificados y una versión de servidor compatible.",
+      "invalid_certificate_timezone": "Introduce una zona horaria IANA válida.",
+      "certificate_timezone_required": "Configura la zona horaria de NPMplus antes de habilitar la renovación."
     }
   },
   "exceptions": {

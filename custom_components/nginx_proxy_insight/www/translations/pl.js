@@ -241,5 +241,6 @@ export default {
   "renewal_renewed": "Odnowienie potwierdzone przez NPM",
   "renewal_unconfirmed": "Odnowienie niepotwierdzone. Sprawdź NPM przed ponowną próbą.",
   "renewal_failed": "Odnowienie nie rozpoczęło się. Sprawdź certyfikat i dostęp do API.",
-  "renewal_denied": "Wymagane są uprawnienia do zarządzania certyfikatami."
+  "renewal_denied": "Wymagane są uprawnienia do zarządzania certyfikatami.",
+  "certificate_timezone_required": "Ustaw strefę czasową serwera NPMplus w opcjach integracji, aby wyświetlać czas wygaśnięcia certyfikatów."
 };

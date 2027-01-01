@@ -373,7 +373,8 @@
           "select_stream": "Configure a stream",
           "select_dead_host": "Configure a 404 host",
           "tls_settings": "HTTPS trust settings",
-          "certificate_renewal": "Certificate renewal"
+          "certificate_renewal": "Certificate renewal",
+          "certificate_timezone": "Certificate time zone"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Enable manual certificate renewal"
         }
+      },
+      "certificate_timezone": {
+        "title": "Certificate time zone",
+        "description": "Enter the IANA time zone configured in the NPMplus container (TZ), e.g. Europe/Berlin. Leave empty to keep local expiry times unknown.",
+        "data": {
+          "certificate_timezone": "NPMplus server time zone"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Enter a valid hostname or IP address.",
       "dead_host_unavailable": "The selected 404 host is no longer available.",
       "invalid_probe_ca": "Enter valid public CA certificates in PEM format, without private keys or server certificates.",
-      "renewal_unavailable": "Certificate monitoring and a supported server version are required."
+      "renewal_unavailable": "Certificate monitoring and a supported server version are required.",
+      "invalid_certificate_timezone": "Enter a valid IANA time zone.",
+      "certificate_timezone_required": "Configure the NPMplus time zone before enabling renewal."
     }
   },
   "exceptions": {

@@ -16,6 +16,7 @@ CONF_TLS_FINGERPRINT = "tls_fingerprint"
 CONF_ALLOW_HTTP = "allow_http"
 CONF_CERTIFICATES = "monitor_certificates"
 CONF_CERTIFICATE_RENEWAL = "certificate_renewal"
+CONF_CERTIFICATE_TIMEZONE = "certificate_timezone"
 CONF_AUTO_CLEANUP = "auto_cleanup"
 UPDATE_INTERVAL = timedelta(seconds=60)
 CONF_ACTIVE_PROBES = "active_probes"

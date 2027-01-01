@@ -241,5 +241,6 @@ export default {
   "renewal_renewed": "Renouvellement confirmé par NPM",
   "renewal_unconfirmed": "Renouvellement non confirmé. Vérifiez NPM avant de réessayer.",
   "renewal_failed": "Renouvellement non démarré. Vérifiez le certificat et l'accès API.",
-  "renewal_denied": "L'autorisation de gestion des certificats est requise."
+  "renewal_denied": "L'autorisation de gestion des certificats est requise.",
+  "certificate_timezone_required": "Définissez le fuseau horaire du serveur NPMplus dans les options de l’intégration pour afficher l’expiration des certificats."
 };

@@ -241,5 +241,6 @@ export default {
   "renewal_renewed": "Vernieuwing bevestigd door NPM",
   "renewal_unconfirmed": "Vernieuwing niet bevestigd. Controleer NPM voordat u het opnieuw probeert.",
   "renewal_failed": "Vernieuwing niet gestart. Controleer het certificaat en de API-toegang.",
-  "renewal_denied": "Rechten voor certificaatbeheer zijn vereist."
+  "renewal_denied": "Rechten voor certificaatbeheer zijn vereist.",
+  "certificate_timezone_required": "Stel de tijdzone van de NPMplus-server in de integratieopties in om de vervaltijd van certificaten te tonen."
 };

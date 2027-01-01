@@ -10,6 +10,7 @@ from homeassistant.helpers.entity import EntityCategory
 from .coordinator import NpmConfigEntry
 from .dead_host_overview import dead_host_view
 from .entity import NpmEntity
+from .models import NPMPLUS
 from .overview import build_overview, certificate_name
 from .redirection_overview import redirection_view
 from .stream_overview import stream_view
@@ -129,6 +130,11 @@ class NpmOverviewSensor(NpmEntity, SensorEntity):
             self.coordinator.data.certificates
             if self.coordinator.monitor_certificates
             else None
+        )
+        attrs["overview"]["certificate_timezone_required"] = (
+            self.coordinator.monitor_certificates
+            and self.coordinator.data.health.product == NPMPLUS
+            and self.coordinator.certificate_timezone is None
         )
         for row in attrs["overview"]["certificates"] or []:
             action = self.coordinator.certificate_renewal.view(certificates[row["id"]])

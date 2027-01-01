@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 
 import aiohttp
 from yarl import URL
@@ -131,6 +131,7 @@ class NpmApi:
         timeout: float = 15,
         expected_product: str | None = None,
         tls_fingerprint: str | None = None,
+        certificate_timezone: tzinfo | None = None,
     ) -> None:
         if timeout <= 0:
             raise ValueError("Timeout must be positive")
@@ -145,6 +146,7 @@ class NpmApi:
         if expected_product not in (None, NPM, NPMPLUS):
             raise ValueError("Unknown server product")
         self._expected_product = expected_product
+        self._certificate_timezone = certificate_timezone
         self._health: Health | None = None
         self._identity = identity
         self._secret = secret
@@ -335,7 +337,17 @@ class NpmApi:
     async def certificates(self) -> tuple[Certificate, ...]:
         """Fetch certificate metadata; do not retain raw certificate secrets."""
         data = await self._authenticated_get("/api/nginx/certificates")
-        return parse_inventory(data, Certificate)
+        return parse_inventory(
+            data,
+            Certificate,
+            product=self.product,
+            certificate_timezone=self._certificate_timezone,
+        )
+
+    def _parse_certificate(self, data: object) -> Certificate:
+        return Certificate.from_json(
+            data, product=self.product, certificate_timezone=self._certificate_timezone
+        )
 
     async def renew_certificate(
         self, expected: Certificate, *, acknowledge_revocation: bool = False
@@ -359,7 +371,13 @@ class NpmApi:
                     health.status != "OK"
                     or health.setup is False
                     or not health.supports_certificate_renewal
-                    or (health.product == NPMPLUS and not acknowledge_revocation)
+                    or (
+                        health.product == NPMPLUS
+                        and (
+                            not acknowledge_revocation
+                            or self._certificate_timezone is None
+                        )
+                    )
                 ):
                     raise UnsupportedControl("Certificate renewal is not authorized")
                 token = await self._ensure_token()
@@ -379,7 +397,7 @@ class NpmApi:
                         and permissions.get("certificates") == "manage"
                     ):
                         raise PermissionDenied("Certificate manage access required")
-                    current = Certificate.from_json(
+                    current = self._parse_certificate(
                         await self._request("GET", path, token=token)
                     )
                 except AuthenticationFailed:
@@ -390,7 +408,7 @@ class NpmApi:
             # A timeout, malformed acknowledgement or backend error can occur
             # after a renewal (or revocation). No write retry is safe.
             try:
-                result = Certificate.from_json(
+                result = self._parse_certificate(
                     await self._request(
                         "POST",
                         f"{path}/renew",
@@ -403,7 +421,7 @@ class NpmApi:
                     or result.renewal_identity != expected.renewal_identity
                 ):
                     raise InvalidResponse("Unexpected renewal acknowledgement")
-                observed = Certificate.from_json(await self._authenticated_get(path))
+                observed = self._parse_certificate(await self._authenticated_get(path))
                 if observed != result:
                     raise InvalidResponse("Certificate renewal readback differs")
             except AuthenticationFailed:

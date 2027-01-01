@@ -147,6 +147,7 @@ def test_native_translation_key_parity():
             "global_settings",
             "tls_settings",
             "certificate_renewal",
+            "certificate_timezone",
             "select_host",
             "select_redirection_host",
             "select_stream",
@@ -170,6 +171,11 @@ def test_native_translation_key_parity():
             "certificate_renewal"
         }
         assert translated["options"]["error"]["renewal_unavailable"]
+        assert set(translated["options"]["step"]["certificate_timezone"]["data"]) == {
+            "certificate_timezone"
+        }
+        assert translated["options"]["error"]["certificate_timezone_required"]
+        assert translated["options"]["error"]["invalid_certificate_timezone"]
         assert set(translated["services"]["renew_certificate"]["fields"]) == {
             "entry_id",
             "certificate_id",

@@ -41,6 +41,7 @@ from custom_components.nginx_proxy_insight.const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
     CONF_CERTIFICATE_RENEWAL,
+    CONF_CERTIFICATE_TIMEZONE,
     CONF_CERTIFICATES,
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_CA_PEM,
@@ -2894,12 +2895,64 @@ async def test_npmplus_renewal_options_require_verified_build(hass, entry, api):
     result = await hass.config_entries.options.async_configure(
         form["flow_id"], user_input={CONF_CERTIFICATE_RENEWAL: True}
     )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {
+        CONF_CERTIFICATE_RENEWAL: "certificate_timezone_required"
+    }
+    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
+    assert hass.states.get(overview_id).attributes["overview"][
+        "certificate_timezone_required"
+    ]
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    tz_form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "certificate_timezone"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: "No/SuchZone"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {
+        CONF_CERTIFICATE_TIMEZONE: "invalid_certificate_timezone"
+    }
+    result = await hass.config_entries.options.async_configure(
+        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: "Europe/Berlin"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.options[CONF_CERTIFICATE_TIMEZONE] == "Europe/Berlin"
+    assert entry.runtime_data.certificate_timezone.key == "Europe/Berlin"
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "certificate_renewal"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        form["flow_id"], user_input={CONF_CERTIFICATE_RENEWAL: True}
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     assert entry.options[CONF_CERTIFICATE_RENEWAL] is True
-    overview_id = entity_id(hass, entry, "sensor", "instance:dashboard_overview")
-    cert = hass.states.get(overview_id).attributes["overview"]["certificates"][0]
-    assert cert["renewal"]["experimental"] is True
+    overview = hass.states.get(overview_id).attributes["overview"]
+    assert not overview["certificate_timezone_required"]
+    assert overview["certificates"][0]["renewal"]["experimental"] is True
+
+    # Removing the zone disables renewal but retains the certificate registry.
+    menu = await hass.config_entries.options.async_init(entry.entry_id)
+    tz_form = await hass.config_entries.options.async_configure(
+        menu["flow_id"], user_input={"next_step_id": "certificate_timezone"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        tz_form["flow_id"], user_input={CONF_CERTIFICATE_TIMEZONE: ""}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert not entry.options.get(CONF_CERTIFICATE_RENEWAL)
+    assert CONF_CERTIFICATE_TIMEZONE not in entry.options
+    overview = hass.states.get(overview_id).attributes["overview"]
+    assert overview["certificate_timezone_required"]
+    assert "renewal" not in overview["certificates"][0]
+    assert entity_id(
+        hass, entry, "sensor", f"certificate:{certificate().id}:expires_on"
+    )
     api.renew_certificate.assert_not_awaited()
 
 
@@ -2911,7 +2964,10 @@ async def test_certificate_renewal_busy_plus_warning_and_unconfirmed(
     hass.config_entries.async_update_entry(
         entry,
         data={**entry.data, CONF_SERVER_PRODUCT: NPMPLUS},
-        options={CONF_CERTIFICATE_RENEWAL: True},
+        options={
+            CONF_CERTIFICATE_RENEWAL: True,
+            CONF_CERTIFICATE_TIMEZONE: "Europe/Berlin",
+        },
     )
     api.health.return_value = Health(
         "OK", True, "2026-12-19-r1-2587d0b-2.15.1", NPMPLUS, True

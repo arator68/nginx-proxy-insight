@@ -59,6 +59,10 @@ class CertificateRenewal:
             and self.coordinator.last_update_success
             and self.coordinator.data is not None
             and self.coordinator.data.health.supports_certificate_renewal
+            and (
+                self.coordinator.data.health.product != NPMPLUS
+                or self.coordinator.certificate_timezone is not None
+            )
         )
 
     def view(self, certificate: Certificate) -> dict | None:

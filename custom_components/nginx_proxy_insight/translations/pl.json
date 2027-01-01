@@ -373,7 +373,8 @@
           "select_stream": "Skonfiguruj strumień",
           "select_dead_host": "Skonfiguruj host 404",
           "tls_settings": "Zaufanie HTTPS",
-          "certificate_renewal": "Odnawianie certyfikatów"
+          "certificate_renewal": "Odnawianie certyfikatów",
+          "certificate_timezone": "Strefa czasowa certyfikatów"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Włącz ręczne odnawianie certyfikatów"
         }
+      },
+      "certificate_timezone": {
+        "title": "Strefa czasowa certyfikatów",
+        "description": "Wprowadź strefę czasową IANA (TZ) skonfigurowaną w kontenerze NPMplus, np. Europe/Warsaw. Pozostaw puste pole, aby lokalne czasy wygaśnięcia pozostały nieznane.",
+        "data": {
+          "certificate_timezone": "Strefa czasowa serwera NPMplus"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Wprowadź poprawną nazwę hosta lub adres IP.",
       "dead_host_unavailable": "Wybrany host 404 nie jest już dostępny.",
       "invalid_probe_ca": "Wprowadź poprawne publiczne certyfikaty CA w formacie PEM, bez kluczy prywatnych lub certyfikatów serwera.",
-      "renewal_unavailable": "Wymagane jest monitorowanie certyfikatów i obsługiwana wersja serwera."
+      "renewal_unavailable": "Wymagane jest monitorowanie certyfikatów i obsługiwana wersja serwera.",
+      "invalid_certificate_timezone": "Wprowadź prawidłową strefę czasową IANA.",
+      "certificate_timezone_required": "Skonfiguruj strefę czasową NPMplus przed włączeniem odnawiania."
     }
   },
   "exceptions": {

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, DummyCookieJar, web
 from aiohttp.test_utils import TestServer
@@ -790,7 +791,10 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
             str(self.server.make_url("/")),
             "reader@example.test",
             self.password,
-            **({"tls_fingerprint": self.fingerprint} | kwargs),
+            **(
+                {"tls_fingerprint": self.fingerprint, "certificate_timezone": UTC}
+                | kwargs
+            ),
         )
 
     def record(self, request):
@@ -871,7 +875,7 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
                 },
             ],
             "dead-hosts": [{"id": 5}],
-            "certificates": [{"id": 6, "expires_on": "2030-01-01T00:00:00.000Z"}],
+            "certificates": [self.renew_payload],
         }
         return web.json_response(items[request.match_info["kind"]])
 
@@ -908,6 +912,23 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(writes), 1)
         self.assertIn(writes[0][2], self.sessions)
         self.assertEqual(len(self.session.cookie_jar), 0)
+
+    async def test_npmplus_local_expiry_and_exact_renewal_readback(self):
+        zone = ZoneInfo("Europe/Berlin")
+        client = self.make_client(certificate_timezone=zone)
+        no_zone = self.make_client(certificate_timezone=None)
+        self.renew_payload["expires_on"] = "2027-01-07 17:08:30"
+        (before,) = await client.certificates()
+        self.assertEqual(before.expires_on, datetime(2027, 1, 7, 16, 8, 30, tzinfo=UTC))
+        (unknown,) = await no_zone.certificates()
+        self.assertIsNone(unknown.expires_on)
+        with self.assertRaises(UnsupportedControl):
+            await no_zone.renew_certificate(before, acknowledge_revocation=True)
+        self.assertFalse(any(c[1].endswith("/renew") for c in self.calls))
+        renewed = await client.renew_certificate(before, acknowledge_revocation=True)
+        self.assertEqual(renewed.expires_on, datetime(2030, 1, 7, 2, tzinfo=UTC))
+        self.assertEqual((await client.certificates())[0], renewed)
+        self.assertEqual(sum(c[1].endswith("/renew") for c in self.calls), 1)
 
     async def test_certificate_renewal_requires_exact_npmplus_build(self):
         before = Certificate.from_json(self.renew_payload)

@@ -373,7 +373,8 @@
           "select_stream": "Configura uno stream",
           "select_dead_host": "Configura un host 404",
           "tls_settings": "Attendibilità HTTPS",
-          "certificate_renewal": "Rinnovo certificati"
+          "certificate_renewal": "Rinnovo certificati",
+          "certificate_timezone": "Fuso orario dei certificati"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Abilita il rinnovo manuale dei certificati"
         }
+      },
+      "certificate_timezone": {
+        "title": "Fuso orario dei certificati",
+        "description": "Inserisci il fuso orario IANA (TZ) configurato nel container NPMplus, ad esempio Europe/Rome. Lascia vuoto per mantenere sconosciute le scadenze locali.",
+        "data": {
+          "certificate_timezone": "Fuso orario del server NPMplus"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Inserisci un nome host o un indirizzo IP valido.",
       "dead_host_unavailable": "L’host 404 selezionato non è più disponibile.",
       "invalid_probe_ca": "Inserisci certificati pubblici di CA validi in formato PEM, senza chiavi private o certificati server.",
-      "renewal_unavailable": "Sono necessari il monitoraggio dei certificati e una versione del server supportata."
+      "renewal_unavailable": "Sono necessari il monitoraggio dei certificati e una versione del server supportata.",
+      "invalid_certificate_timezone": "Inserisci un fuso orario IANA valido.",
+      "certificate_timezone_required": "Configura il fuso orario di NPMplus prima di abilitare il rinnovo."
     }
   },
   "exceptions": {

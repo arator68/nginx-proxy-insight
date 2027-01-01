@@ -241,5 +241,6 @@ export default {
   "renewal_renewed": "Erneuerung von NPM bestätigt",
   "renewal_unconfirmed": "Erneuerung nicht bestätigt. Bitte NPM vor einem erneuten Versuch prüfen.",
   "renewal_failed": "Erneuerung nicht gestartet. Aktuelles Zertifikat und API-Zugriff prüfen.",
-  "renewal_denied": "Berechtigung zur Zertifikatsverwaltung erforderlich."
+  "renewal_denied": "Berechtigung zur Zertifikatsverwaltung erforderlich.",
+  "certificate_timezone_required": "Lege die NPMplus-Serverzeitzone in den Integrationsoptionen fest, um den Zertifikatsablauf anzuzeigen."
 };

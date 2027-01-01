@@ -68,6 +68,10 @@ Automatic cleanup is disabled by default; enabling it permits HA device/entity r
 
 ### Optional manual certificate renewal
 
+For NPMplus, first configure **Certificate time zone** with the container's
+actual IANA TZ (e.g. `Europe/Berlin`). Naive certificate expiry remains unknown
+until the zone is confirmed. NPM continues to interpret its SQL expiry as UTC.
+
 Under **Configure → Certificate renewal**, enable **manual certificate renewal**
 for the selected instance (off by default). Only Home Assistant administrators
 can request a renewal, and the NPM account must have certificate management
@@ -99,8 +103,9 @@ lock out the NPM web UI, scheduler or another client.
 NPM 2.17.1 certificate issuance and native renewal were exercised locally
 with an isolated Pebble ACME server, including a change from a 90-day to a
 six-day certificate. Both API variants have mock HTTP/HTTPS regression
-coverage. Live Home Assistant action testing and real NPMplus testing are
-still required before a stable release.
+coverage. NPM 2.17.1 renewal through Home Assistant and NPMplus certificate
+issuance and monitoring have been verified with Pebble; NPMplus renewal
+through Home Assistant is still pending.
 
 ## Development
 

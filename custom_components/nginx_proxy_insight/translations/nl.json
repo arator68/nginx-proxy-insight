@@ -373,7 +373,8 @@
           "select_stream": "Een stream configureren",
           "select_dead_host": "Configureer een 404-host",
           "tls_settings": "HTTPS-vertrouwensinstellingen",
-          "certificate_renewal": "Certificaatvernieuwing"
+          "certificate_renewal": "Certificaatvernieuwing",
+          "certificate_timezone": "Tijdzone certificaten"
         }
       },
       "global_settings": {
@@ -481,6 +482,13 @@
         "data": {
           "certificate_renewal": "Handmatige certificaatvernieuwing inschakelen"
         }
+      },
+      "certificate_timezone": {
+        "title": "Tijdzone certificaten",
+        "description": "Voer de IANA-tijdzone van de NPMplus-container (TZ) in, bijvoorbeeld Europe/Amsterdam. Laat leeg om lokale vervaltijden onbekend te houden.",
+        "data": {
+          "certificate_timezone": "Tijdzone NPMplus-server"
+        }
       }
     },
     "abort": {
@@ -499,7 +507,9 @@
       "invalid_stream_probe_host": "Voer een geldige hostnaam of IP-adres in.",
       "dead_host_unavailable": "De geselecteerde 404-host is niet meer beschikbaar.",
       "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten.",
-      "renewal_unavailable": "Certificaatbewaking en een ondersteunde serverversie zijn vereist."
+      "renewal_unavailable": "Certificaatbewaking en een ondersteunde serverversie zijn vereist.",
+      "invalid_certificate_timezone": "Voer een geldige IANA-tijdzone in.",
+      "certificate_timezone_required": "Configureer de NPMplus-tijdzone voordat je vernieuwing inschakelt."
     }
   },
   "exceptions": {

@@ -1,7 +1,7 @@
 """Validated, explicitly allowlisted Nginx Proxy Manager API data."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 from hashlib import sha256
 
 NPM = "npm"
@@ -82,12 +82,14 @@ def timestamp(value: object) -> datetime:
     return result
 
 
-def certificate_timestamp(value: object) -> datetime:
-    """Accept the NPM certificate database's UTC SQL datetime format.
+def certificate_timestamp(
+    value: object, *, source_timezone: tzinfo | None = UTC
+) -> datetime | None:
+    """Resolve the exact SQL datetime using a known source zone, never a guess.
 
-    This field is special: NPM returns the certificate expiry as a bare,
-    second-precision YYYY-MM-DD HH:MM:SS string. Do not extend that exception
-    to token timestamps or arbitrary timezone-less ISO strings.
+    NPM writes UTC; NPMplus writes the container's local time. If that zone
+    is unknown or a DST transition makes the local time ambiguous/nonexistent,
+    preserve the certificate inventory but leave the expiry unknown.
     """
     if isinstance(value, str):
         try:
@@ -99,7 +101,15 @@ def certificate_timestamp(value: object) -> datetime:
                 parsed.tzinfo is None
                 and parsed.isoformat(sep=" ", timespec="seconds") == value
             ):
-                return parsed.replace(tzinfo=UTC)
+                if source_timezone is None:
+                    return None
+                candidates = set()
+                for fold in (0, 1):
+                    local = parsed.replace(tzinfo=source_timezone, fold=fold)
+                    utc = local.astimezone(UTC)
+                    if utc.astimezone(source_timezone).replace(tzinfo=None) == parsed:
+                        candidates.add(utc)
+                return candidates.pop() if len(candidates) == 1 else None
     return timestamp(value)
 
 
@@ -591,7 +601,13 @@ class Certificate:
         ).hexdigest()
 
     @classmethod
-    def from_json(cls, value: object) -> "Certificate":
+    def from_json(
+        cls,
+        value: object,
+        *,
+        product: str = NPM,
+        certificate_timezone: tzinfo | None = None,
+    ) -> "Certificate":
         data = object_value(value)
         expiry = data.get("expires_on")
         return cls(
@@ -599,19 +615,37 @@ class Certificate:
             nice_name=optional_string(data.get("nice_name")),
             domain_names=domains(data.get("domain_names")),
             provider=optional_string(data.get("provider")),
-            expires_on=certificate_timestamp(expiry) if expiry is not None else None,
+            expires_on=(
+                certificate_timestamp(
+                    expiry,
+                    source_timezone=certificate_timezone if product == NPMPLUS else UTC,
+                )
+                if expiry is not None
+                else None
+            ),
         )
 
 
 def parse_inventory[
     Record: (ProxyHost, Certificate, RedirectionHost, Stream, DeadHost)
 ](
-    payload: object, model: type[Record], *, product: str = NPM
+    payload: object,
+    model: type[Record],
+    *,
+    product: str = NPM,
+    certificate_timezone: tzinfo | None = None,
 ) -> tuple[Record, ...]:
     """Accept a valid list atomically; reject duplicate resource identifiers."""
     if not isinstance(payload, list):
         raise InvalidResponse("Expected an inventory list")
-    if model in (ProxyHost, RedirectionHost, Stream):
+    if model is Certificate:
+        records = tuple(
+            model.from_json(
+                item, product=product, certificate_timezone=certificate_timezone
+            )
+            for item in payload
+        )
+    elif model in (ProxyHost, RedirectionHost, Stream):
         records = tuple(model.from_json(item, product=product) for item in payload)
     else:
         records = tuple(model.from_json(item) for item in payload)

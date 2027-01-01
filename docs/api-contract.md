@@ -30,7 +30,7 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 - Certificates only retain ID, name, domain list, provider and expiry. Raw certificate `meta`, private keys, DNS credentials and arbitrary NPM nginx error messages are not retained in models.
 - IDs come from NPM and are scoped by the Home Assistant config entry and resource type. Domain names and forwarding addresses may change without changing identity.
 - Lists must be valid JSON arrays with well-formed resource records and unique IDs. An empty successful list and a failed request are distinct. However, a successful list is not proof of a user's visibility over all resources; ownership and permission filtering must be considered before cleanup.
-- Certificate expiry accepts explicit time zones and the exact database format `YYYY-MM-DD HH:MM:SS` as UTC. The latter was verified against the original certificate's GMT expiry on NPM 2.17.1 with a CET container and matches the [NPMplus certificate writer](https://github.com/ZoeyVid/NPMplus/blob/develop/backend/internal/certificate.js), which explicitly formats UTC. Other ambiguous timestamp formats (including timezone-less ISO with a `T`) remain rejected; token timestamp validation is unchanged.
+- Certificate expiry accepts explicit time zones and the exact database format `YYYY-MM-DD HH:MM:SS`. NPM 2.17.1 writes UTC. The [NPMplus certificate writer](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js) formats local container time with Day.js, verified against the actual GMT certificate expiry in a Europe/Berlin container. The NPMplus health API does not expose the container's TZ, so configure it per instance as an IANA zone; do not assume the Home Assistant zone. Naive SQL expiry is unknown until configured, and ambiguous or nonexistent DST local times remain unknown. Other ambiguous timestamp formats (including timezone-less ISO with a `T`) remain rejected; token timestamp validation is unchanged.
 - Certificate permissions, authentication, invalid response, server errors and transport failures are distinct. Optional cleanup is enabled explicitly. On NPM v2.17.1, the account visibility and view/manage rights must match before and after the inventory; two complete successful observations from the same user must confirm absence, separated by one polling interval. Failed or restricted observations reset the evidence. Only integration-owned HA resource devices are eligible. No NPM write is performed.
 
 ## Not in this phase
@@ -101,7 +101,8 @@ and
 [NPMplus 2026-12-19-r1](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/routes/nginx/certificates.js).
 The latter reports the exact full API version `2026-12-19-r1-2587d0b-2.15.1`,
 not just the container release tag. The allowlist matches this exact build;
-other hashes, release tags and base versions remain blocked.
+other hashes, release tags and base versions remain blocked. NPMplus also
+requires a confirmed container time zone for renewal.
 
 | Endpoint | Purpose |
 | --- | --- |

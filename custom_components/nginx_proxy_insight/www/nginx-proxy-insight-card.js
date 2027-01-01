@@ -607,7 +607,7 @@ class NginxProxyInsightCard extends HTMLElement {
       showHeader ? [attributes?.instance_name, view?.api_status, view?.version] : null,
       showSummary ? [view?.counts, view?.probes_enabled] : null,
       showHosts ? [view?.hosts, view?.probes_enabled] : null,
-      showCertificates ? [view?.certificates, view?.certificates_enabled] : null,
+      showCertificates ? [view?.certificates, view?.certificates_enabled, view?.certificate_timezone_required] : null,
       showRedirectionSummary ? [view?.redirections?.counts, view?.redirections?.probes_enabled] : null,
       showRedirectionHosts ? [view?.redirections?.hosts, view?.redirections?.probes_enabled] : null,
       showStreamSummary ? [view?.streams?.counts, view?.streams?.probes_enabled] : null,
@@ -677,7 +677,7 @@ class NginxProxyInsightCard extends HTMLElement {
       ${showStreams ? this._streamHosts(view.streams, openHosts, showStreamSummary) : ""}
       ${showDeadHostSummary ? this._deadHostSummary(view.dead_hosts) : ""}
       ${showDeadHosts ? this._deadHosts(view.dead_hosts, openHosts, showDeadHostSummary) : ""}
-      ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
+      ${showCertificates ? `<section class="section" data-section="certificates"><h3>${this._t("certificates")}</h3>${view.certificate_timezone_required === true ? `<div class="hint warning">${this._t("certificate_timezone_required")}</div>` : ""}${certificates || `<div class="empty">${this._t(certHint)}</div>`}</section>` : ""}`;
     if (restoreFocus && focusedId !== null) {
       const row = [...this._content.querySelectorAll("details[data-host-id]")]
         .find((item) => item.dataset.hostId === focusedId);
