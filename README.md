@@ -16,6 +16,30 @@ Independent Home Assistant integration for monitoring of Nginx Proxy Manager (re
 
 NPM's reported nginx configuration state does **not** prove that an upstream service is reachable. Optional active reachability checks are separate from reported configuration flags. The integration is read-only except for explicitly opted-in, user-triggered coupled maintenance activation.
 
+## Dashboard examples
+
+Real observations from a Home Assistant installation with Nginx Proxy Manager 2.17.1, using the **Insight** appearance. Hostnames, the API address and the certificate display name have been anonymized; the observed measurements and statuses are unchanged. The unreachable TCP test stream is intentional and demonstrates the central health summary.
+
+### Health overview and SSL certificates
+
+![Health overview with one deliberately failed TCP stream and certificate inventory](docs/screenshots/health-certificates.webp)
+
+### Proxy hosts
+
+![Proxy host summary and HTTP or HTTPS reachability](docs/screenshots/proxy-hosts.webp)
+
+### Redirection hosts
+
+![Independent redirection-host status and observed redirect](docs/screenshots/redirection-hosts.webp)
+
+### Streams
+
+![TCP stream monitoring showing an intentional unreachable listener](docs/screenshots/streams.webp)
+
+### 404 hosts
+
+![404 host overview showing a correct HTTP 404 response](docs/screenshots/404-hosts.webp)
+
 ## Setup
 
 Home Assistant Core 2026.10.4 or newer (development tests currently run on 2026.10.4). The target NPM API is v2.17.1; installation, inventory reading, active reachability and backend failure/recovery were tested against this version. Other server versions still require testing.
