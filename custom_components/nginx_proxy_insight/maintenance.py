@@ -308,6 +308,8 @@ class MaintenanceController:
             # Local maintenance from earlier versions never confers ownership.
             self.persist(host_id, False)
             return
+        if coordinator.certificate_renewal.busy:
+            raise _error("renewal_busy")
         try:
             health = await coordinator.api.health()
         except (NpmError, InvalidResponse) as err:

@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
 from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, DummyCookieJar, web
 from aiohttp.test_utils import TestServer
@@ -22,6 +23,8 @@ from custom_components.nginx_proxy_insight.api import (
     NpmApi,
     PasswordLoginDisabled,
     PermissionDenied,
+    RenewalConflict,
+    RenewalUnconfirmed,
     ServerChanged,
     TwoFactorRequired,
     UnexpectedStatus,
@@ -30,7 +33,12 @@ from custom_components.nginx_proxy_insight.api import (
     normalize_tls_fingerprint,
 )
 from custom_components.nginx_proxy_insight.auth import SESSION_COOKIE
-from custom_components.nginx_proxy_insight.models import NPM, NPMPLUS, InvalidResponse
+from custom_components.nginx_proxy_insight.models import (
+    NPM,
+    NPMPLUS,
+    Certificate,
+    InvalidResponse,
+)
 
 
 class TestUrls(unittest.TestCase):
@@ -78,6 +86,19 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
         self.host_payload = [{"id": 4, "enabled": True}]
         self.host_redirect = False
         self.certificate_status = 200
+        self.certificate_permission = "hidden"
+        self.renew_status = 200
+        self.renew_payload = {
+            "id": 4,
+            "nice_name": "Test Certbot certificate",
+            "domain_names": ["cert.example.test"],
+            "provider": "letsencrypt",
+            "expires_on": "2030-04-01 03:00:00",
+        }
+        self.renew_ack = None
+        self.renew_wait = None
+        self.renew_started = asyncio.Event()
+        self.version = {"major": 2, "minor": 17, "revision": 1}
         self.redirection_status = 200
         self.redirection_payload = [{"id": 4, "forward_http_code": 301}]
         self.reject_tokens = set()
@@ -167,6 +188,8 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             "/api/nginx/redirection-hosts/4/{action}", self._control_write
         )
         app.router.add_get("/api/nginx/certificates", self._certificates)
+        app.router.add_get("/api/nginx/certificates/4", self._certificate_read)
+        app.router.add_post("/api/nginx/certificates/4/renew", self._certificate_renew)
         app.router.add_get("/api/users/me", self._account_scope)
         self.server = TestServer(app)
         await self.server.start_server()
@@ -206,7 +229,7 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
             {
                 "status": "OK",
                 "setup": True,
-                "version": {"major": 2, "minor": 17, "revision": 1},
+                "version": self.version,
             }
         )
 
@@ -480,11 +503,107 @@ class TestApi(unittest.IsolatedAsyncioTestCase):
                 "permissions": {
                     "visibility": "all",
                     "proxy_hosts": "view",
-                    "certificates": "hidden",
+                    "certificates": self.certificate_permission,
                     "meta": {"secret": self.metadata_secret},
                 },
             }
         )
+
+    async def _certificate_read(self, request):
+        self._record(request)
+        return web.json_response(self.renew_payload)
+
+    async def _certificate_renew(self, request):
+        self._record(request)
+        self.renew_started.set()
+        if self.renew_wait is not None:
+            await self.renew_wait.wait()
+        if self.renew_status != 200:
+            return web.Response(status=self.renew_status, text=self.metadata_secret)
+        # Reproduce Pebble changing from the longer to shorter profile.
+        self.renew_payload["expires_on"] = "2030-01-07 03:00:00"
+        response = self.renew_ack if self.renew_ack is not None else self.renew_payload
+        return web.json_response(
+            {**response, "meta": {"private": self.metadata_secret}}
+        )
+
+    def renewal_posts(self):
+        return [
+            call
+            for call in self.calls
+            if call[:2] == ("POST", "/api/nginx/certificates/4/renew")
+        ]
+
+    async def test_certificate_renewal_confirmed_by_exact_readback(self):
+        self.certificate_permission = "manage"
+        before = Certificate.from_json(self.renew_payload)
+        renewed = await self.client.renew_certificate(before)
+        self.assertLess(renewed.expires_on, before.expires_on)
+        self.assertNotIn(self.metadata_secret, repr(renewed))
+        self.assertEqual(len(self.renewal_posts()), 1)
+        self.assertEqual(self.calls[-1][:2], ("GET", "/api/nginx/certificates/4"))
+
+    async def test_certificate_renewal_rejects_stale_unmanaged_or_no_permission(self):
+        before = Certificate.from_json(self.renew_payload)
+        with self.assertRaises(PermissionDenied):
+            await self.client.renew_certificate(before)
+        self.certificate_permission = "manage"
+        self.renew_payload["nice_name"] = "Changed"
+        with self.assertRaises(RenewalConflict):
+            await self.client.renew_certificate(before)
+        self.renew_payload["provider"] = "other"
+        with self.assertRaises(UnsupportedControl):
+            await self.client.renew_certificate(
+                Certificate.from_json(self.renew_payload)
+            )
+        self.assertEqual(self.renewal_posts(), [])
+
+    async def test_certificate_renewal_requires_fresh_supported_version(self):
+        self.version = {"major": 2, "minor": 18, "revision": 0}
+        self.certificate_permission = "manage"
+        with self.assertRaises(UnsupportedControl):
+            await self.client.renew_certificate(
+                Certificate.from_json(self.renew_payload)
+            )
+        self.assertEqual(self.renewal_posts(), [])
+
+    async def test_certificate_write_failure_not_retried_or_leaked(self):
+        self.certificate_permission = "manage"
+        for status in (401, 403, 429, 500):
+            self.renew_status = status
+            self.calls.clear()
+            with self.assertRaises(RenewalUnconfirmed) as err:
+                await self.client.renew_certificate(
+                    Certificate.from_json(self.renew_payload)
+                )
+            self.assertNotIn(self.metadata_secret, str(err.exception))
+            self.assertEqual(len(self.renewal_posts()), 1)
+
+    async def test_certificate_renewal_rejects_wrong_ack_or_readback(self):
+        self.certificate_permission = "manage"
+        for change in ({"id": 5}, {"expires_on": "2030-07-07 03:00:00"}):
+            self.renew_ack = {**self.renew_payload, **change}
+            self.calls.clear()
+            with self.assertRaises(RenewalUnconfirmed):
+                await self.client.renew_certificate(
+                    Certificate.from_json(self.renew_payload)
+                )
+            self.assertEqual(len(self.renewal_posts()), 1)
+
+    async def test_renewal_does_not_block_polling_and_duplicate_is_rejected(self):
+        self.certificate_permission = "manage"
+        self.renew_wait = asyncio.Event()
+        before = Certificate.from_json(self.renew_payload)
+        renewal = asyncio.create_task(self.client.renew_certificate(before))
+        try:
+            await asyncio.wait_for(self.renew_started.wait(), timeout=1)
+            await asyncio.wait_for(self.client.proxy_hosts(), timeout=1)
+            with self.assertRaises(RenewalConflict):
+                await self.client.renew_certificate(before)
+        finally:
+            self.renew_wait.set()
+            await renewal
+        self.assertEqual(len(self.renewal_posts()), 1)
 
     async def test_account_scope_uses_only_permission_flags(self):
         scope = await self.client.account_scope()
@@ -604,10 +723,20 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
         self.refresh_count = 0
         self.minutes = 60
         self.password_enabled = True
+        self.version = "2026-12-19-r1-2587d0b-2.15.1"
         self.challenge = False
         self.denied = False
         self.clear_cookie = False
         self.redirect = False
+        self.renew_permission = "manage"
+        self.renew_status = 200
+        self.renew_payload = {
+            "id": 6,
+            "nice_name": "Example",
+            "provider": "letsencrypt",
+            "domain_names": ["cert.example.test"],
+            "expires_on": "2030-01-01 00:00:00",
+        }
 
         def create_tls():
             key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -646,6 +775,9 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
         app.router.add_post("/api/tokens", self.login)
         app.router.add_get("/api/tokens", self.refresh)
         app.router.add_get("/api/nginx/{kind}", self.inventory)
+        app.router.add_get("/api/users/me", self.renew_account)
+        app.router.add_get("/api/nginx/certificates/6", self.renew_read)
+        app.router.add_post("/api/nginx/certificates/6/renew", self.renew_write)
         self.server = TestServer(app)
         await self.server.start_server(ssl=ctx)
         self.addAsyncCleanup(self.server.close)
@@ -659,7 +791,10 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
             str(self.server.make_url("/")),
             "reader@example.test",
             self.password,
-            **({"tls_fingerprint": self.fingerprint} | kwargs),
+            **(
+                {"tls_fingerprint": self.fingerprint, "certificate_timezone": UTC}
+                | kwargs
+            ),
         )
 
     def record(self, request):
@@ -675,7 +810,7 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
             {
                 "status": "OK",
                 "setup": True,
-                "version": "2026-12-19-r1",
+                "version": self.version,
                 "password": self.password_enabled,
                 "oidc": False,
             }
@@ -740,14 +875,93 @@ class TestNpmplusApi(unittest.IsolatedAsyncioTestCase):
                 },
             ],
             "dead-hosts": [{"id": 5}],
-            "certificates": [{"id": 6, "expires_on": "2030-01-01T00:00:00.000Z"}],
+            "certificates": [self.renew_payload],
         }
         return web.json_response(items[request.match_info["kind"]])
+
+    async def renew_account(self, request):
+        self.record(request)
+        self.assertIn(request.cookies.get(SESSION_COOKIE), self.sessions)
+        return web.json_response(
+            {"id": 1, "permissions": {"certificates": self.renew_permission}}
+        )
+
+    async def renew_read(self, request):
+        self.record(request)
+        self.assertIn(request.cookies.get(SESSION_COOKIE), self.sessions)
+        return web.json_response(self.renew_payload)
+
+    async def renew_write(self, request):
+        self.record(request)
+        self.assertIn(request.cookies.get(SESSION_COOKIE), self.sessions)
+        if self.renew_status != 200:
+            return web.Response(status=self.renew_status)
+        self.renew_payload["expires_on"] = "2030-01-07 03:00:00"
+        return web.json_response(self.renew_payload)
+
+    async def test_certificate_renewal_requires_revocation_acknowledgement(self):
+        before = Certificate.from_json(self.renew_payload)
+        with self.assertRaises(UnsupportedControl):
+            await self.client.renew_certificate(before)
+        self.assertEqual(self.login_count, 0)
+        renewed = await self.client.renew_certificate(
+            before, acknowledge_revocation=True
+        )
+        self.assertGreater(renewed.expires_on, before.expires_on)
+        writes = [c for c in self.calls if c[1].endswith("/renew")]
+        self.assertEqual(len(writes), 1)
+        self.assertIn(writes[0][2], self.sessions)
+        self.assertEqual(len(self.session.cookie_jar), 0)
+
+    async def test_npmplus_local_expiry_and_exact_renewal_readback(self):
+        zone = ZoneInfo("Europe/Berlin")
+        client = self.make_client(certificate_timezone=zone)
+        no_zone = self.make_client(certificate_timezone=None)
+        self.renew_payload["expires_on"] = "2027-01-07 17:08:30"
+        (before,) = await client.certificates()
+        self.assertEqual(before.expires_on, datetime(2027, 1, 7, 16, 8, 30, tzinfo=UTC))
+        (unknown,) = await no_zone.certificates()
+        self.assertIsNone(unknown.expires_on)
+        with self.assertRaises(UnsupportedControl):
+            await no_zone.renew_certificate(before, acknowledge_revocation=True)
+        self.assertFalse(any(c[1].endswith("/renew") for c in self.calls))
+        renewed = await client.renew_certificate(before, acknowledge_revocation=True)
+        self.assertEqual(renewed.expires_on, datetime(2030, 1, 7, 2, tzinfo=UTC))
+        self.assertEqual((await client.certificates())[0], renewed)
+        self.assertEqual(sum(c[1].endswith("/renew") for c in self.calls), 1)
+
+    async def test_certificate_renewal_requires_exact_npmplus_build(self):
+        before = Certificate.from_json(self.renew_payload)
+        for version in (
+            "2026-12-19-r1",
+            "2026-12-19-r1-0000000-2.15.1",
+            "2026-12-19-r1-2587d0b-2.15.2",
+        ):
+            with self.subTest(version=version):
+                self.version = version
+                with self.assertRaises(UnsupportedControl):
+                    await self.client.renew_certificate(
+                        before, acknowledge_revocation=True
+                    )
+        self.assertFalse(any(c[1].endswith("/renew") for c in self.calls))
+        self.assertEqual(self.login_count, 0)
+
+    async def test_certificate_renewal_plus_permission_and_failure(self):
+        before = Certificate.from_json(self.renew_payload)
+        self.renew_permission = "view"
+        with self.assertRaises(PermissionDenied):
+            await self.client.renew_certificate(before, acknowledge_revocation=True)
+        self.assertFalse(any(c[1].endswith("/renew") for c in self.calls))
+        self.renew_permission = "manage"
+        self.renew_status = 500
+        with self.assertRaises(RenewalUnconfirmed):
+            await self.client.renew_certificate(before, acknowledge_revocation=True)
+        self.assertEqual(sum(c[1].endswith("/renew") for c in self.calls), 1)
 
     async def test_login_and_all_inventory(self):
         health = await self.client.health()
         self.assertEqual(health.product, NPMPLUS)
-        self.assertEqual(health.version, "2026-12-19-r1")
+        self.assertEqual(health.version, "2026-12-19-r1-2587d0b-2.15.1")
         self.assertEqual((await self.client.proxy_hosts())[0].forward_scheme, "grpc")
         self.assertEqual(
             (await self.client.redirection_hosts())[0].forward_scheme, "auto"

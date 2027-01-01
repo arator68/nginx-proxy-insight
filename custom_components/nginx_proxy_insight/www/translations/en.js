@@ -1,5 +1,5 @@
 export default {
-  "description": "Read-only proxy host and certificate overview",
+  "description": "Overview of proxy hosts and SSL certificates",
   "instance": "NPM instance",
   "automatic": "Automatic selection",
   "no_instance": "No dashboard overview sensor found.",
@@ -233,5 +233,14 @@ export default {
   "tls_not_yet_valid": "Certificate is not yet valid.",
   "tls_hostname_mismatch": "Certificate does not match the hostname.",
   "tls_certificate_invalid": "Certificate verification failed.",
-  "tls_handshake_failed": "TLS handshake failed."
+  "tls_handshake_failed": "TLS handshake failed.",
+  "renew_certificate": "Renew certificate",
+  "renewal_confirm": "Renew this certificate now?",
+  "renewal_plus_warning": "Experimental NPMplus: the existing certificate may be revoked before its replacement is issued. This version does not automatically reload Nginx after manual renewal; it may keep serving the old certificate. HTTPS access may be interrupted. Do not use for active production certificates.",
+  "renewal_running": "Renewal in progress…",
+  "renewal_renewed": "Renewal confirmed by NPM",
+  "renewal_unconfirmed": "Renewal not confirmed. Check NPM before retrying.",
+  "renewal_failed": "Renewal not started. Check the current certificate and API access.",
+  "renewal_denied": "Certificate management permission is required.",
+  "certificate_timezone_required": "Set the NPMplus server time zone in the integration options to display certificate expiry."
 };

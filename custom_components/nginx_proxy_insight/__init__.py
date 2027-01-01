@@ -3,11 +3,14 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util.dt import async_get_time_zone
 
 from .card_resources import async_remove_card_resource, async_setup_card
+from .certificate_renewal import async_setup_renewal
 from .cleanup import track_cleanup
 from .const import (
     CONF_ACTIVE_PROBES,
+    CONF_CERTIFICATE_TIMEZONE,
     CONF_DEAD_HOST_PROBES,
     CONF_PROBE_CA_PEM,
     CONF_REDIRECTION_PROBES,
@@ -32,7 +35,7 @@ from .maintenance import (
     redirection_maintenance_store,
     stream_maintenance_store,
 )
-from .models import NPM
+from .models import NPM, NPMPLUS
 from .probe_coordinator import ProbeCoordinator
 from .redirection_coordinator import RedirectionCoordinator
 from .stream_coordinator import StreamCoordinator
@@ -43,6 +46,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Register frontend assets independently of the NPM connection."""
+    async_setup_renewal(hass)
     await async_setup_card(hass)
     return True
 
@@ -53,8 +57,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     ssl_context = (
         await hass.async_add_executor_job(build_probe_ssl_context, pem) if pem else True
     )
-    api = make_api(hass, {CONF_SERVER_PRODUCT: NPM, **entry.data})
-    coordinator = NpmCoordinator(hass, entry, api)
+    timezone = None
+    if entry.data.get(CONF_SERVER_PRODUCT) == NPMPLUS:
+        zone_name = entry.options.get(CONF_CERTIFICATE_TIMEZONE)
+        if isinstance(zone_name, str) and zone_name:
+            try:
+                timezone = await async_get_time_zone(zone_name)
+            except ValueError:
+                pass  # Invalid persisted settings must not invent an expiry.
+    api = make_api(
+        hass,
+        {CONF_SERVER_PRODUCT: NPM, **entry.data},
+        certificate_timezone=timezone,
+    )
+    coordinator = NpmCoordinator(hass, entry, api, certificate_timezone=timezone)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await coordinator.maintenance.async_load()
@@ -101,6 +117,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool:
     """Unload platforms; Home Assistant owns the shared HTTP session."""
+    renewal = entry.runtime_data.certificate_renewal
+    if renewal.busy:
+        return False
+    renewal.closing = True
     maintenance = entry.runtime_data.maintenance
     redirection_maintenance = entry.runtime_data.redirection_maintenance
     maintenance.closing = True
@@ -111,6 +131,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: NpmConfigEntry) -> bool
         pass
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if not unloaded:
+        renewal.closing = False
         maintenance.closing = False
         redirection_maintenance.closing = False
         entry.runtime_data.stream_maintenance.closing = False

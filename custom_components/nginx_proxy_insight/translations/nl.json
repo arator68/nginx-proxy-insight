@@ -372,7 +372,9 @@
           "select_redirection_host": "Een omleidingshost configureren",
           "select_stream": "Een stream configureren",
           "select_dead_host": "Configureer een 404-host",
-          "tls_settings": "HTTPS-vertrouwensinstellingen"
+          "tls_settings": "HTTPS-vertrouwensinstellingen",
+          "certificate_renewal": "Certificaatvernieuwing",
+          "certificate_timezone": "Tijdzone certificaten"
         }
       },
       "global_settings": {
@@ -473,6 +475,20 @@
         "data": {
           "probe_ca_pem": "Openbare CA-certificaten (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Certificaatvernieuwing",
+        "description": "Sta handmatige vernieuwing van Certbot-certificaten voor deze instantie toe. Standaard uit. NPMplus is experimenteel: het kan het vorige certificaat intrekken en herlaadt Nginx niet automatisch na handmatige vernieuwing. Niet gebruiken voor actieve productiecertificaten.",
+        "data": {
+          "certificate_renewal": "Handmatige certificaatvernieuwing inschakelen"
+        }
+      },
+      "certificate_timezone": {
+        "title": "Tijdzone certificaten",
+        "description": "Selecteer de IANA-tijdzone (TZ) van de NPMplus-container, bijvoorbeeld Europe/Amsterdam. Zonder configuratie blijven lokale vervaltijden onbekend.",
+        "data": {
+          "certificate_timezone": "Tijdzone NPMplus-server"
+        }
       }
     },
     "abort": {
@@ -490,7 +506,10 @@
       "stream_unavailable": "De geselecteerde stream is niet meer beschikbaar.",
       "invalid_stream_probe_host": "Voer een geldige hostnaam of IP-adres in.",
       "dead_host_unavailable": "De geselecteerde 404-host is niet meer beschikbaar.",
-      "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten."
+      "invalid_probe_ca": "Voer geldige openbare CA-certificaten in PEM-formaat in, zonder privésleutels of servercertificaten.",
+      "renewal_unavailable": "Certificaatbewaking en een ondersteunde serverversie zijn vereist.",
+      "invalid_certificate_timezone": "Voer een geldige IANA-tijdzone in.",
+      "certificate_timezone_required": "Configureer de NPMplus-tijdzone voordat je vernieuwing inschakelt."
     }
   },
   "exceptions": {
@@ -511,6 +530,57 @@
     },
     "maintenance_self_proxy": {
       "message": "Deze host levert het API-adres van de integratie en kan niet met deze schakelaar worden uitgeschakeld."
+    },
+    "renewal_disabled": {
+      "message": "Handmatige certificaatvernieuwing is uitgeschakeld of wordt niet ondersteund voor deze instantie."
+    },
+    "renewal_busy": {
+      "message": "Een certificaatvernieuwing is al bezig."
+    },
+    "renewal_changed": {
+      "message": "Het certificaat is gewijzigd of niet meer beschikbaar. Controleer de huidige gegevens."
+    },
+    "renewal_confirmation": {
+      "message": "Een beheerder moet dit uitdrukkelijk bevestigen, bij NPMplus ook de waarschuwing voor intrekking en het uitblijven van een Nginx-herlaadactie."
+    },
+    "renewal_permission": {
+      "message": "Rechten voor certificaatbeheer zijn vereist."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM heeft de vernieuwing niet bevestigd. Controleer NPM voordat u het handmatig opnieuw probeert."
+    },
+    "renewal_preflight": {
+      "message": "Vernieuwing kon niet starten. Controleer het certificaat en de NPM-API-toegang."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Certificaat vernieuwen",
+      "description": "Vraag één bevestigde handmatige vernieuwing van een Certbot-certificaat aan.",
+      "fields": {
+        "entry_id": {
+          "name": "Instantie-ID"
+        },
+        "certificate_id": {
+          "name": "Certificaat-ID"
+        },
+        "confirmation_token": {
+          "name": "Bevestigingstoken"
+        },
+        "confirm": {
+          "name": "Vernieuwing bevestigen"
+        },
+        "acknowledge_revocation": {
+          "name": "Risico op intrekking en ontbrekende Nginx-herlaadactie bij NPMplus erkennen"
+        }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Niet geconfigureerd"
+      }
     }
   }
 }

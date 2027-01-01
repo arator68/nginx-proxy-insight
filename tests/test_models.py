@@ -3,6 +3,7 @@
 import unittest
 from dataclasses import asdict
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from custom_components.nginx_proxy_insight.models import (
     Certificate,
@@ -32,6 +33,28 @@ class TestModels(unittest.TestCase):
         )
         self.assertEqual(health.version, "2.17.1")
         self.assertTrue(health.setup)
+
+    def test_npmplus_renewal_requires_verified_full_build(self):
+        for version, supported in (
+            ("2026-12-19-r1-2587d0b-2.15.1", True),
+            ("2026-12-19-r1", False),
+            ("2026-12-19-r1-0000000-2.15.1", False),
+            ("2026-12-19-r1-2587d0b-2.15.2", False),
+            ("2026-12-19-r2-2587d0b-2.15.1", False),
+        ):
+            with self.subTest(version=version):
+                health = Health.from_json(
+                    {
+                        "status": "OK",
+                        "setup": True,
+                        "version": version,
+                        "password": True,
+                        "oidc": False,
+                    }
+                )
+                self.assertEqual(health.version, version)
+                self.assertIs(health.supports_certificate_renewal, supported)
+                self.assertFalse(health.supports_coupled_controls)
 
     def test_missing_health_fields_are_unknown(self):
         health = Health.from_json({"status": "OK"})
@@ -255,17 +278,53 @@ class TestModels(unittest.TestCase):
             "provider": "other",
             "expires_on": "2029-03-31 09:26:16",
         }
-        for product in ("npm", "npmplus"):
-            with self.subTest(product=product):
-                (cert,) = parse_inventory([payload], Certificate, product=product)
-                self.assertEqual(
-                    cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC)
-                )
-                self.assertEqual(cert.domain_names, ("mkcert",))
-                self.assertEqual(cert.provider, "other")
+        (cert,) = parse_inventory([payload], Certificate, product="npm")
+        self.assertEqual(cert.expires_on, datetime(2029, 3, 31, 9, 26, 16, tzinfo=UTC))
+        self.assertEqual(cert.domain_names, ("mkcert",))
+        self.assertEqual(cert.provider, "other")
+        # A supplied NPMplus zone never changes NPM's UTC contract.
+        (other,) = parse_inventory(
+            [payload],
+            Certificate,
+            product="npm",
+            certificate_timezone=ZoneInfo("Europe/Berlin"),
+        )
+        self.assertEqual(other, cert)
         # No timezone relaxation for token expiration or other API timestamps.
         with self.assertRaises(InvalidResponse):
             timestamp(payload["expires_on"])
+
+    def test_npmplus_expiry_uses_explicit_container_timezone(self):
+        zone = ZoneInfo("Europe/Berlin")
+        for value, expected in (
+            ("2027-01-07 17:08:30", datetime(2027, 1, 7, 16, 8, 30, tzinfo=UTC)),
+            ("2027-07-07 17:08:30", datetime(2027, 7, 7, 15, 8, 30, tzinfo=UTC)),
+            ("2027-03-28 02:30:00", None),  # DST gap
+            ("2027-10-31 02:30:00", None),  # DST fold
+        ):
+            with self.subTest(value=value):
+                payload = {
+                    "id": 2,
+                    "domain_names": ["test.example.test"],
+                    "provider": "letsencrypt",
+                    "expires_on": value,
+                }
+                (cert,) = parse_inventory(
+                    [payload], Certificate, product="npmplus", certificate_timezone=zone
+                )
+                self.assertEqual(cert.expires_on, expected)
+                self.assertIs(cert.renewable, expected is not None)
+                (unknown,) = parse_inventory([payload], Certificate, product="npmplus")
+                self.assertIsNone(unknown.expires_on)
+                self.assertFalse(unknown.renewable)
+                self.assertEqual(unknown.renewal_identity, cert.renewal_identity)
+        explicit = Certificate.from_json(
+            {"id": 2, "expires_on": "2027-01-07T17:08:30+01:00"},
+            product="npmplus",
+        )
+        self.assertEqual(
+            explicit.expires_on, datetime(2027, 1, 7, 16, 8, 30, tzinfo=UTC)
+        )
 
     def test_ambiguous_certificate_expiry_is_rejected(self):
         for value in (

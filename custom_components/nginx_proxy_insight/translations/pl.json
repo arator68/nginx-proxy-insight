@@ -372,7 +372,9 @@
           "select_redirection_host": "Skonfiguruj host przekierowania",
           "select_stream": "Skonfiguruj strumień",
           "select_dead_host": "Skonfiguruj host 404",
-          "tls_settings": "Zaufanie HTTPS"
+          "tls_settings": "Zaufanie HTTPS",
+          "certificate_renewal": "Odnawianie certyfikatów",
+          "certificate_timezone": "Strefa czasowa certyfikatów"
         }
       },
       "global_settings": {
@@ -473,6 +475,20 @@
         "data": {
           "probe_ca_pem": "Publiczne certyfikaty CA (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Odnawianie certyfikatów",
+        "description": "Zezwól na ręczne odnawianie certyfikatów zarządzanych przez Certbot dla tej instancji. Domyślnie wyłączone. NPMplus jest eksperymentalny: może unieważnić poprzedni certyfikat i nie przeładowuje automatycznie Nginx po ręcznym odnowieniu. Nie używać dla aktywnych certyfikatów produkcyjnych.",
+        "data": {
+          "certificate_renewal": "Włącz ręczne odnawianie certyfikatów"
+        }
+      },
+      "certificate_timezone": {
+        "title": "Strefa czasowa certyfikatów",
+        "description": "Wybierz strefę czasową IANA (TZ) skonfigurowaną w kontenerze NPMplus, np. Europe/Warsaw. Bez konfiguracji lokalne czasy wygaśnięcia pozostają nieznane.",
+        "data": {
+          "certificate_timezone": "Strefa czasowa serwera NPMplus"
+        }
       }
     },
     "abort": {
@@ -490,7 +506,10 @@
       "stream_unavailable": "Wybrany strumień nie jest już dostępny.",
       "invalid_stream_probe_host": "Wprowadź poprawną nazwę hosta lub adres IP.",
       "dead_host_unavailable": "Wybrany host 404 nie jest już dostępny.",
-      "invalid_probe_ca": "Wprowadź poprawne publiczne certyfikaty CA w formacie PEM, bez kluczy prywatnych lub certyfikatów serwera."
+      "invalid_probe_ca": "Wprowadź poprawne publiczne certyfikaty CA w formacie PEM, bez kluczy prywatnych lub certyfikatów serwera.",
+      "renewal_unavailable": "Wymagane jest monitorowanie certyfikatów i obsługiwana wersja serwera.",
+      "invalid_certificate_timezone": "Wprowadź prawidłową strefę czasową IANA.",
+      "certificate_timezone_required": "Skonfiguruj strefę czasową NPMplus przed włączeniem odnawiania."
     }
   },
   "exceptions": {
@@ -511,6 +530,57 @@
     },
     "maintenance_self_proxy": {
       "message": "Ten host udostępnia adres API integracji i nie można go wyłączyć za pomocą tego przełącznika."
+    },
+    "renewal_disabled": {
+      "message": "Ręczne odnawianie certyfikatów jest wyłączone lub nieobsługiwane dla tej instancji."
+    },
+    "renewal_busy": {
+      "message": "Trwa już odnawianie certyfikatu."
+    },
+    "renewal_changed": {
+      "message": "Certyfikat uległ zmianie lub nie jest już dostępny. Sprawdź aktualne dane."
+    },
+    "renewal_confirmation": {
+      "message": "Wymagane jest wyraźne potwierdzenie administratora, w tym ostrzeżenia o unieważnieniu i braku przeładowania Nginx w NPMplus."
+    },
+    "renewal_permission": {
+      "message": "Wymagane są uprawnienia do zarządzania certyfikatami."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM nie potwierdził odnowienia. Sprawdź NPM przed ręczną ponowną próbą."
+    },
+    "renewal_preflight": {
+      "message": "Nie udało się rozpocząć odnawiania. Sprawdź certyfikat i dostęp do API NPM."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Odnów certyfikat",
+      "description": "Zażądaj jednego potwierdzonego ręcznego odnowienia certyfikatu Certbot.",
+      "fields": {
+        "entry_id": {
+          "name": "ID instancji"
+        },
+        "certificate_id": {
+          "name": "ID certyfikatu"
+        },
+        "confirmation_token": {
+          "name": "Token potwierdzenia"
+        },
+        "confirm": {
+          "name": "Potwierdź odnowienie"
+        },
+        "acknowledge_revocation": {
+          "name": "Zaakceptuj ryzyko unieważnienia i braku przeładowania Nginx w NPMplus"
+        }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Nie skonfigurowano"
+      }
     }
   }
 }

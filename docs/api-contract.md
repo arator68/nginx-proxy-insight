@@ -30,7 +30,7 @@ HTTPS with certificate verification is required by default. Local HTTP requires 
 - Certificates only retain ID, name, domain list, provider and expiry. Raw certificate `meta`, private keys, DNS credentials and arbitrary NPM nginx error messages are not retained in models.
 - IDs come from NPM and are scoped by the Home Assistant config entry and resource type. Domain names and forwarding addresses may change without changing identity.
 - Lists must be valid JSON arrays with well-formed resource records and unique IDs. An empty successful list and a failed request are distinct. However, a successful list is not proof of a user's visibility over all resources; ownership and permission filtering must be considered before cleanup.
-- Certificate expiry accepts explicit time zones and the exact database format `YYYY-MM-DD HH:MM:SS` as UTC. The latter was verified against the original certificate's GMT expiry on NPM 2.17.1 with a CET container and matches the [NPMplus certificate writer](https://github.com/ZoeyVid/NPMplus/blob/develop/backend/internal/certificate.js), which explicitly formats UTC. Other ambiguous timestamp formats (including timezone-less ISO with a `T`) remain rejected; token timestamp validation is unchanged.
+- Certificate expiry accepts explicit time zones and the exact database format `YYYY-MM-DD HH:MM:SS`. NPM 2.17.1 writes UTC. The [NPMplus certificate writer](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js) formats local container time with Day.js, verified against the actual GMT certificate expiry in a Europe/Berlin container. The NPMplus health API does not expose the container's TZ, so configure it per instance as an IANA zone; do not assume the Home Assistant zone. Naive SQL expiry is unknown until configured, and ambiguous or nonexistent DST local times remain unknown. Other ambiguous timestamp formats (including timezone-less ISO with a `T`) remain rejected; token timestamp validation is unchanged.
 - Certificate permissions, authentication, invalid response, server errors and transport failures are distinct. Optional cleanup is enabled explicitly. On NPM v2.17.1, the account visibility and view/manage rights must match before and after the inventory; two complete successful observations from the same user must confirm absence, separated by one polling interval. Failed or restricted observations reset the evidence. Only integration-owned HA resource devices are eligible. No NPM write is performed.
 
 ## Not in this phase
@@ -91,3 +91,55 @@ Inventory endpoints are shared. NPMplus proxy schemes, redirection scheme
 ports are normalized without inventing connectivity. Coupled activation
 writes and automatic HA registry cleanup are not supported for NPMplus until
 validated with a real installation. Local maintenance continues to work.
+
+
+## Explicit certificate renewal (development)
+
+The verified route contracts are
+[NPM 2.17.1](https://github.com/NginxProxyManager/nginx-proxy-manager/blob/v2.17.1/backend/routes/nginx/certificates.js)
+and
+[NPMplus 2026-12-19-r1](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/routes/nginx/certificates.js).
+The latter reports the exact full API version `2026-12-19-r1-2587d0b-2.15.1`,
+not just the container release tag. The allowlist matches this exact build;
+other hashes, release tags and base versions remain blocked. NPMplus also
+requires a confirmed container time zone for renewal.
+
+| Endpoint | Purpose |
+| --- | --- |
+| GET /api/ | Fresh server product and supported version |
+| GET /api/users/me?expand=permissions | Positive evidence of certificate manage access or admin role |
+| GET /api/nginx/certificates/{id} | Exact visible certificate identity and observed expiry before/after action |
+| POST /api/nginx/certificates/{id}/renew | Explicit administrator-confirmed renewal, one attempt |
+
+The native route uses a 15-minute timeout and returns a certificate object
+(not a boolean). The client permits 910 seconds for the POST while independent
+inventory reads continue. Only an allowlisted Certbot certificate
+(`provider == "letsencrypt"`) with complete domain and expiry metadata can
+be renewed. The service is disabled unless explicitly enabled for the entry
+and requires an authenticated HA admin, a fresh confirmation token derived
+from the displayed certificate metadata and a confirmation flag. The
+server's exact GET must match the selected observation before the POST.
+The returned identity and expiry must match a new resource readback;
+expiry need not increase. A refresh obtains the authoritative inventory.
+No raw response, certificate key or arbitrary API error body is exported.
+Ambiguous failures are not retried. NPMplus uses only the existing
+origin-bound HTTPS session cookie, with an additional explicit revocation
+acknowledgement; see its
+[renew implementation](https://github.com/ZoeyVid/NPMplus/blob/2026-12-19-r1/backend/internal/certificate.js).
+That implementation can revoke the previous certificate before forcing
+a new issuance. The tested NPMplus release additionally omits the nginx reload
+after manual renewal, including renewal through its own web UI. See
+[upstream issue #4244](https://github.com/ZoeyVid/NPMplus/issues/4244). The fix
+exists in upstream develop but is not in this tested release. NPMplus renewal
+remains experimental; do not use it for active production certificates on
+this build. The integration does not perform a reload.
+These permissions are independent of activation controls and registry cleanup.
+
+Both supported builds have completed manual renewal through Home Assistant
+using isolated Pebble test instances. The
+[validation report](certificate-renewal-validation.md) records the versions,
+observed expiry/readback results, independent NPMplus OpenSSL verification,
+and limitations. The tested route confirms renewal and metadata, not
+certificate deployment to an active HTTPS listener. The active NPMplus listener
+was independently verified to continue serving the old certificate until an
+explicit nginx reload.

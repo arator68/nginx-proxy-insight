@@ -372,7 +372,9 @@
           "select_redirection_host": "Configure a redirection host",
           "select_stream": "Configure a stream",
           "select_dead_host": "Configure a 404 host",
-          "tls_settings": "HTTPS trust settings"
+          "tls_settings": "HTTPS trust settings",
+          "certificate_renewal": "Certificate renewal",
+          "certificate_timezone": "Certificate time zone"
         }
       },
       "global_settings": {
@@ -473,6 +475,20 @@
         "data": {
           "probe_ca_pem": "Public CA certificates (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Certificate renewal",
+        "description": "Allow manual renewal of Certbot-managed certificates for this instance. Off by default. NPMplus is experimental: it may revoke the previous certificate and does not automatically reload Nginx after manual renewal. Do not use for active production certificates.",
+        "data": {
+          "certificate_renewal": "Enable manual certificate renewal"
+        }
+      },
+      "certificate_timezone": {
+        "title": "Certificate time zone",
+        "description": "Select the IANA time zone configured in the NPMplus container (TZ), e.g. Europe/Berlin. Local expiry times remain unknown when not configured.",
+        "data": {
+          "certificate_timezone": "NPMplus server time zone"
+        }
       }
     },
     "abort": {
@@ -490,7 +506,10 @@
       "stream_unavailable": "The selected stream is no longer available.",
       "invalid_stream_probe_host": "Enter a valid hostname or IP address.",
       "dead_host_unavailable": "The selected 404 host is no longer available.",
-      "invalid_probe_ca": "Enter valid public CA certificates in PEM format, without private keys or server certificates."
+      "invalid_probe_ca": "Enter valid public CA certificates in PEM format, without private keys or server certificates.",
+      "renewal_unavailable": "Certificate monitoring and a supported server version are required.",
+      "invalid_certificate_timezone": "Enter a valid IANA time zone.",
+      "certificate_timezone_required": "Configure the NPMplus time zone before enabling renewal."
     }
   },
   "exceptions": {
@@ -511,6 +530,57 @@
     },
     "maintenance_self_proxy": {
       "message": "This host provides the integration API address and cannot be disabled using this switch."
+    },
+    "renewal_disabled": {
+      "message": "Manual certificate renewal is disabled or unsupported for this instance."
+    },
+    "renewal_busy": {
+      "message": "A certificate renewal is already in progress."
+    },
+    "renewal_changed": {
+      "message": "The certificate changed or is no longer available. Review its current details."
+    },
+    "renewal_confirmation": {
+      "message": "Explicit administrator confirmation is required, including the NPMplus revocation and missing Nginx reload warning."
+    },
+    "renewal_permission": {
+      "message": "Certificate management permission is required."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM did not confirm the renewal. Check NPM before manually retrying."
+    },
+    "renewal_preflight": {
+      "message": "Renewal could not start. Check the certificate and NPM API access."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Renew certificate",
+      "description": "Request one confirmed manual renewal of a Certbot-managed certificate.",
+      "fields": {
+        "entry_id": {
+          "name": "Instance ID"
+        },
+        "certificate_id": {
+          "name": "Certificate ID"
+        },
+        "confirmation_token": {
+          "name": "Confirmation token"
+        },
+        "confirm": {
+          "name": "Confirm renewal"
+        },
+        "acknowledge_revocation": {
+          "name": "Acknowledge NPMplus revocation and missing Nginx reload risks"
+        }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Not configured"
+      }
     }
   }
 }

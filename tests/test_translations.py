@@ -146,6 +146,8 @@ def test_native_translation_key_parity():
         assert set(translated["options"]["step"]["init"]["menu_options"]) == {
             "global_settings",
             "tls_settings",
+            "certificate_renewal",
+            "certificate_timezone",
             "select_host",
             "select_redirection_host",
             "select_stream",
@@ -165,6 +167,25 @@ def test_native_translation_key_parity():
             "probe_ca_pem",
         }
         assert translated["options"]["error"]["invalid_probe_ca"]
+        assert set(translated["options"]["step"]["certificate_renewal"]["data"]) == {
+            "certificate_renewal"
+        }
+        assert translated["options"]["error"]["renewal_unavailable"]
+        assert set(translated["options"]["step"]["certificate_timezone"]["data"]) == {
+            "certificate_timezone"
+        }
+        assert translated["options"]["error"]["certificate_timezone_required"]
+        assert translated["options"]["error"]["invalid_certificate_timezone"]
+        assert translated["selector"]["certificate_timezone"]["options"][
+            "not_configured"
+        ]
+        assert set(translated["services"]["renew_certificate"]["fields"]) == {
+            "entry_id",
+            "certificate_id",
+            "confirmation_token",
+            "confirm",
+            "acknowledge_revocation",
+        }
         assert set(translated["options"]["step"]["host_settings"]["data"]) == {
             "slow_response_ms",
             "failure_count",

@@ -372,7 +372,9 @@
           "select_redirection_host": "Configurer un hôte de redirection",
           "select_stream": "Configurer un stream",
           "select_dead_host": "Configurer un hôte 404",
-          "tls_settings": "Confiance HTTPS"
+          "tls_settings": "Confiance HTTPS",
+          "certificate_renewal": "Renouvellement des certificats",
+          "certificate_timezone": "Fuseau horaire des certificats"
         }
       },
       "global_settings": {
@@ -473,6 +475,20 @@
         "data": {
           "probe_ca_pem": "Certificats publics de CA (PEM)"
         }
+      },
+      "certificate_renewal": {
+        "title": "Renouvellement des certificats",
+        "description": "Autoriser le renouvellement manuel des certificats gérés par Certbot pour cette instance. Désactivé par défaut. NPMplus est expérimental : il peut révoquer le certificat précédent et ne recharge pas Nginx automatiquement après un renouvellement manuel. Ne pas utiliser pour des certificats actifs en production.",
+        "data": {
+          "certificate_renewal": "Activer le renouvellement manuel des certificats"
+        }
+      },
+      "certificate_timezone": {
+        "title": "Fuseau horaire des certificats",
+        "description": "Sélectionnez le fuseau horaire IANA (TZ) configuré dans le conteneur NPMplus, par exemple Europe/Paris. Sans configuration, les dates locales d’expiration restent inconnues.",
+        "data": {
+          "certificate_timezone": "Fuseau horaire du serveur NPMplus"
+        }
       }
     },
     "abort": {
@@ -490,7 +506,10 @@
       "stream_unavailable": "Le stream sélectionné n’est plus disponible.",
       "invalid_stream_probe_host": "Saisissez un nom d’hôte ou une adresse IP valide.",
       "dead_host_unavailable": "L’hôte 404 sélectionné n’est plus disponible.",
-      "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur."
+      "invalid_probe_ca": "Saisissez des certificats publics de CA valides au format PEM, sans clés privées ni certificats serveur.",
+      "renewal_unavailable": "La surveillance des certificats et une version de serveur prise en charge sont requises.",
+      "invalid_certificate_timezone": "Saisissez un fuseau horaire IANA valide.",
+      "certificate_timezone_required": "Configurez le fuseau horaire de NPMplus avant d’activer le renouvellement."
     }
   },
   "exceptions": {
@@ -511,6 +530,57 @@
     },
     "maintenance_self_proxy": {
       "message": "Cet hôte fournit l’adresse API de l’intégration et ne peut pas être désactivé avec cet interrupteur."
+    },
+    "renewal_disabled": {
+      "message": "Le renouvellement manuel est désactivé ou non pris en charge pour cette instance."
+    },
+    "renewal_busy": {
+      "message": "Un renouvellement de certificat est déjà en cours."
+    },
+    "renewal_changed": {
+      "message": "Le certificat a changé ou n'est plus disponible. Vérifiez ses détails actuels."
+    },
+    "renewal_confirmation": {
+      "message": "Une confirmation explicite par un administrateur est requise, y compris l'avertissement de révocation et d'absence de rechargement de Nginx pour NPMplus."
+    },
+    "renewal_permission": {
+      "message": "L'autorisation de gestion des certificats est requise."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM n'a pas confirmé le renouvellement. Vérifiez NPM avant de réessayer manuellement."
+    },
+    "renewal_preflight": {
+      "message": "Le renouvellement n'a pas pu démarrer. Vérifiez le certificat et l'accès à l'API NPM."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Renouveler le certificat",
+      "description": "Demander un renouvellement manuel confirmé d'un certificat Certbot.",
+      "fields": {
+        "entry_id": {
+          "name": "ID de l'instance"
+        },
+        "certificate_id": {
+          "name": "ID du certificat"
+        },
+        "confirmation_token": {
+          "name": "Jeton de confirmation"
+        },
+        "confirm": {
+          "name": "Confirmer le renouvellement"
+        },
+        "acknowledge_revocation": {
+          "name": "Accepter les risques de révocation et d'absence de rechargement de Nginx avec NPMplus"
+        }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Non configuré"
+      }
     }
   }
 }

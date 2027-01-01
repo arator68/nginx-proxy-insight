@@ -1,5 +1,5 @@
 export default {
-  "description": "Panoramica in sola lettura di host proxy e certificati",
+  "description": "Panoramica di host proxy e certificati SSL",
   "instance": "Istanza NPM",
   "automatic": "Selezione automatica",
   "no_instance": "Nessun sensore della panoramica dashboard trovato.",
@@ -233,5 +233,14 @@ export default {
   "tls_not_yet_valid": "Il certificato non è ancora valido.",
   "tls_hostname_mismatch": "Il certificato non corrisponde al nome host.",
   "tls_certificate_invalid": "Verifica del certificato non riuscita.",
-  "tls_handshake_failed": "Handshake TLS non riuscito."
+  "tls_handshake_failed": "Handshake TLS non riuscito.",
+  "renew_certificate": "Rinnova certificato",
+  "renewal_confirm": "Rinnovare questo certificato ora?",
+  "renewal_plus_warning": "Funzione sperimentale NPMplus: il certificato esistente può essere revocato prima dell'emissione del sostituto. Questa versione non ricarica Nginx automaticamente dopo il rinnovo manuale e può continuare a fornire il vecchio certificato. L'accesso HTTPS può essere interrotto. Non usare per certificati attivi in produzione.",
+  "renewal_running": "Rinnovo in corso…",
+  "renewal_renewed": "Rinnovo confermato da NPM",
+  "renewal_unconfirmed": "Rinnovo non confermato. Controlla NPM prima di riprovare.",
+  "renewal_failed": "Rinnovo non avviato. Controlla il certificato e l'accesso API.",
+  "renewal_denied": "È richiesta l'autorizzazione alla gestione dei certificati.",
+  "certificate_timezone_required": "Imposta il fuso orario del server NPMplus nelle opzioni dell'integrazione per visualizzare la scadenza dei certificati."
 };

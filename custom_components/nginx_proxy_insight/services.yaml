@@ -1,0 +1,26 @@
+renew_certificate:
+  fields:
+    entry_id:
+      required: true
+      selector:
+        text:
+    certificate_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 2147483647
+          mode: box
+    confirmation_token:
+      required: true
+      selector:
+        text:
+    confirm:
+      required: true
+      selector:
+        boolean:
+    acknowledge_revocation:
+      required: false
+      default: false
+      selector:
+        boolean:

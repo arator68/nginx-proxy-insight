@@ -1,5 +1,5 @@
 export default {
-  "description": "Alleen-lezenoverzicht van proxyhosts en certificaten",
+  "description": "Overzicht van proxyhosts en SSL-certificaten",
   "instance": "NPM-instantie",
   "automatic": "Automatische selectie",
   "no_instance": "Geen dashboardoverzichtssensor gevonden.",
@@ -233,5 +233,14 @@ export default {
   "tls_not_yet_valid": "Het certificaat is nog niet geldig.",
   "tls_hostname_mismatch": "Het certificaat komt niet overeen met de hostnaam.",
   "tls_certificate_invalid": "Certificaatverificatie mislukt.",
-  "tls_handshake_failed": "TLS-handshake mislukt."
+  "tls_handshake_failed": "TLS-handshake mislukt.",
+  "renew_certificate": "Certificaat vernieuwen",
+  "renewal_confirm": "Dit certificaat nu vernieuwen?",
+  "renewal_plus_warning": "Experimenteel bij NPMplus: het huidige certificaat kan worden ingetrokken voordat de vervanger is uitgegeven. Deze versie herlaadt Nginx niet automatisch na handmatige vernieuwing en kan het oude certificaat blijven aanbieden. HTTPS-toegang kan worden onderbroken. Niet gebruiken voor actieve productiecertificaten.",
+  "renewal_running": "Vernieuwing bezig…",
+  "renewal_renewed": "Vernieuwing bevestigd door NPM",
+  "renewal_unconfirmed": "Vernieuwing niet bevestigd. Controleer NPM voordat u het opnieuw probeert.",
+  "renewal_failed": "Vernieuwing niet gestart. Controleer het certificaat en de API-toegang.",
+  "renewal_denied": "Rechten voor certificaatbeheer zijn vereist.",
+  "certificate_timezone_required": "Stel de tijdzone van de NPMplus-server in de integratieopties in om de vervaltijd van certificaten te tonen."
 };

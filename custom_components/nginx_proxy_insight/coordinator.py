@@ -4,6 +4,7 @@ import logging
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from datetime import tzinfo
 from types import MappingProxyType
 
 from aiohttp import ClientSession, DummyCookieJar
@@ -16,6 +17,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AuthenticationFailed, NpmApi, NpmError, PasswordLoginDisabled
+from .certificate_renewal import CertificateRenewal
 from .const import (
     CONF_ALLOW_HTTP,
     CONF_AUTO_CLEANUP,
@@ -69,7 +71,11 @@ class Snapshot:
 
 
 def make_api(
-    hass: HomeAssistant, data: Mapping, *, session: ClientSession | None = None
+    hass: HomeAssistant,
+    data: Mapping,
+    *,
+    session: ClientSession | None = None,
+    certificate_timezone: tzinfo | None = None,
 ) -> NpmApi:
     """Use HA's connector with an isolated, automatically detached API session."""
     if session is None:
@@ -82,6 +88,7 @@ def make_api(
         allow_http=data.get(CONF_ALLOW_HTTP, False),
         expected_product=data.get(CONF_SERVER_PRODUCT),
         tls_fingerprint=data.get(CONF_TLS_FINGERPRINT),
+        certificate_timezone=certificate_timezone,
     )
 
 
@@ -113,7 +120,14 @@ async def validate_access(api: NpmApi, *, certificates: bool) -> Health:
 class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
     """Read NPM inventory and serialize explicit maintenance actions."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: NpmApi) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        entry: ConfigEntry,
+        api: NpmApi,
+        *,
+        certificate_timezone: tzinfo | None = None,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -123,6 +137,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
             always_update=True,
         )
         self.api = api
+        self.certificate_timezone = certificate_timezone
         self.auto_cleanup = entry.data.get(CONF_AUTO_CLEANUP, False)
         self.monitor_certificates = entry.data.get(CONF_CERTIFICATES, True)
         self._certificate_failed = False
@@ -135,6 +150,7 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
         self.monitoring = MonitoringSettings.from_options(entry.options)
         self.probes: ProbeCoordinator | None = None
         self.health_tracker: HealthTracker | None = None
+        self.certificate_renewal = CertificateRenewal(self, entry)
         self.maintenance = MaintenanceController(self, entry)
         self.redirection_maintenance = MaintenanceController(
             self, entry, redirection=True
@@ -178,7 +194,8 @@ class NpmCoordinator(DataUpdateCoordinator[Snapshot]):
     @property
     def maintenance_busy(self) -> bool:
         return (
-            self.maintenance.busy
+            self.certificate_renewal.busy
+            or self.maintenance.busy
             or self.redirection_maintenance.busy
             or self.stream_maintenance.busy
             or self.dead_host_maintenance.busy
