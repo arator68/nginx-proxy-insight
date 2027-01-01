@@ -16,14 +16,39 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
 
 from .coordinator import NpmConfigEntry, Snapshot
+from .dead_host_entity import (
+    DEAD_HOST_COUNTS,
+    DEAD_HOST_PROBE_SENSORS,
+    DEAD_HOST_SENSORS,
+    DeadHostConfigSensor,
+    DeadHostCountSensor,
+    DeadHostProbeSensor,
+)
+from .dead_host_overview import PROBE_COUNT_KEYS as DEAD_HOST_PROBE_COUNT_KEYS
 from .entity import NpmEntity, track_resources
 from .health_sensor import NpmHealthSensor
 from .history_sensor import HISTORY_SENSORS, NpmHistorySensor
 from .host_health_entity import NpmHostHealthSensor
-from .models import Certificate, ProxyHost
+from .models import Certificate, DeadHost, ProxyHost, RedirectionHost
 from .overview import enabled_count, nginx_count, probe_counts
 from .overview_sensor import NpmOverviewSensor
 from .probe_entity import NpmProbeEntity
+from .redirection_entity import (
+    REDIRECTION_COUNTS,
+    REDIRECTION_PROBE_SENSORS,
+    REDIRECTION_SENSORS,
+    RedirectionConfigSensor,
+    RedirectionCountSensor,
+    RedirectionProbeSensor,
+)
+from .stream_entity import (
+    STREAM_COUNTS,
+    STREAM_SENSORS,
+    StreamConfigSensor,
+    StreamCountSensor,
+    StreamTimeSensor,
+)
+from .stream_overview import PROBE_COUNT_KEYS as STREAM_PROBE_COUNT_KEYS
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -37,7 +62,7 @@ class InstanceDescription(SensorEntityDescription):
 class ResourceDescription(SensorEntityDescription):
     """Describe a value on one resource."""
 
-    value: Callable[[ProxyHost | Certificate], StateType]
+    value: Callable[[ProxyHost | Certificate | RedirectionHost | DeadHost], StateType]
 
 
 INSTANCE_SENSORS = (
@@ -81,7 +106,9 @@ CERTIFICATE_COUNT = InstanceDescription(
 )
 
 
-def _primary_domain(record: ProxyHost | Certificate) -> str | None:
+def _primary_domain(
+    record: ProxyHost | Certificate | RedirectionHost | DeadHost,
+) -> str | None:
     if record.domain_names:
         # A HA state is limited to 255 characters. The complete reported list
         # remains accessible in attributes even for unusually long names.
@@ -97,7 +124,7 @@ PROXY_SENSORS = (
     ResourceDescription(
         key="forward_scheme",
         device_class=SensorDeviceClass.ENUM,
-        options=["http", "https"],
+        options=["http", "https", "path", "empty", "grpc", "grpcs"],
         value=lambda r: r.forward_scheme,
     ),
     ResourceDescription(key="certificate_id", value=lambda r: r.certificate_id),
@@ -256,7 +283,85 @@ async def async_setup_entry(
             for description in PROBE_COUNT_SENSORS
         )
 
+    async_add_entities(
+        RedirectionCountSensor(entry, description)
+        for description in REDIRECTION_COUNTS
+        if entry.runtime_data.redirection_probes is not None
+        or description.key
+        in (
+            "redirection_host_count",
+            "redirection_enabled_count",
+            "redirection_online_count",
+            "redirection_maintenance_count",
+        )
+    )
+
+    async_add_entities(
+        StreamCountSensor(entry, description)
+        for description in STREAM_COUNTS
+        if entry.runtime_data.stream_probes is not None
+        or description.key not in STREAM_PROBE_COUNT_KEYS
+    )
+
+    async_add_entities(
+        DeadHostCountSensor(entry, description)
+        for description in DEAD_HOST_COUNTS
+        if entry.runtime_data.dead_host_probes is not None
+        or description.key not in DEAD_HOST_PROBE_COUNT_KEYS
+    )
+
     def factory(kind: str, resource_id: int) -> list[NpmEntity]:
+        if kind == "dead_host":
+            dead_hosts: list[NpmEntity] = [
+                NpmResourceSensor(entry, kind, resource_id, PROXY_SENSORS[0]),
+                *(
+                    DeadHostConfigSensor(entry, resource_id, description)
+                    for description in DEAD_HOST_SENSORS
+                ),
+            ]
+            if entry.runtime_data.dead_host_probes is not None:
+                dead_hosts.extend(
+                    DeadHostProbeSensor(entry, resource_id, description)
+                    for description in DEAD_HOST_PROBE_SENSORS
+                )
+                dead_hosts.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
+            dead_hosts.append(NpmHostHealthSensor(entry, resource_id, kind))
+            return dead_hosts
+        if kind == "stream":
+            streams: list[NpmEntity] = [
+                StreamConfigSensor(entry, resource_id, description)
+                for description in STREAM_SENSORS
+            ]
+            if entry.runtime_data.stream_probes is not None:
+                streams.append(StreamTimeSensor(entry, resource_id))
+                streams.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
+            streams.append(NpmHostHealthSensor(entry, resource_id, kind))
+            return streams
+        if kind == "redirection_host":
+            redirects: list[NpmEntity] = [
+                NpmResourceSensor(entry, kind, resource_id, PROXY_SENSORS[0]),
+                *(
+                    RedirectionConfigSensor(entry, resource_id, description)
+                    for description in REDIRECTION_SENSORS
+                ),
+            ]
+            if entry.runtime_data.redirection_probes is not None:
+                redirects.extend(
+                    RedirectionProbeSensor(entry, resource_id, description)
+                    for description in REDIRECTION_PROBE_SENSORS
+                )
+                redirects.extend(
+                    NpmHistorySensor(entry, resource_id, description, kind)
+                    for description in HISTORY_SENSORS
+                )
+            redirects.append(NpmHostHealthSensor(entry, resource_id, kind))
+            return redirects
         resource_descriptions = (
             PROXY_SENSORS if kind == "proxy_host" else CERTIFICATE_SENSORS
         )
@@ -284,4 +389,7 @@ async def async_setup_entry(
         include_certificates=entry.runtime_data.monitor_certificates,
         platform="sensor",
         representative_key="primary_domain",
+        include_redirections=True,
+        include_streams=True,
+        include_dead_hosts=True,
     )

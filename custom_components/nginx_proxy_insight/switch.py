@@ -1,4 +1,4 @@
-"""Native local maintenance control for each proxy host."""
+"""Native maintenance controls for proxy and redirection host devices."""
 
 from typing import Any
 
@@ -17,8 +17,11 @@ async def async_setup_entry(
     track_resources(
         entry,
         async_add_entities,
-        lambda kind, resource_id: [NpmMaintenanceSwitch(entry, resource_id)],
+        lambda kind, resource_id: [NpmMaintenanceSwitch(entry, resource_id, kind)],
         include_certificates=False,
+        include_redirections=True,
+        include_streams=True,
+        include_dead_hosts=True,
         platform="switch",
         representative_key="maintenance",
     )
@@ -29,15 +32,29 @@ class NpmMaintenanceSwitch(NpmEntity, SwitchEntity):
 
     _attr_icon = "mdi:wrench"
 
-    def __init__(self, entry: NpmConfigEntry, resource_id: int) -> None:
-        super().__init__(entry, "maintenance", "proxy_host", resource_id)
+    def __init__(
+        self, entry: NpmConfigEntry, resource_id: int, kind: str = "proxy_host"
+    ) -> None:
+        super().__init__(entry, "maintenance", kind, resource_id)
+
+    @property
+    def controller(self):
+        if self.kind == "dead_host":
+            return self.coordinator.dead_host_maintenance
+        if self.kind == "stream":
+            return self.coordinator.stream_maintenance
+        return (
+            self.coordinator.redirection_maintenance
+            if self.kind == "redirection_host"
+            else self.coordinator.maintenance
+        )
 
     @property
     def is_on(self) -> bool:
-        return self.coordinator.monitoring.host(self.resource_id).maintenance
+        return self.controller.policy(self.resource_id).maintenance
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.coordinator.maintenance.async_set(self.resource_id, True)
+        await self.controller.async_set(self.resource_id, True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.coordinator.maintenance.async_set(self.resource_id, False)
+        await self.controller.async_set(self.resource_id, False)

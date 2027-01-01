@@ -4,8 +4,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 CONF_HOST_SETTINGS = "host_settings"
+CONF_REDIRECTION_SETTINGS = "redirection_host_settings"
+CONF_DEAD_HOST_SETTINGS = "dead_host_settings"
+CONF_STREAM_SETTINGS = "stream_settings"
 CONF_FAILURE_COUNT = "failure_count"
-CONF_HOST_MONITORING = "host_monitoring"
 CONF_MAINTENANCE = "maintenance"
 CONF_MAINTENANCE_NPM = "maintenance_npm"
 CONF_SLOW_RESPONSE_MS = "slow_response_ms"
@@ -27,15 +29,12 @@ class HostPolicy:
 
     threshold: int
     failure_count: int
-    monitoring: bool = True
     maintenance: bool = False
     maintenance_npm: bool = False
 
     @property
     def mode(self) -> str:
-        if self.maintenance:
-            return "maintenance"
-        return "active" if self.monitoring else "monitoring_disabled"
+        return "maintenance" if self.maintenance else "active"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +65,7 @@ class MonitoringSettings:
         )
 
     def host(self, host_id: int) -> HostPolicy:
-        """Only explicit, valid local values override the global defaults."""
+        """Read supported overrides; ignore the retired host_monitoring flag."""
         raw = self.overrides.get(str(host_id))
         raw = raw if isinstance(raw, Mapping) else {}
         return HostPolicy(
@@ -76,7 +75,6 @@ class MonitoringSettings:
             _integer(
                 raw.get(CONF_FAILURE_COUNT), 1, MAX_FAILURE_COUNT, self.failure_count
             ),
-            raw.get(CONF_HOST_MONITORING) is not False,
             raw.get(CONF_MAINTENANCE) is True,
             raw.get(CONF_MAINTENANCE_NPM) is True,
         )
@@ -93,7 +91,6 @@ class MonitoringSettings:
         raw = raw if isinstance(raw, Mapping) else {}
         policy = self.host(host_id)
         return {
-            CONF_HOST_MONITORING: policy.monitoring,
             CONF_MAINTENANCE: policy.maintenance,
             CONF_MAINTENANCE_NPM: policy.maintenance_npm,
             CONF_SLOW_RESPONSE_MS: _integer(
@@ -121,3 +118,45 @@ def with_host_options(options: Mapping, host_id: int, override: dict) -> dict:
 def monitoring_signal(entry_id: str) -> str:
     """Notify only this entry's entities of a local policy change."""
     return f"nginx_proxy_insight_monitoring_{entry_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class RedirectionPolicy:
+    """Independent per-redirection maintenance and opt-in NPM coupling."""
+
+    maintenance: bool = False
+    maintenance_npm: bool = False
+
+    @classmethod
+    def from_options(
+        cls,
+        options: Mapping,
+        host_id: int,
+        settings_key: str = CONF_REDIRECTION_SETTINGS,
+    ) -> "RedirectionPolicy":
+        overrides = options.get(settings_key)
+        raw = overrides.get(str(host_id)) if isinstance(overrides, Mapping) else None
+        raw = raw if isinstance(raw, Mapping) else {}
+        return cls(
+            raw.get(CONF_MAINTENANCE) is True,
+            raw.get(CONF_MAINTENANCE_NPM) is True,
+        )
+
+
+def with_redirection_options(
+    options: Mapping,
+    host_id: int,
+    policy: RedirectionPolicy,
+    settings_key: str = CONF_REDIRECTION_SETTINGS,
+) -> dict:
+    """Replace only one redirection policy; never reuse proxy host IDs."""
+    raw = options.get(settings_key)
+    overrides = dict(raw) if isinstance(raw, Mapping) else {}
+    if policy == RedirectionPolicy():
+        overrides.pop(str(host_id), None)
+    else:
+        overrides[str(host_id)] = {
+            CONF_MAINTENANCE: policy.maintenance,
+            CONF_MAINTENANCE_NPM: policy.maintenance_npm,
+        }
+    return {**options, settings_key: overrides}

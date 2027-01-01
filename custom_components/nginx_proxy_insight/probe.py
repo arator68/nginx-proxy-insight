@@ -12,6 +12,7 @@ import aiohttp
 from yarl import URL
 
 from .models import ProxyHost
+from .tls import ProbeSSL, classify_tls_error
 
 PROBE_TIMEOUT = 5
 ROUND_TIMEOUT = 20
@@ -52,12 +53,18 @@ class ProbeTarget:
             return None
         name = literal_host(host.domain_names[0]) if host.domain_names else None
         url = None
-        if name is not None and host.certificate_id is not None:
+        if (
+            name is not None
+            and host.certificate_id is not None
+            and host.forward_scheme not in ("grpc", "grpcs")
+        ):
             url = URL.build(
                 scheme="https" if host.certificate_id > 0 else "http",
                 host=name,
                 path="/",
             )
+        if host.forward_scheme in ("path", "empty"):
+            return cls(url, None, None)
         return cls(url, literal_host(host.forward_host), host.forward_port)
 
 
@@ -68,6 +75,7 @@ class HttpResult:
     reachable: bool | None = None
     status: int | None = None
     response_ms: float | None = None
+    tls_error: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +87,9 @@ class HostObservation:
     tcp_reachable: bool | None
 
 
-async def probe_http(session: aiohttp.ClientSession, url: URL | None) -> HttpResult:
+async def probe_http(
+    session: aiohttp.ClientSession, url: URL | None, *, ssl_context: ProbeSSL = True
+) -> HttpResult:
     """HEAD the configured primary domain; never follow redirects or send auth."""
     if url is None:
         return HttpResult()
@@ -89,7 +99,7 @@ async def probe_http(session: aiohttp.ClientSession, url: URL | None) -> HttpRes
             url,
             allow_redirects=False,
             timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT),
-            ssl=True,
+            ssl=ssl_context,
             raise_for_status=False,
         ) as response:
             return HttpResult(
@@ -97,8 +107,8 @@ async def probe_http(session: aiohttp.ClientSession, url: URL | None) -> HttpRes
                 status=response.status,
                 response_ms=round((monotonic() - started) * 1000, 1),
             )
-    except (aiohttp.ClientError, OSError, TimeoutError, ValueError):
-        return HttpResult(reachable=False)
+    except (aiohttp.ClientError, OSError, TimeoutError, ValueError) as exc:
+        return HttpResult(reachable=False, tls_error=classify_tls_error(exc))
 
 
 async def probe_tcp(host: str | None, port: int | None) -> bool | None:
@@ -119,11 +129,14 @@ async def probe_tcp(host: str | None, port: int | None) -> bool | None:
 
 
 async def probe_host(
-    session: aiohttp.ClientSession, target: ProbeTarget
+    session: aiohttp.ClientSession,
+    target: ProbeTarget,
+    *,
+    ssl_context: ProbeSSL = True,
 ) -> HostObservation:
     """Neither a failed HTTP check nor a failed TCP check masks the other."""
     http, tcp = await asyncio.gather(
-        probe_http(session, target.url),
+        probe_http(session, target.url, ssl_context=ssl_context),
         probe_tcp(target.tcp_host, target.tcp_port),
     )
     return HostObservation(target, http, tcp)
@@ -132,8 +145,11 @@ async def probe_host(
 class ProbeRunner:
     """Limit total round duration and concurrency; share work fairly across rounds."""
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
+    def __init__(
+        self, session: aiohttp.ClientSession, *, ssl_context: ProbeSSL = True
+    ) -> None:
         self.session = session
+        self.ssl_context = ssl_context
         self._offset = 0
 
     async def scan(self, hosts: Mapping[int, ProxyHost]) -> dict[int, HostObservation]:
@@ -152,7 +168,9 @@ class ProbeRunner:
 
         async def worker() -> None:
             for resource_id, target in pending:
-                results[resource_id] = await probe_host(self.session, target)
+                results[resource_id] = await probe_host(
+                    self.session, target, ssl_context=self.ssl_context
+                )
 
         with suppress(TimeoutError):
             async with asyncio.timeout(ROUND_TIMEOUT):

@@ -12,7 +12,14 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import NpmConfigEntry, NpmCoordinator
-from .models import Certificate, ProxyHost, resource_identity
+from .models import (
+    Certificate,
+    DeadHost,
+    ProxyHost,
+    RedirectionHost,
+    Stream,
+    resource_identity,
+)
 from .monitoring import monitoring_signal
 
 
@@ -24,6 +31,25 @@ def instance_identity(entry: NpmConfigEntry) -> str:
 def proxy_name(host: ProxyHost) -> str:
     """Prefer a reported domain while retaining an ID-based fallback."""
     return host.domain_names[0] if host.domain_names else f"Proxy host {host.id}"
+
+
+def redirection_name(host: RedirectionHost) -> str:
+    """Use a reported domain while keeping the resource ID stable."""
+    return host.domain_names[0] if host.domain_names else f"Redirection host {host.id}"
+
+
+def dead_host_name(host: DeadHost) -> str:
+    """Use the primary reported domain or a stable ID fallback."""
+    return host.domain_names[0] if host.domain_names else f"404 host {host.id}"
+
+
+def stream_name(host: Stream) -> str:
+    """Streams have no domain name; use the configured listener port."""
+    return (
+        f"Stream {host.incoming_port}"
+        if host.incoming_port is not None
+        else f"Stream #{host.id}"
+    )
 
 
 def certificate_name(cert: Certificate) -> str:
@@ -70,10 +96,21 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             )
 
     @property
-    def resource(self) -> ProxyHost | Certificate | None:
+    def resource(
+        self,
+    ) -> ProxyHost | Certificate | RedirectionHost | Stream | DeadHost | None:
         """Resolve the current observed record; never expose stale values."""
         if self.kind == "proxy_host":
             return self.coordinator.data.hosts.get(self.resource_id)
+        if self.kind == "redirection_host":
+            redirects = self.coordinator.data.redirections
+            return redirects.get(self.resource_id) if redirects is not None else None
+        if self.kind == "dead_host":
+            hosts = self.coordinator.data.dead_hosts
+            return hosts.get(self.resource_id) if hosts is not None else None
+        if self.kind == "stream":
+            streams = self.coordinator.data.streams
+            return streams.get(self.resource_id) if streams is not None else None
         if self.kind == "certificate":
             certs = self.coordinator.data.certificates
             return certs.get(self.resource_id) if certs is not None else None
@@ -84,17 +121,22 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             return DeviceInfo(
                 identifiers={(DOMAIN, device_id)},
                 name=self._entry.title,
-                model="Nginx Proxy Manager",
+                model=self.coordinator.data.health.product_name,
                 sw_version=self.coordinator.data.health.version,
                 configuration_url=self._entry.data["url"],
             )
 
         resource = self.resource
-        name = (
-            proxy_name(resource)
-            if isinstance(resource, ProxyHost)
-            else certificate_name(resource)
-        )
+        if isinstance(resource, ProxyHost):
+            name, model = proxy_name(resource), "Proxy host"
+        elif isinstance(resource, RedirectionHost):
+            name, model = redirection_name(resource), "Redirection host"
+        elif isinstance(resource, DeadHost):
+            name, model = dead_host_name(resource), "404 host"
+        elif isinstance(resource, Stream):
+            name, model = stream_name(resource), "Stream"
+        else:
+            name, model = certificate_name(resource), "SSL certificate"
         parent = dr.async_get(self.coordinator.hass).async_get_device_by_identifier(
             (DOMAIN, instance_identity(self._entry)), self._entry.entry_id
         )
@@ -102,7 +144,7 @@ class NpmEntity(CoordinatorEntity[NpmCoordinator]):
             identifiers={(DOMAIN, device_id)},
             name=name,
             via_device_id=parent.id,
-            model="Proxy host" if self.kind == "proxy_host" else "SSL certificate",
+            model=model,
         )
 
     @property
@@ -120,6 +162,9 @@ def track_resources(
     include_certificates: bool,
     platform: str,
     representative_key: str,
+    include_redirections: bool = False,
+    include_streams: bool = False,
+    include_dead_hosts: bool = False,
 ) -> None:
     """Add newly observed resources; keep absent ones unavailable until verified."""
     known: set[tuple[str, int]] = set()
@@ -133,13 +178,26 @@ def track_resources(
         if include_certificates and coordinator.data.certificates is not None:
             groups.append(("certificate", coordinator.data.certificates))
 
+        if include_redirections and coordinator.data.redirections is not None:
+            groups.append(("redirection_host", coordinator.data.redirections))
+
+        if include_streams and coordinator.data.streams is not None:
+            groups.append(("stream", coordinator.data.streams))
+
+        if include_dead_hosts and coordinator.data.dead_hosts is not None:
+            groups.append(("dead_host", coordinator.data.dead_hosts))
+
         new: list[NpmEntity] = []
         for kind, records in groups:
             for resource_id in records:
                 identity = (kind, resource_id)
+                key = (
+                    "stream_incoming_port"
+                    if kind == "stream" and representative_key == "primary_domain"
+                    else representative_key
+                )
                 unique_id = (
-                    f"{resource_identity(entry.entry_id, kind, resource_id)}"
-                    f":{representative_key}"
+                    f"{resource_identity(entry.entry_id, kind, resource_id)}" f":{key}"
                 )
                 registered = er.async_get(coordinator.hass).async_get_entity_id(
                     platform, DOMAIN, unique_id
@@ -176,6 +234,14 @@ def track_device_metadata(entry: NpmConfigEntry) -> None:
             groups.append(
                 ("certificate", coordinator.data.certificates, certificate_name)
             )
+        if coordinator.data.redirections is not None:
+            groups.append(
+                ("redirection_host", coordinator.data.redirections, redirection_name)
+            )
+        if coordinator.data.streams is not None:
+            groups.append(("stream", coordinator.data.streams, stream_name))
+        if coordinator.data.dead_hosts is not None:
+            groups.append(("dead_host", coordinator.data.dead_hosts, dead_host_name))
         for kind, records, name_func in groups:
             for resource_id, record in records.items():
                 device = registry.async_get_device_by_identifier(

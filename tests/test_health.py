@@ -3,20 +3,38 @@
 import unittest
 from dataclasses import replace
 
-from custom_components.nginx_proxy_insight.health import HealthMonitor
-from custom_components.nginx_proxy_insight.models import ProxyHost
+from custom_components.nginx_proxy_insight.dead_host_probe import (
+    DeadHostObservation,
+    DeadHostTarget,
+)
+from custom_components.nginx_proxy_insight.health import HealthMonitor, build_group
+from custom_components.nginx_proxy_insight.models import (
+    DeadHost,
+    ProxyHost,
+    RedirectionHost,
+    Stream,
+)
 from custom_components.nginx_proxy_insight.monitoring import (
     CONF_FAILURE_COUNT,
-    CONF_HOST_MONITORING,
     CONF_HOST_SETTINGS,
     CONF_MAINTENANCE,
+    CONF_MAINTENANCE_NPM,
     CONF_SLOW_RESPONSE_MS,
     MonitoringSettings,
+    with_host_options,
 )
 from custom_components.nginx_proxy_insight.probe import (
     HostObservation,
     HttpResult,
     ProbeTarget,
+)
+from custom_components.nginx_proxy_insight.redirection_probe import (
+    RedirectionObservation,
+    RedirectionTarget,
+)
+from custom_components.nginx_proxy_insight.stream_probe import (
+    StreamObservation,
+    StreamTarget,
 )
 
 
@@ -91,6 +109,24 @@ class HealthTests(unittest.TestCase):
         )
         self.assertEqual({i["kind"] for i in view["active"]}, {"http", "tcp"})
         self.assertEqual(view["active"][0]["http_status"], 502)
+
+    def test_tls_failure_remains_a_measured_problem_with_specific_evidence(self):
+        self.host = replace(self.host, certificate_id=1)
+        self.hosts = {3: self.host}
+        result = HostObservation(
+            ProbeTarget.from_host(self.host),
+            HttpResult(False, tls_error="tls_untrusted_ca"),
+            True,
+        )
+        view = self.update(result)
+        self.assertEqual(view["state"], "problem")
+        self.assertEqual(view["active"][0]["tls_error"], "tls_untrusted_ca")
+        view = self.update(self.observation())
+        self.assertEqual(view["state"], "healthy")
+        self.assertEqual(view["recent"][0]["tls_error"], "tls_untrusted_ca")
+        restored = HealthMonitor()
+        restored.load(self.monitor.dump(), self.now)
+        self.assertEqual(restored.recent[0].tls_error, "tls_untrusted_ca")
 
     def test_latency_threshold_only_successful_http(self):
         self.assertEqual(
@@ -270,26 +306,50 @@ class HealthTests(unittest.TestCase):
         self.assertFalse(view["hosts"]["3"]["warning"])
         self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
 
-    def test_maintenance_and_exclusion_are_not_recovery(self):
+    def test_maintenance_is_not_recovery(self):
         fail = self.observation(False, False, 10, 502)
         self.update(fail)
-        for flag, value, state in (
-            (CONF_MAINTENANCE, True, "maintenance"),
-            (CONF_HOST_MONITORING, False, "monitoring_disabled"),
-        ):
-            with self.subTest(flag=flag):
-                view = self.update(fail, overrides={"3": {flag: value}})
-                self.assertEqual(view["state"], "no_checks")
-                self.assertEqual(view["hosts"]["3"]["state"], state)
-                self.assertEqual(view["counts"][state], 1)
-                self.assertIsNone(view["hosts"]["3"]["problem"])
-                self.assertIsNone(view["hosts"]["3"]["warning"])
-                self.assertEqual(view["active"], [])
-                self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
-                self.update(fail)
+        view = self.update(fail, overrides={"3": {CONF_MAINTENANCE: True}})
+        self.assertEqual(view["state"], "no_checks")
+        self.assertEqual(view["hosts"]["3"]["state"], "maintenance")
+        self.assertEqual(view["counts"]["maintenance"], 1)
+        self.assertIsNone(view["hosts"]["3"]["problem"])
+        self.assertIsNone(view["hosts"]["3"]["warning"])
+        self.assertEqual(view["active"], [])
+        self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
         view = self.update(fail, failure_count=2)
         self.assertEqual(view["active"], [])
         self.assertEqual(view["state"], "unverified")
+
+    def test_retired_monitoring_flag_does_not_hide_hosts(self):
+        options = {
+            CONF_HOST_SETTINGS: {
+                "3": {
+                    "host_monitoring": False,
+                    CONF_SLOW_RESPONSE_MS: 50,
+                    CONF_FAILURE_COUNT: 3,
+                    CONF_MAINTENANCE_NPM: True,
+                },
+                "4": {"host_monitoring": False, CONF_MAINTENANCE: True},
+            },
+        }
+        settings = MonitoringSettings.from_options(options)
+        self.assertEqual(settings.host(3).mode, "active")
+        self.assertEqual(settings.host(3).threshold, 50)
+        self.assertEqual(settings.host(3).failure_count, 3)
+        self.assertTrue(settings.host(3).maintenance_npm)
+        self.assertEqual(settings.host(4).mode, "maintenance")
+        self.assertEqual(set(settings.monitored_hosts({3: host(3), 4: host(4)})), {3})
+        form = settings.host_form(3)
+        self.assertNotIn("host_monitoring", form)
+        updated = with_host_options(options, 3, form)
+        self.assertEqual(updated[CONF_HOST_SETTINGS]["3"], form)
+        self.assertEqual(
+            updated[CONF_HOST_SETTINGS]["4"], options[CONF_HOST_SETTINGS]["4"]
+        )
+        view = self.update(self.observation(), overrides=options[CONF_HOST_SETTINGS])
+        self.assertEqual(view["hosts"]["3"]["state"], "healthy")
+        self.assertEqual(view["counts"]["monitoring_disabled"], 0)
 
     def test_defaults_override_inheritance_and_instance_isolation(self):
         options = {
@@ -298,7 +358,7 @@ class HealthTests(unittest.TestCase):
             CONF_HOST_SETTINGS: {
                 "3": {CONF_SLOW_RESPONSE_MS: 0, CONF_FAILURE_COUNT: 0},
                 "4": {CONF_MAINTENANCE: True},
-                "5": {CONF_HOST_MONITORING: False},
+                "5": {"host_monitoring": False},
                 "6": {CONF_SLOW_RESPONSE_MS: "invalid", CONF_FAILURE_COUNT: True},
             },
         }
@@ -310,6 +370,219 @@ class HealthTests(unittest.TestCase):
         self.assertEqual(settings.host_form(4)[CONF_SLOW_RESPONSE_MS], -1)
         self.assertEqual(settings.host_form(4)[CONF_FAILURE_COUNT], 0)
         self.assertEqual(
-            set(settings.monitored_hosts({i: host(i) for i in range(3, 7)})), {3, 6}
+            set(settings.monitored_hosts({i: host(i) for i in range(3, 7)})), {3, 5, 6}
         )
         self.assertEqual(MonitoringSettings().host(4).mode, "active")
+
+
+class AllResourceHealthTests(unittest.TestCase):
+    """Independent clocks and overlapping resource IDs share one health overview."""
+
+    def setUp(self):
+        self.monitor = HealthMonitor()
+        self.now = 1800000000
+        self.settings = MonitoringSettings()
+        self.hosts = {i: host(i) for i in range(3, 8)}
+        self.proxy = {
+            i: HostObservation(
+                ProbeTarget.from_host(h), HttpResult(True, 200, 15), True
+            )
+            for i, h in self.hosts.items()
+        }
+        self.redirect = RedirectionHost.from_json(
+            {
+                "id": 3,
+                "domain_names": ["redirect.example.test"],
+                "forward_domain_name": "destination.example.test",
+                "forward_http_code": 301,
+                "forward_scheme": "http",
+                "preserve_path": True,
+                "certificate_id": 0,
+                "enabled": True,
+            }
+        )
+        self.stream = Stream.from_json(
+            {
+                "id": 3,
+                "incoming_port": 19080,
+                "forwarding_host": "upstream.example.test",
+                "forwarding_port": 5000,
+                "tcp_forwarding": True,
+                "udp_forwarding": False,
+                "enabled": True,
+                "certificate_id": 0,
+            }
+        )
+        self.dead = DeadHost.from_json(
+            {
+                "id": 3,
+                "domain_names": ["404.example.test"],
+                "enabled": True,
+                "certificate_id": 0,
+            }
+        )
+        self.records = {
+            "redirection_host": {3: self.redirect},
+            "stream": {3: self.stream},
+            "dead_host": {3: self.dead},
+        }
+        self.results = {
+            "redirection_host": {
+                3: RedirectionObservation(
+                    RedirectionTarget.from_host(self.redirect), True, 301, 8
+                )
+            },
+            "stream": {
+                3: StreamObservation(
+                    StreamTarget.from_host(self.stream, "npm.example.test"),
+                    False,
+                    None,
+                    True,
+                )
+            },
+            "dead_host": {
+                3: DeadHostObservation(
+                    DeadHostTarget.from_host(self.dead), True, 404, 5
+                )
+            },
+        }
+
+    def update(self, fresh=None, *, paused=(), off=(), api=True):
+        self.now += 60
+        fresh = set(("proxy_host", *self.records)) if fresh is None else fresh
+        groups = {
+            kind: build_group(
+                kind,
+                records if api else None,
+                self.results[kind],
+                settings=self.settings,
+                probes_enabled=kind not in off,
+                probe_sample=kind in fresh,
+                max_gap=90,
+                maintenance=frozenset({3}) if kind in paused else frozenset(),
+                listener_host="npm.example.test",
+            )
+            for kind, records in self.records.items()
+        }
+        self.monitor.update(
+            self.hosts if api else None,
+            self.proxy,
+            settings=self.settings,
+            probes_enabled="proxy_host" not in off,
+            probe_sample="proxy_host" in fresh,
+            inventory_sample=True,
+            now=self.now,
+            max_gap=90,
+            extra_groups=groups,
+        )
+        return self.monitor.view
+
+    def test_dashboard_example_all_four_types(self):
+        view = self.update()
+        self.assertEqual(view["state"], "problem")
+        self.assertEqual(view["counts"]["healthy"], 7)
+        self.assertEqual(view["counts"]["problem"], 1)
+        self.assertEqual(sum(view["counts"].values()), 8)
+        self.assertEqual(view["active"][0]["kind"], "listener_tcp")
+        self.assertEqual(view["active"][0]["resource_type"], "stream")
+        self.assertEqual(view["groups"]["dead_host"]["hosts"]["3"]["state"], "healthy")
+        self.assertEqual(view["hosts"]["3"]["state"], "healthy")
+
+    def test_independent_confirmation_and_incident_keys(self):
+        self.settings = MonitoringSettings(threshold=1000, failure_count=2)
+        self.proxy[3] = replace(self.proxy[3], tcp_reachable=False)
+        self.results["stream"][3] = replace(
+            self.results["stream"][3],
+            reachable=True,
+            response_ms=10,
+            target_reachable=False,
+        )
+        self.update()
+        view = self.update({"proxy_host"})
+        self.assertEqual(view["counts"]["warning"], 1)
+        self.assertEqual(view["counts"]["unverified"], 1)
+        # Keep the second stream sample within its own observation interval.
+        self.now -= 60
+        view = self.update({"stream"})
+        self.assertEqual(view["counts"]["warning"], 2)
+        self.assertEqual(
+            {(i["resource_type"], i["kind"]) for i in view["active"]},
+            {("proxy_host", "tcp"), ("stream", "tcp")},
+        )
+        self.proxy[3] = replace(self.proxy[3], tcp_reachable=True)
+        view = self.update({"proxy_host"})
+        self.assertEqual(view["counts"]["warning"], 1)
+        self.assertEqual(view["active"][0]["resource_type"], "stream")
+        self.assertEqual(view["active"][0]["seconds"], 60)
+
+    def test_wrong_expected_responses_and_successful_latency(self):
+        self.results["redirection_host"][3] = replace(
+            self.results["redirection_host"][3], matches=False, status=200
+        )
+        self.results["dead_host"][3] = replace(
+            self.results["dead_host"][3], matches=False, status=200
+        )
+        view = self.update()
+        self.assertEqual(view["counts"]["problem"], 3)
+        self.assertEqual(
+            {i["kind"] for i in view["active"]},
+            {"listener_tcp", "redirection", "dead_host"},
+        )
+        self.results["redirection_host"][3] = replace(
+            self.results["redirection_host"][3],
+            matches=True,
+            status=301,
+            response_ms=1500,
+        )
+        self.results["dead_host"][3] = replace(
+            self.results["dead_host"][3], matches=True, status=404
+        )
+        self.results["stream"][3] = replace(
+            self.results["stream"][3], reachable=True, response_ms=1300
+        )
+        view = self.update()
+        self.assertEqual(view["state"], "warning")
+        self.assertEqual(view["counts"]["warning"], 2)
+        self.settings = MonitoringSettings(threshold=0)
+        self.assertEqual(self.update()["counts"]["healthy"], 8)
+
+    def test_maintenance_partial_inventory_and_unsupported_probe(self):
+        self.update()
+        view = self.update(set(), paused=("stream",))
+        self.assertEqual(view["counts"]["maintenance"], 1)
+        self.assertEqual(view["state"], "healthy")
+        self.assertEqual(view["recent"][0]["outcome"], "monitoring_ended")
+        self.records["stream"][3] = replace(self.stream, tcp_forwarding=False)
+        view = self.update()
+        self.assertEqual(view["counts"]["unverified"], 1)
+        self.assertEqual(view["state"], "unverified")
+        self.records["stream"] = None
+        view = self.update()
+        self.assertEqual(view["unavailable_groups"], ["stream"])
+        self.assertEqual(view["counts"]["healthy"], 7)
+        self.assertEqual(view["state"], "unverified")
+        view = self.update(api=False)
+        self.assertEqual(view["state"], "inventory_unavailable")
+        self.assertTrue(all(v is None for v in view["counts"].values()))
+
+    def test_probe_disabled_is_not_green(self):
+        view = self.update(off=("stream",))
+        self.assertEqual(view["counts"]["monitoring_disabled"], 1)
+        self.assertEqual(view["counts"]["healthy"], 7)
+        self.assertEqual(view["state"], "unverified")
+
+    def test_old_proxy_incident_storage_remains_compatible(self):
+        self.proxy[3] = replace(self.proxy[3], tcp_reachable=False)
+        self.update()
+        saved = self.monitor.dump()
+        for item in saved["active"]:
+            if item["resource_type"] == "proxy_host":
+                del item["resource_type"]
+        self.monitor = HealthMonitor()
+        self.monitor.load(saved, self.now)
+        view = self.update()
+        self.assertEqual(len(view["active"]), 2)
+        self.assertEqual(view["recent"], [])
+        self.assertEqual(
+            {i["resource_type"] for i in view["active"]}, {"proxy_host", "stream"}
+        )

@@ -11,8 +11,8 @@ from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.helpers.entity import EntityCategory
 
 from .coordinator import NpmConfigEntry
-from .models import ProxyHost
-from .probe_entity import NpmProbeEntity
+from .entity import NpmEntity
+from .models import DeadHost, ProxyHost, RedirectionHost, Stream
 
 HISTORY_SENSORS = (
     *(
@@ -41,7 +41,7 @@ HISTORY_SENSORS = (
 )
 
 
-class NpmHistorySensor(NpmProbeEntity, SensorEntity):
+class NpmHistorySensor(NpmEntity, SensorEntity):
     """Use cached backend statistics; no extra polling or stored attributes."""
 
     _unrecorded_attributes = frozenset({"observed_seconds", "checks", "window_start"})
@@ -51,17 +51,49 @@ class NpmHistorySensor(NpmProbeEntity, SensorEntity):
         entry: NpmConfigEntry,
         resource_id: int,
         description: SensorEntityDescription,
+        kind: str = "proxy_host",
     ) -> None:
         self.entity_description = description
-        super().__init__(entry, description.key, "proxy_host", resource_id)
+        super().__init__(entry, description.key, kind, resource_id)
+        if kind == "stream":
+            self._attr_translation_key = f"stream_{description.key}"
+
+    @property
+    def _probes(self):
+        if self.kind == "dead_host":
+            return self.coordinator.dead_host_probes
+        if self.kind == "stream":
+            return self.coordinator.stream_probes
+        if self.kind == "redirection_host":
+            return self.coordinator.redirection_probes
+        return self.coordinator.probes
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        probes = self._probes
+        if probes is not None:
+            self.async_on_remove(
+                probes.async_add_listener(self._handle_coordinator_update)
+            )
+
+    @property
+    def available(self) -> bool:
+        probes = self._probes
+        return super().available and probes is not None and probes.last_update_success
+
+    def _view(self) -> dict | None:
+        resource = self.resource
+        probes = self._probes
+        if (
+            not isinstance(resource, (ProxyHost, RedirectionHost, Stream, DeadHost))
+            or probes is None
+        ):
+            return None
+        return probes.history.view(resource)
 
     @property
     def native_value(self) -> int | float | datetime | None:
-        resource = self.resource
-        probes = self.coordinator.probes
-        if not isinstance(resource, ProxyHost) or probes is None:
-            return None
-        view = probes.history.view(resource)
+        view = self._view()
         if view is None:
             return None
         key = self.entity_description.key
@@ -80,11 +112,7 @@ class NpmHistorySensor(NpmProbeEntity, SensorEntity):
         key = self.entity_description.key
         if not key.startswith("availability_"):
             return None
-        resource = self.resource
-        probes = self.coordinator.probes
-        if not isinstance(resource, ProxyHost) or probes is None:
-            return None
-        view = probes.history.view(resource)
+        view = self._view()
         if view is None:
             return None
         period = view["periods"][key.removeprefix("availability_")]

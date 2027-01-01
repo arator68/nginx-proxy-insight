@@ -10,13 +10,15 @@
           "password": "Password",
           "allow_http": "Explicitly allow unencrypted HTTP",
           "monitor_certificates": "Monitor SSL certificates",
-          "auto_cleanup": "Automatically remove confirmed deleted devices"
+          "auto_cleanup": "Automatically remove confirmed deleted devices",
+          "tls_fingerprint": "TLS certificate SHA-256 fingerprint (optional)"
         },
         "data_description": {
           "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
-          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed.",
+          "tls_fingerprint": "Leave blank for standard TLS verification. For a self-signed certificate, enter its independently verified SHA-256 fingerprint."
         }
       },
       "reauth_confirm": {
@@ -36,13 +38,15 @@
           "password": "Password",
           "allow_http": "Explicitly allow unencrypted HTTP",
           "monitor_certificates": "Monitor SSL certificates",
-          "auto_cleanup": "Automatically remove confirmed deleted devices"
+          "auto_cleanup": "Automatically remove confirmed deleted devices",
+          "tls_fingerprint": "TLS certificate SHA-256 fingerprint (optional)"
         },
         "data_description": {
           "url": "Enter only the scheme, server name and port, without a path.",
           "allow_http": "HTTP transmits credentials and tokens without encryption. HTTPS is recommended.",
           "monitor_certificates": "Requires certificate read permission in NPM.",
-          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed."
+          "auto_cleanup": "Requires confirmed full read visibility and two complete observations. Missing permissions prevent removal. Associated HA entities are also removed.",
+          "tls_fingerprint": "Leave blank for standard TLS verification. For a self-signed certificate, enter its independently verified SHA-256 fingerprint."
         }
       }
     },
@@ -53,7 +57,11 @@
       "cannot_connect": "Cannot connect to NPM. Check the URL and TLS certificate.",
       "invalid_response": "Unexpected API response or NPM is not ready.",
       "two_factor_required": "This account requires two-factor authentication. The interactive sign-in flow is not yet supported.",
-      "different_server": "Add a different server as a new integration to preserve device identities."
+      "different_server": "Add a different server as a new integration to preserve device identities.",
+      "invalid_tls_fingerprint": "Invalid SHA-256 fingerprint or non-HTTPS URL.",
+      "npmplus_https_required": "NPMplus requires HTTPS for secure cookie authentication.",
+      "npmplus_password_disabled": "Password authentication is disabled on this NPMplus server.",
+      "npmplus_cleanup_unsupported": "Automatic device removal is not yet supported for NPMplus."
     },
     "abort": {
       "already_configured": "This NPM instance is already configured.",
@@ -101,7 +109,11 @@
         "name": "Forward scheme",
         "state": {
           "http": "HTTP",
-          "https": "HTTPS"
+          "https": "HTTPS",
+          "path": "Path",
+          "empty": "Empty",
+          "grpc": "gRPC",
+          "grpcs": "gRPCS"
         }
       },
       "certificate_id": {
@@ -175,6 +187,129 @@
           "monitoring_disabled": "Monitoring disabled",
           "maintenance": "Maintenance"
         }
+      },
+      "redirection_host_count": {
+        "name": "Visible redirection hosts"
+      },
+      "redirection_enabled_count": {
+        "name": "Enabled redirection hosts"
+      },
+      "redirection_online_count": {
+        "name": "Redirection hosts online in NPM"
+      },
+      "redirection_match_count": {
+        "name": "Matching redirections"
+      },
+      "redirection_failed_count": {
+        "name": "Failed redirections"
+      },
+      "redirection_unverified_count": {
+        "name": "Unverified redirections"
+      },
+      "forward_domain_name": {
+        "name": "Redirection destination"
+      },
+      "redirection_forward_scheme": {
+        "name": "Redirection scheme"
+      },
+      "forward_http_code": {
+        "name": "Expected HTTP status"
+      },
+      "redirection_http_status": {
+        "name": "Observed HTTP status"
+      },
+      "redirection_response_time": {
+        "name": "Redirection response time"
+      },
+      "redirection_maintenance_count": {
+        "name": "Redirection hosts in maintenance"
+      },
+      "stream_count": {
+        "name": "Streams"
+      },
+      "stream_enabled_count": {
+        "name": "Streams – Enabled"
+      },
+      "stream_disabled_count": {
+        "name": "Streams – Disabled"
+      },
+      "stream_online_count": {
+        "name": "Streams – NPM online"
+      },
+      "stream_maintenance_count": {
+        "name": "Streams – In maintenance"
+      },
+      "stream_reachable_count": {
+        "name": "Streams – TCP reachable"
+      },
+      "stream_failed_count": {
+        "name": "Streams – TCP failed"
+      },
+      "stream_unverified_count": {
+        "name": "Streams – Unverified"
+      },
+      "stream_incoming_port": {
+        "name": "Incoming port"
+      },
+      "stream_forwarding_host": {
+        "name": "Forwarding target"
+      },
+      "stream_forwarding_port": {
+        "name": "Target port"
+      },
+      "stream_connection_time": {
+        "name": "TCP connection time"
+      },
+      "stream_availability_24h": {
+        "name": "TCP availability 24 h"
+      },
+      "stream_availability_7d": {
+        "name": "TCP availability 7 days"
+      },
+      "stream_availability_30d": {
+        "name": "TCP availability 30 days"
+      },
+      "stream_outages_24h": {
+        "name": "Observed TCP outages 24 h"
+      },
+      "stream_downtime_24h": {
+        "name": "Estimated TCP downtime 24 h"
+      },
+      "stream_last_outage": {
+        "name": "Last observed TCP outage"
+      },
+      "dead_host_count": {
+        "name": "404 hosts"
+      },
+      "dead_host_enabled_count": {
+        "name": "404 hosts – Enabled"
+      },
+      "dead_host_disabled_count": {
+        "name": "404 hosts – Disabled"
+      },
+      "dead_host_online_count": {
+        "name": "404 hosts – NPM online"
+      },
+      "dead_host_maintenance_count": {
+        "name": "404 hosts – In maintenance"
+      },
+      "dead_host_unverified_count": {
+        "name": "404 hosts – Unverified"
+      },
+      "dead_host_match_count": {
+        "name": "404 hosts – Correct"
+      },
+      "dead_host_failed_count": {
+        "name": "404 hosts – Failed"
+      },
+      "dead_host_expected_status": {
+        "name": "Expected HTTP status"
+      },
+      "dead_host_http_status": {
+        "name": "Observed HTTP status"
+      },
+      "dead_host_response_time": {
+        "name": "404 response time"
       }
     },
     "binary_sensor": {
@@ -195,6 +330,30 @@
       },
       "host_problem": {
         "name": "Confirmed outage"
+      },
+      "preserve_path": {
+        "name": "Preserve path"
+      },
+      "redirection_matches": {
+        "name": "Redirection matches"
+      },
+      "tcp_forwarding": {
+        "name": "TCP forwarding"
+      },
+      "udp_forwarding": {
+        "name": "UDP forwarding"
+      },
+      "stream_tcp_reachable": {
+        "name": "Listener TCP"
+      },
+      "stream_target_tcp_reachable": {
+        "name": "Target TCP"
+      },
+      "dead_host_matches": {
+        "name": "404 correct"
+      },
+      "dead_host_ssl_forced": {
+        "name": "Force SSL"
       }
     },
     "switch": {
@@ -209,7 +368,13 @@
         "title": "Monitoring settings",
         "menu_options": {
           "global_settings": "Global defaults",
-          "select_host": "Configure a proxy host"
+          "select_host": "Configure a proxy host",
+          "select_redirection_host": "Configure a redirection host",
+          "select_stream": "Configure a stream",
+          "select_dead_host": "Configure a 404 host",
+          "tls_settings": "HTTPS trust settings",
+          "certificate_renewal": "Certificate renewal",
+          "certificate_timezone": "Certificate time zone"
         }
       },
       "global_settings": {
@@ -219,13 +384,21 @@
           "active_probes": "Active reachability checks",
           "probe_interval": "Check interval",
           "slow_response_ms": "Slow HTTP response threshold",
-          "failure_count": "Consecutive failed checks"
+          "failure_count": "Consecutive failed checks",
+          "active_redirection_probes": "Active redirection checks",
+          "active_stream_probes": "Active stream TCP checks",
+          "stream_probe_host": "Probe address",
+          "active_dead_host_probes": "Active 404 host checks"
         },
         "data_description": {
           "active_probes": "HTTP HEAD request to the primary domain and TCP connection to the target port. No authentication or redirects. HTTPS certificates are verified.",
           "probe_interval": "Seconds between checks (30–3600).",
           "slow_response_ms": "Successful HTTP responses above this threshold generate a warning. Set to 0 to disable latency warnings.",
-          "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate."
+          "failure_count": "Number of consecutive failed checks required for an alarm or warning (1–10). Raw observations remain immediate.",
+          "active_redirection_probes": "Redirection checks use HEAD on their primary source domain and compare the expected status and destination without following the redirect.",
+          "active_stream_probes": "TCP connection checks do not prove forwarding or TLS functionality. UDP is not actively checked.",
+          "stream_probe_host": "Optional NPM hostname or IP address for listener checks. Leave blank to use the API URL hostname.",
+          "active_dead_host_probes": "HEAD to the primary domain, expecting HTTP 404. No redirects are followed; HTTPS certificates are verified. A 404 alone does not identify the responding NPM rule."
         }
       },
       "select_host": {
@@ -236,42 +409,118 @@
       },
       "host_settings": {
         "title": "Proxy host settings",
-        "description": "Monitoring settings for {host}. NPM activation control is optional.",
+        "description": "Monitoring settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
         "data": {
-          "host_monitoring": "Monitor this proxy host",
-          "maintenance": "Maintenance mode",
           "slow_response_ms": "Slow HTTP response threshold",
           "failure_count": "Consecutive failed checks",
           "maintenance_npm": "Also disable proxy host in NPM during maintenance"
         },
         "data_description": {
-          "host_monitoring": "Disable only the active checks and alarms for this host. Inventory and past statistics remain available.",
-          "maintenance": "Pause active checks and alarms. With NPM coupling enabled, use the device's maintenance switch.",
           "slow_response_ms": "Use -1 for the global threshold, 0 to disable latency warnings, or a value in milliseconds.",
           "failure_count": "Use 0 for the global setting, or 1–10 consecutive failed checks.",
           "maintenance_npm": "Only NPM 2.17.1 with proxy host manage permissions. Use the maintenance switch to change NPM activation. The previous activation state is restored when safe."
+        }
+      },
+      "select_redirection_host": {
+        "title": "Select a redirection host",
+        "data": {
+          "host_id": "Redirection host"
+        }
+      },
+      "redirection_host_settings": {
+        "title": "Redirection host settings",
+        "description": "Maintenance settings for {host}. NPM activation control is optional. Use the device maintenance switch to start and end maintenance.",
+        "data": {
+          "maintenance_npm": "Also disable redirection host in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance_npm": "Requires NPM 2.17.1 with redirection-host manage permissions. Use the maintenance switch to control NPM. The previous activation state is restored when safe."
+        }
+      },
+      "select_stream": {
+        "title": "Select a stream",
+        "data": {
+          "host_id": "Streams"
+        }
+      },
+      "stream_settings": {
+        "title": "Stream settings",
+        "description": "Maintenance settings for {host}. NPM coupling is optional. Use the device maintenance switch to start and end maintenance.",
+        "data": {
+          "maintenance_npm": "Also disable stream in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance_npm": "Requires NPM 2.17.1 and stream manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
+        }
+      },
+      "select_dead_host": {
+        "title": "Select a 404 host",
+        "data": {
+          "host_id": "404 hosts"
+        }
+      },
+      "dead_host_settings": {
+        "title": "404 host settings",
+        "description": "Maintenance settings for {host}. NPM coupling is optional. Use the device maintenance switch to start and end maintenance.",
+        "data": {
+          "maintenance_npm": "Also disable 404 host in NPM during maintenance"
+        },
+        "data_description": {
+          "maintenance_npm": "Requires NPM 2.17.1 and 404-host manage permissions. Use the maintenance switch; the previous activation state is restored when safe."
+        }
+      },
+      "tls_settings": {
+        "title": "Private CA for HTTPS checks",
+        "description": "Paste public CA certificates in PEM format (root or issuing CA). Existing system trust, certificate and hostname verification remain enabled. This applies only to active HTTPS checks for this instance, not the NPM API. Leave empty to remove the custom CA. Never paste private keys.",
+        "data": {
+          "probe_ca_pem": "Public CA certificates (PEM)"
+        }
+      },
+      "certificate_renewal": {
+        "title": "Certificate renewal",
+        "description": "Allow manual renewal of Certbot-managed certificates for this instance. Off by default. NPMplus is experimental: it may revoke the previous certificate and does not automatically reload Nginx after manual renewal. Do not use for active production certificates.",
+        "data": {
+          "certificate_renewal": "Enable manual certificate renewal"
+        }
+      },
+      "certificate_timezone": {
+        "title": "Certificate time zone",
+        "description": "Select the IANA time zone configured in the NPMplus container (TZ), e.g. Europe/Berlin. Local expiry times remain unknown when not configured.",
+        "data": {
+          "certificate_timezone": "NPMplus server time zone"
         }
       }
     },
     "abort": {
       "no_current_hosts": "No current proxy hosts are available. Retry when the NPM inventory is available.",
-      "maintenance_busy": "A maintenance action is in progress. Try again when it finishes."
+      "maintenance_busy": "A maintenance action is in progress. Try again when it finishes.",
+      "no_current_redirections": "No current redirection hosts are available. Retry when NPM inventory is available.",
+      "no_current_streams": "No current streams are available. Retry when inventory is available.",
+      "no_current_dead_hosts": "No current 404 hosts are available. Retry when inventory is available.",
+      "npmplus_local_maintenance": "Use the device maintenance switch to pause checks. NPMplus activation control is not yet supported."
     },
     "error": {
       "host_unavailable": "The selected proxy host is no longer available.",
-      "use_maintenance_switch": "Use the device maintenance switch to change coupled maintenance.",
-      "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling."
+      "maintenance_coupling_locked": "Turn off maintenance before changing NPM coupling.",
+      "redirection_host_unavailable": "The selected redirection host is no longer available.",
+      "stream_unavailable": "The selected stream is no longer available.",
+      "invalid_stream_probe_host": "Enter a valid hostname or IP address.",
+      "dead_host_unavailable": "The selected 404 host is no longer available.",
+      "invalid_probe_ca": "Enter valid public CA certificates in PEM format, without private keys or server certificates.",
+      "renewal_unavailable": "Certificate monitoring and a supported server version are required.",
+      "invalid_certificate_timezone": "Enter a valid IANA time zone.",
+      "certificate_timezone_required": "Configure the NPMplus time zone before enabling renewal."
     }
   },
   "exceptions": {
     "host_unavailable": {
-      "message": "The proxy host is currently unavailable."
+      "message": "The host is currently unavailable."
     },
     "maintenance_api": {
       "message": "NPM did not confirm the requested activation state. Check NPM and try again."
     },
     "maintenance_conflict": {
-      "message": "Maintenance restoration cannot be safely confirmed. Verify the proxy configuration in NPM manually before ending maintenance."
+      "message": "Restoration is not safe. Check the host configuration manually in NPM before ending maintenance."
     },
     "maintenance_storage": {
       "message": "Maintenance journal is unavailable. NPM controls are blocked."
@@ -280,7 +529,58 @@
       "message": "NPM 2.17.1 must be ready for coupled maintenance."
     },
     "maintenance_self_proxy": {
-      "message": "This proxy host provides the integration's NPM API address and cannot be disabled by this switch."
+      "message": "This host provides the integration API address and cannot be disabled using this switch."
+    },
+    "renewal_disabled": {
+      "message": "Manual certificate renewal is disabled or unsupported for this instance."
+    },
+    "renewal_busy": {
+      "message": "A certificate renewal is already in progress."
+    },
+    "renewal_changed": {
+      "message": "The certificate changed or is no longer available. Review its current details."
+    },
+    "renewal_confirmation": {
+      "message": "Explicit administrator confirmation is required, including the NPMplus revocation and missing Nginx reload warning."
+    },
+    "renewal_permission": {
+      "message": "Certificate management permission is required."
+    },
+    "renewal_unconfirmed": {
+      "message": "NPM did not confirm the renewal. Check NPM before manually retrying."
+    },
+    "renewal_preflight": {
+      "message": "Renewal could not start. Check the certificate and NPM API access."
+    }
+  },
+  "services": {
+    "renew_certificate": {
+      "name": "Renew certificate",
+      "description": "Request one confirmed manual renewal of a Certbot-managed certificate.",
+      "fields": {
+        "entry_id": {
+          "name": "Instance ID"
+        },
+        "certificate_id": {
+          "name": "Certificate ID"
+        },
+        "confirmation_token": {
+          "name": "Confirmation token"
+        },
+        "confirm": {
+          "name": "Confirm renewal"
+        },
+        "acknowledge_revocation": {
+          "name": "Acknowledge NPMplus revocation and missing Nginx reload risks"
+        }
+      }
+    }
+  },
+  "selector": {
+    "certificate_timezone": {
+      "options": {
+        "not_configured": "Not configured"
+      }
     }
   }
 }
