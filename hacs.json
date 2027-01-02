@@ -1,7 +1,0 @@
-{
-  "name": "Nginx Proxy Insight",
-  "homeassistant": "2026.10.4",
-  "render_readme": true,
-  "zip_release": true,
-  "filename": "nginx_proxy_insight.zip"
-}
