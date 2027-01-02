@@ -1,8 +1,14 @@
 # Nginx Proxy Insight
 
-Independent Home Assistant integration for monitoring of Nginx Proxy Manager and experimental NPMplus support (read-only by default).
+**Nginx Proxy Manager monitoring, reverse proxy health and SSL certificate expiry in Home Assistant.**
+
+Nginx Proxy Insight is an independent, open-source custom integration for Nginx Proxy Manager (NPM), with experimental support for NPMplus. It automatically discovers visible proxy hosts, redirection hosts, TCP streams, 404 hosts and SSL certificates and exposes them as Home Assistant devices and entities. The included Lovelace dashboard displays configuration status, optional HTTP/HTTPS and TCP reachability checks, observed availability, response times, incidents and certificate expiry. Monitoring is read-only by default; optional writes require explicit user opt-in.
 
 **Tested target:** Nginx Proxy Manager 2.17.1. NPMplus support is experimental. See the [changelog](CHANGELOG.md) for verified features, scope and remaining limitations. Optional write actions are disabled by default; test them in an isolated environment before enabling them.
+
+**Get started:** [Dashboard screenshots](#dashboard-examples) · [Install via HACS / Marketplace](#setup) · [Development and contribution](#development) · [Releases](https://github.com/arator68/nginx-proxy-insight/releases)
+
+**Deutsch:** Nginx Proxy Insight überwacht Nginx Proxy Manager (NPM) und experimentell NPMplus direkt in Home Assistant. Die Integration zeigt Proxy-Hosts, Weiterleitungen, TCP-Streams, 404-Hosts und SSL-Zertifikate sowie optionale Erreichbarkeitsprüfungen, gemessene Verfügbarkeit und Zertifikatsablaufdaten. Die Überwachung ist standardmäßig schreibgeschützt. Die Oberfläche unterstützt Deutsch und sechs weitere Sprachen; die Installationsanleitung findest du unter [Setup](#setup).
 
 ## Features
 
@@ -454,3 +460,7 @@ and gRPC services are not evaluated using HTTP HEAD. UDP is not actively
 checked. Local maintenance pauses monitoring; NPMplus activation writes and
 automatic HA device removal are deliberately disabled pending real-server
 validation. Existing NPM instances keep their identities and behavior.
+
+## Related Home Assistant project
+
+[FRITZ!Box Network Insight](https://github.com/arator68/fritzbox-network-insight) complements reverse proxy monitoring with local FRITZ!Box and AVM Mesh network discovery, a network topology map, device status and SNMP/LLDP switch monitoring.
